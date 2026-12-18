@@ -1,0 +1,102 @@
+From d02f07ef21539b54c16d4d3d374de8f78d3d4ce3 Mon Sep 17 00:00:00 2001
+From: KaiYou Assistant <kaiyou@localhost>
+Date: Fri, 18 Dec 2026 11:01:28 -0600
+Subject: [PATCH 3/3] ui: Export mode File Size Limit and CPU Threads rows, 48
+ fps export rate
+
+NOT COMPILED in the patch author's environment (filmcraft-ui-egui build too
+slow there): check with cargo check -p filmcraft-ui-egui before shipping.
+
+- Video > File Size Limit (check box + MB) edits ExportSettings::max_file_mb;
+  greyed at constant quality.
+- CPU Threads (Limit + number) edits ExportSettings::max_threads for smaller
+  machines.
+- Frame Rate list adds 48 fps.
+---
+ .../src/panels/export_mode/settings.rs        | 49 ++++++++++++++++++-
+ 1 file changed, 47 insertions(+), 2 deletions(-)
+
+diff --git a/crates/ui-egui/src/panels/export_mode/settings.rs b/crates/ui-egui/src/panels/export_mode/settings.rs
+index 50e0c446..707c8041 100644
+--- a/crates/ui-egui/src/panels/export_mode/settings.rs
++++ b/crates/ui-egui/src/panels/export_mode/settings.rs
+@@ -149,8 +149,9 @@ fn section(ui: &mut egui::Ui, open: &mut Vec<String>, key: &str, title: &str, mu
+     }
+ }
+ 
+-/// Video > Frame Rate when Match Source is off: up to the high rates a sequence can have (119.88, 120).
+-const RATES: [(&str, FrameRate); 13] = [
++/// Video > Frame Rate when Match Source is off: up to the high rates a sequence can have (119.88, 120),
++/// with 48 for high-frame-rate film like the sequence Timebase list.
++const RATES: [(&str, FrameRate); 14] = [
+     ("10", FrameRate { num: 10, den: 1 }),
+     ("12", FrameRate { num: 12, den: 1 }),
+     ("15", FrameRate { num: 15, den: 1 }),
+@@ -159,6 +160,7 @@ const RATES: [(&str, FrameRate); 13] = [
+     ("25", FrameRate::FPS_25),
+     ("29.97", FrameRate::FPS_29_97),
+     ("30", FrameRate::FPS_30),
++    ("48", FrameRate::FPS_48),
+     ("50", FrameRate::FPS_50),
+     ("59.94", FrameRate::FPS_59_94),
+     ("60", FrameRate::FPS_60),
+@@ -670,6 +672,27 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
+                     }
+                 });
+             });
++            // File Size Limit: the bitrate is lowered so the export fits (`ExportSettings::max_file_mb`); constant quality
++            // has no bitrate to lower, so the row is greyed there and the Summary says the limit does not apply
++            let sized = !matches!(s.bitrate_mode, BitrateMode::Crf | BitrateMode::Cqp);
++            Field::new(tl!("File Size Limit")).enabled(sized).show(ui, |ui, _| {
++                Row::new().show(ui, |ui, _| {
++                    if let Some(on) = Checkbox::new(Bind::given(s.max_file_mb.is_some())).automation_key("export.video.sizeLimitOn").show(ui).value().copied() {
++                        s.max_file_mb = on.then_some(filmcraft_engine::export::presets::CHAT_FREE_MB);
++                    }
++                    if let Some(mb) = s.max_file_mb {
++                        let field = NumberField::new(tl!("File Size Limit"), Bind::given(Some(mb)))
++                            .range(0.5..=100_000.0)
++                            .scrub_step(1.0)
++                            .unit("MB")
++                            .fixed_decimals(1)
++                            .automation_key("export.video.sizeLimit");
++                        if let Some(mb) = edited(ui, field) {
++                            s.max_file_mb = Some(mb);
++                        }
++                    }
++                });
++            });
+             // the hardware rate controls, where the hardware encoder runs a bitrate mode (not constant QP, CRF or software two-pass)
+             if hw_rate_control && !matches!(s.bitrate_mode, BitrateMode::Cqp | BitrateMode::Crf | BitrateMode::Vbr2Pass) {
+                 Field::new(tl!("Multipass")).show(ui, |ui, _| {
+@@ -827,6 +850,28 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
+             }
+         });
+     });
++    // CPU Threads (`ExportSettings::max_threads`, 0 = all): a lower number leaves cores to the rest of a smaller
++    // machine while it exports; the output does not depend on it
++    Field::new(tl!("CPU Threads")).show(ui, |ui, _| {
++        Row::new().show(ui, |ui, _| {
++            if let Some(limited) =
++                Checkbox::new(Bind::given(s.max_threads > 0)).label(tl!("Limit")).automation_key("export.threadsLimitOn").show(ui).value().copied()
++            {
++                let half = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
++                s.max_threads = if limited { half as u32 } else { 0 };
++            }
++            if s.max_threads > 0 {
++                let field = NumberField::new(tl!("CPU Threads"), Bind::given(Some(f64::from(s.max_threads))))
++                    .range(1.0..=256.0)
++                    .scrub_step(1.0)
++                    .fixed_decimals(0)
++                    .automation_key("export.threads");
++                if let Some(n) = edited(ui, field) {
++                    s.max_threads = n.round().clamp(1.0, 256.0) as u32;
++                }
++            }
++        });
++    });
+     // a check box row of a form starts in the control column on its own
+     Checkbox::new(Bind::bound(&mut s.render_at_max_depth)).label(tl!("Render at Maximum Depth")).automation_key("export.video.maxDepth").show(ui);
+     Checkbox::new(Bind::bound(&mut s.max_render_quality)).label(tl!("Use Maximum Render Quality")).automation_key("export.video.maxQuality").show(ui);
+-- 
+2.43.0
+

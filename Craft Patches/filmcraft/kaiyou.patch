@@ -1,0 +1,642 @@
+diff --git a/crates/engine/src/export_tests.rs b/crates/engine/src/export_tests.rs
+index fe70bf1c..c2cbc6f4 100644
+--- a/crates/engine/src/export_tests.rs
++++ b/crates/engine/src/export_tests.rs
+@@ -731,7 +731,9 @@ fn verify_h264_preset(name: &str, format_name: &str, settings: &Value, video: &V
+     assert_eq!(video["profile"], profile, "{name}");
+     assert_eq!(video["pix_fmt"], pix, "{name}");
+     assert_eq!(audio["codec_name"], "aac", "{name}");
+-    assert!((num(&audio["bit_rate"]) / 1000.0 - 320.0).abs() < 80.0, "{name}: AAC {}", audio["bit_rate"]);
++    // the preset's own AAC rate (320 kbps for most; the size-capped presets spend less on audio)
++    let kbps = settings["audio"]["bitrate_kbps"].as_f64().unwrap_or(320.0);
++    assert!((num(&audio["bit_rate"]) / 1000.0 - kbps).abs() < kbps / 4.0, "{name}: AAC {} for {kbps} kbps", audio["bit_rate"]);
+ }
+ 
+ fn verify_prores_preset(name: &str, settings: &Value, video: &Value, audio: &Value, bitrate: f64, pixel_rate: f64, format_name: &str) {
+@@ -1513,6 +1515,40 @@ fn crf_param_picks_constant_quality() {
+     assert!(e.contains("crf"), "{e}");
+ }
+ 
++/// A file size limit comes with the size-capped presets and can be set or changed by the flat
++/// `maxFileMb` parameter; one that is not positive is refused before anything is exported, and at
++/// constant quality it does not steer the bitrate.
++#[test]
++fn max_file_mb_param_sets_the_size_limit() {
++    let s = demo();
++    let setting = |p: Value| crate::export_tools::settings_from_params(&s, &p, "file.exportMedia").map(|(_, st)| st.max_file_mb);
++    assert_eq!(setting(json!({"path": "x.mp4"})).unwrap(), None);
++    assert_eq!(setting(json!({"path": "x.mp4", "preset": "Discord Under 20 MB"})).unwrap(), Some(20.0));
++    assert_eq!(setting(json!({"path": "x.mp4", "preset": "Discord Under 20 MB", "maxFileMb": 8})).unwrap(), Some(8.0));
++    assert_eq!(setting(json!({"path": "x.mp4", "settings": {"maxFileMb": 25}})).unwrap(), Some(25.0));
++    assert!(setting(json!({"path": "x.mp4", "maxFileMb": 0})).is_err());
++    let crf = crate::export_tools::settings_from_params(&s, &json!({"path": "x.mp4", "maxFileMb": 10, "crf": 18}), "file.exportMedia").unwrap().1;
++    assert!(!crf.size_capped(), "constant quality has no bitrate to size");
++}
++
++/// A built-in creator preset can be duplicated into a user preset with its own size limit and
++/// frame size, and the copy keeps everything else of the built-in.
++#[test]
++fn a_creator_preset_is_saved_as_a_user_preset_with_its_own_limit() {
++    let mut s = demo();
++    s.execute(
++        "export.presets.save",
++        json!({"name": "Server clips 8 MB", "from": "Discord Under 20 MB", "maxFileMb": 8, "settings": {"frameSize": [854, 480]}}),
++    )
++    .unwrap();
++    let mine = s.execute("export.presets.get", json!({"name": "Server clips 8 MB"})).unwrap()["settings"].clone();
++    let builtin = s.execute("export.presets.get", json!({"name": "Discord Under 20 MB"})).unwrap()["settings"].clone();
++    assert_eq!((mine["maxFileMb"].clone(), mine["frameSize"].clone()), (json!(8.0), json!([854, 480])));
++    assert_eq!(mine["bitrateMode"], builtin["bitrateMode"]);
++    assert_eq!(mine["effects"]["loudness"], builtin["effects"]["loudness"]);
++    assert_eq!(builtin["maxFileMb"], json!(20.0), "the built-in is unchanged");
++}
++
+ #[test]
+ fn exr_compression_param_is_parsed_and_defaults_to_none() {
+     use filmcraft_export::ExrCompression::{None as Plain, Rle, Zip, Zips};
+diff --git a/crates/engine/src/export_tools.rs b/crates/engine/src/export_tools.rs
+index b98370a6..7ae0d6d0 100644
+--- a/crates/engine/src/export_tools.rs
++++ b/crates/engine/src/export_tools.rs
+@@ -242,6 +242,10 @@ fn apply_rate_control_overrides(settings: &mut ExportSettings, p: &Value, cmd: &
+     if let Some(v) = crate::commands::checked_u32_p(p, "maxBitrateKbps", cmd)? {
+         settings.max_bitrate_kbps = Some(v);
+     }
++    // a file size limit in megabytes (`ExportSettings::max_file_mb`); `validate` refuses one that is not positive
++    if let Some(v) = f64_p(p, "maxFileMb") {
++        settings.max_file_mb = Some(v);
++    }
+     if let Some(v) = str_p(p, "bitrateMode") {
+         settings.bitrate_mode = serde_json::from_value(json!(v)).map_err(|_| bad(cmd, "bitrateMode: cbr | vbr1Pass | vbr2Pass | crf | cqp"))?;
+     }
+diff --git a/crates/engine/src/settings/prefs.rs b/crates/engine/src/settings/prefs.rs
+index 5ed2c4e3..d23ead7c 100644
+--- a/crates/engine/src/settings/prefs.rs
++++ b/crates/engine/src/settings/prefs.rs
+@@ -465,9 +465,12 @@ pub fn timebase_rate(v: &str) -> FrameRate {
+         "24" => FrameRate::FPS_24,
+         "25" => FrameRate::FPS_25,
+         "30" => FrameRate::FPS_30,
++        "48" => FrameRate::FPS_48,
+         "50" => FrameRate::FPS_50,
+         "59.94" | "59.94df" => FrameRate::FPS_59_94,
+         "60" => FrameRate::FPS_60,
++        "119.88" => FrameRate::FPS_119_88,
++        "120" => FrameRate::FPS_120,
+         _ => FrameRate::FPS_29_97,
+     }
+ }
+diff --git a/crates/engine/src/settings/schema.rs b/crates/engine/src/settings/schema.rs
+index 0df70e45..e633e902 100644
+--- a/crates/engine/src/settings/schema.rs
++++ b/crates/engine/src/settings/schema.rs
+@@ -182,10 +182,13 @@ const TIMEBASE: &[(&str, &str)] = &[
+     ("29.97df", "29.97 fps Drop-Frame"),
+     ("29.97", "29.97 fps Non Drop-Frame"),
+     ("30", "30 fps"),
++    ("48", "48 fps"),
+     ("50", "50 fps"),
+     ("59.94df", "59.94 fps Drop-Frame"),
+     ("59.94", "59.94 fps Non Drop-Frame"),
+     ("60", "60 fps"),
++    ("119.88", "119.88 fps"),
++    ("120", "120 fps"),
+ ];
+ 
+ const TIMECODE: &[(&str, &str)] = &[("useMediaSource", "Use Media Source"), ("generate", "Generate Timecode")];
+diff --git a/crates/engine/src/settings_tests.rs b/crates/engine/src/settings_tests.rs
+index dafd5aec..6582a124 100644
+--- a/crates/engine/src/settings_tests.rs
++++ b/crates/engine/src/settings_tests.rs
+@@ -397,6 +397,33 @@ fn schema_command_describes_every_category() {
+     assert!(s.execute("prefs.schema", json!({"category": "nope"})).is_err());
+ }
+ 
++/// Every Indeterminate Media Timebase choice imports stills at the rate its label names, the
++/// high-frame-rate ones (48, 119.88, 120) included: an unknown value falls back to 29.97, so a
++/// choice missing from `timebase_rate` would quietly give the wrong rate.
++#[test]
++fn every_indeterminate_timebase_choice_has_its_own_rate() {
++    fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
++        match v {
++            Value::Object(m) if m.get("key").and_then(Value::as_str) == Some(key) => Some(v),
++            Value::Object(m) => m.values().find_map(|c| find(c, key)),
++            Value::Array(a) => a.iter().find_map(|c| find(c, key)),
++            _ => None,
++        }
++    }
++    let mut s = Session::default();
++    let schema = s.execute("prefs.schema", json!({})).unwrap();
++    let row = find(&schema, "media.indeterminateTimebase").expect("the Indeterminate Media Timebase row");
++    let choices: Vec<&str> = row["kind"]["choices"].as_array().unwrap().iter().map(|c| c["value"].as_str().unwrap()).collect();
++    for high in ["48", "119.88", "120"] {
++        assert!(choices.contains(&high), "{high} fps is offered: {choices:?}");
++    }
++    for value in choices {
++        let named: f64 = value.trim_end_matches("df").parse().unwrap();
++        let rate = settings::timebase_rate(value);
++        assert!((rate.as_f64() - named).abs() < 0.01, "{value} gives {}", rate.label());
++    }
++}
++
+ #[test]
+ fn still_image_default_duration_and_indeterminate_timebase() {
+     let dir = tmp_dir("prefs-still");
+diff --git a/crates/export/src/format.rs b/crates/export/src/format.rs
+index f6682182..f77132f6 100644
+--- a/crates/export/src/format.rs
++++ b/crates/export/src/format.rs
+@@ -380,6 +380,13 @@ pub struct ExportSettings {
+     /// Adaptive bitrate (the Match Source presets): bits per pixel per frame; replaces
+     /// `bitrate_kbps` with `width × height × fps × bpp / 1000`.
+     pub adaptive_bitrate: Option<f32>,
++    /// Target file size limit in megabytes (1 MB = 1 000 000 bytes), for uploads with a size cap
++    /// (chat apps, email). For the bitrate-driven video codecs (H.264, H.265, AV1) the video
++    /// bitrate is lowered so that video + audio + container overhead fit under it for the export's
++    /// duration ([`ExportSettings::size_capped_kbps`]); a bitrate already below the cap is kept.
++    /// Other formats, and constant quality (CRF / CQP), ignore it, and the Summary says so. None =
++    /// no limit.
++    pub max_file_mb: Option<f64>,
+     /// Frames between keyframes (None = 2 seconds).
+     pub keyframe_distance: Option<u32>,
+     /// Render at Maximum Depth. FilmCraft always composites in 32-bit float, so this changes
+@@ -512,6 +519,7 @@ impl Default for ExportSettings {
+             gpu_rendering: GpuRendering::Off,
+             max_bitrate_kbps: None,
+             adaptive_bitrate: None,
++            max_file_mb: None,
+             keyframe_distance: None,
+             render_at_max_depth: false,
+             max_render_quality: false,
+@@ -639,6 +647,9 @@ impl ExportSettings {
+         {
+             return Err(ExportError::Unsupported("output frame rate must be positive and at most 1000 fps".into()));
+         }
++        if self.max_file_mb.is_some_and(|mb| !mb.is_finite() || mb <= 0.0 || mb > 1.0e9) {
++            return Err(ExportError::Unsupported("the file size limit must be a positive number of megabytes".into()));
++        }
+         self.validate_audio_settings()?;
+         self.validate_multiplexer()?;
+         if self.field_order != FieldOrder::Progressive && self.has_video() {
+diff --git a/crates/export/src/job.rs b/crates/export/src/job.rs
+index f668467c..fcf9eb12 100644
+--- a/crates/export/src/job.rs
++++ b/crates/export/src/job.rs
+@@ -344,15 +344,16 @@ impl Exporter {
+             (true, _) => ColorSignal::HLG,
+             _ => ColorSignal::default(),
+         };
+-        // bake the derived bitrate / keyframe values in for the encoder factories
+-        let r = settings.resolve(q.settings.width, q.settings.height, q.settings.frame_rate, q.settings.sample_rate);
++        let range = export_range(&project, seq, &settings)?;
++        // bake the derived bitrate / keyframe values in for the encoder factories (a file size
++        // limit lowers the bitrate to fit the range)
++        let r = settings.resolve_for(q.settings.width, q.settings.height, q.settings.frame_rate, q.settings.sample_rate, range.duration);
+         settings.bitrate_kbps = r.target_kbps;
+         settings.max_bitrate_kbps = Some(r.max_kbps);
+         settings.keyframe_distance = Some(r.keyint);
+         settings.adaptive_bitrate = None;
+         let two_pass = settings.video_format() == Format::H264 && settings.bitrate_mode == BitrateMode::Vbr2Pass;
+         settings.h264_pass = if two_pass { H264Pass::First } else { H264Pass::Single };
+-        let range = export_range(&project, seq, &settings)?;
+         let pipe = Arc::new(Pipeline::new(project.clone(), seq, &settings, hdr_out)?);
+         let (f0, f1) = frame_span(pipe.rate, range);
+         let nframes = (f1 - f0) as u64;
+diff --git a/crates/export/src/presets.rs b/crates/export/src/presets.rs
+index b7846b9a..f6395487 100644
+--- a/crates/export/src/presets.rs
++++ b/crates/export/src/presets.rs
+@@ -72,6 +72,35 @@ fn short_form(kbps: u32, max_kbps: u32) -> ExportSettings {
+     ExportSettings { scaling: Scaling::ScaleToFill, effects: ExportEffects { loudness, ..Default::default() }, ..h264(Some((1080, 1920)), kbps, max_kbps) }
+ }
+ 
++/// H.264 at `size`, scaled to fill, loudness normalized like the short-form presets: the in-feed
++/// shapes of photo-and-video feeds (1:1 square, 4:5 portrait).
++fn feed(size: (u32, u32), kbps: u32, max_kbps: u32) -> ExportSettings {
++    ExportSettings { frame_size: Some(size), ..short_form(kbps, max_kbps) }
++}
++
++/// H.264 1280×720 sized to fit under `mb` megabytes ([`ExportSettings::max_file_mb`]): two-pass VBR
++/// so the file lands on its size, AAC 160 kbps. The bitrate is the most it may use; a longer
++/// export gets less. 720p looks better than 1080p at the low bitrates a size cap leaves.
++fn size_capped(mb: f64) -> ExportSettings {
++    let mut s = ExportSettings {
++        bitrate_mode: BitrateMode::Vbr2Pass,
++        max_file_mb: Some(mb),
++        effects: ExportEffects {
++            loudness: LoudnessNormalization { enabled: true, target_lufs: SHORT_FORM_LUFS, true_peak_dbtp: SHORT_FORM_PEAK_DBTP },
++            ..Default::default()
++        },
++        ..h264(Some((1280, 720)), 8_000, 12_000)
++    };
++    s.audio.bitrate_kbps = 160;
++    s
++}
++
++/// Chat upload limits of the size-capped presets, in megabytes: the free tier's and the basic paid
++/// tier's (support.discord.com "File Attachments FAQ", checked December 2026: 20 MB without a
++/// subscription, 50 MB with the basic one). These limits change; the setting is editable.
++pub const CHAT_FREE_MB: f64 = 20.0;
++pub const CHAT_BASIC_MB: f64 = 50.0;
++
+ fn adaptive(bpp: f32) -> ExportSettings {
+     ExportSettings { adaptive_bitrate: Some(bpp), max_bitrate_kbps: None, ..h264(None, 10_000, 0) }
+ }
+@@ -178,6 +207,43 @@ pub fn builtin_presets() -> Vec<ExportPreset> {
+             "H.264 9:16 portrait, scaled to fill, VBR 1 pass, 12 Mbps, loudness normalized to −14 LUFS",
+             short_form(12_000, 16_000),
+         ),
++        // Feed shapes: 1:1 and 4:5 (1080 wide) are the widely documented in-feed sizes of
++        // photo-and-video feeds.
++        p(
++            "Instagram Feed Square 1080×1080",
++            web,
++            "H.264 1:1 square, scaled to fill, VBR 1 pass, 8 Mbps, loudness normalized to −14 LUFS",
++            feed((1080, 1080), 8_000, 10_000),
++        ),
++        p(
++            "Instagram Feed Portrait 1080×1350",
++            web,
++            "H.264 4:5 portrait, scaled to fill, VBR 1 pass, 8 Mbps, loudness normalized to −14 LUFS",
++            feed((1080, 1350), 8_000, 10_000),
++        ),
++        // docs.x.com media best practices (checked December 2026): H.264 High, AAC-LC, at most
++        // 60 fps; 1280×720 recommended, 1080p for subscribed accounts; at least 5 Mbps video.
++        p("X 720p", web, "H.264 1280×720, VBR 1 pass, 6 Mbps, AAC; at most 60 fps", h264(Some((1280, 720)), 6_000, 8_000)),
++        p("X 1080p", web, "H.264 1920×1080 (subscribed accounts), VBR 1 pass, 10 Mbps, AAC; at most 60 fps", h264(Some((1920, 1080)), 10_000, 14_000)),
++        // the sharing site's recommendation for 2160p at 48-60 fps is 53-68 Mbps (SDR)
++        p(
++            "YouTube 2160p 4K High Frame Rate",
++            web,
++            "H.264 3840×2160 for 48-60 fps sequences on video sharing sites, VBR 1 pass, 60 Mbps",
++            h264(Some((3840, 2160)), 60_000, 72_000),
++        ),
++        p(
++            "Discord Under 20 MB",
++            web,
++            "H.264 1280×720, two-pass VBR sized to fit under 20 MB (the free upload limit), AAC 160 kbps, loudness normalized to −14 LUFS",
++            size_capped(CHAT_FREE_MB),
++        ),
++        p(
++            "Discord Under 50 MB",
++            web,
++            "H.264 1280×720, two-pass VBR sized to fit under 50 MB (the basic subscription's upload limit), AAC 160 kbps, loudness normalized to −14 LUFS",
++            size_capped(CHAT_BASIC_MB),
++        ),
+         p("Apple ProRes 422 HQ", bc, "QuickTime, ProRes 422 HQ, 24-bit 48 kHz PCM", mov(Format::ProRes, "hq")),
+         p("Apple ProRes 422", bc, "QuickTime, ProRes 422, 24-bit 48 kHz PCM", mov(Format::ProRes, "standard")),
+         p("Apple ProRes 422 LT", bc, "QuickTime, ProRes 422 LT, 24-bit 48 kHz PCM", mov(Format::ProRes, "lt")),
+@@ -254,6 +320,18 @@ pub fn builtin_presets() -> Vec<ExportPreset> {
+         ),
+         p("Waveform Audio 48 kHz 16-bit", "Audio Only", "WAV, stereo 48 kHz 16-bit PCM", audio_only(Format::Wav, 16)),
+         p("Waveform Audio 48 kHz 24-bit", "Audio Only", "WAV, stereo 48 kHz 24-bit PCM", audio_only(Format::Wav, 24)),
++        p(
++            "Waveform Audio 48 kHz 24-bit, Streaming Loudness",
++            "Audio Only",
++            "WAV, stereo 48 kHz 24-bit PCM, loudness normalized to −14 LUFS with a −1 dBTP ceiling: the level streaming and video sites play music at",
++            ExportSettings {
++                effects: ExportEffects {
++                    loudness: LoudnessNormalization { enabled: true, target_lufs: SHORT_FORM_LUFS, true_peak_dbtp: SHORT_FORM_PEAK_DBTP },
++                    ..Default::default()
++                },
++                ..audio_only(Format::Wav, 24)
++            },
++        ),
+         p("AIFF 48 kHz 16-bit", "Audio Only", "AIFF, stereo 48 kHz 16-bit PCM", audio_only(Format::Aiff, 16)),
+         p(
+             "AAC Audio 48 kHz 320 kbps",
+diff --git a/crates/export/src/settings.rs b/crates/export/src/settings.rs
+index 32969e78..043cfb02 100644
+--- a/crates/export/src/settings.rs
++++ b/crates/export/src/settings.rs
+@@ -666,7 +666,7 @@ impl ExportSettings {
+             Some(bpp) if bpp > 0.0 => ((w as f64 * h as f64 * fps * bpp as f64) / 1000.0).round() as u32,
+             _ => self.bitrate_kbps,
+         }
+-        .max(100);
++        .max(MIN_VIDEO_KBPS);
+         let max = match self.bitrate_mode {
+             BitrateMode::Cbr => target,
+             _ => self.max_bitrate_kbps.filter(|m| *m >= target).unwrap_or_else(|| (u64::from(target) * 3 / 2).min(u64::from(u32::MAX)) as u32),
+@@ -752,7 +752,7 @@ impl ExportSettings {
+ 
+     /// Estimated output size in bytes for `duration` of a sequence (`seq_w`×`seq_h` at `seq_rate`).
+     pub fn estimate_bytes(&self, seq_w: u32, seq_h: u32, seq_rate: FrameRate, seq_sr: u32, duration: Tick) -> u64 {
+-        let r = self.resolve(seq_w, seq_h, seq_rate, seq_sr);
++        let r = self.resolve_for(seq_w, seq_h, seq_rate, seq_sr, duration);
+         let secs = duration.seconds().max(0.0);
+         let fps = r.rate.num as f64 / r.rate.den as f64;
+         let px = r.width as f64 * r.height as f64;
+@@ -796,22 +796,82 @@ impl ExportSettings {
+             Format::Gif => px * 0.6 * 8.0 * fps,
+             Format::Wav | Format::Aiff | Format::Flac | Format::MxfOp1a | Format::MxfOpAtom => 0.0,
+         };
+-        let audio_bps = if self.has_audio() || self.format.is_audio_only() {
+-            let pcm = r.sample_rate as f64 * r.channels as f64 * f64::from(self.audio.sample_format().bits());
+-            match self.audio_codec() {
+-                AudioCodec::Aac => self.audio.bitrate_kbps as f64 * 1000.0,
+-                AudioCodec::Mp3 => self.mp3_stream(seq_sr).2 as f64 * 1000.0,
+-                // typical of music and dialogue; noise compresses less, silence far more
+-                AudioCodec::Flac => pcm * 0.6,
+-                _ => pcm,
+-            }
+-        } else {
+-            0.0
+-        };
++        let audio_bps = self.audio_bps(&r, seq_sr);
+         ((video_bps + audio_bps) * secs / 8.0).round() as u64
+     }
++
++    /// Bits per second of the audio stream (0 without audio): exact for AAC, MP3 and PCM, a
++    /// typical figure for FLAC.
++    fn audio_bps(&self, r: &Resolved, seq_sr: u32) -> f64 {
++        if !(self.has_audio() || self.format.is_audio_only()) {
++            return 0.0;
++        }
++        let pcm = r.sample_rate as f64 * r.channels as f64 * f64::from(self.audio.sample_format().bits());
++        match self.audio_codec() {
++            AudioCodec::Aac => self.audio.bitrate_kbps as f64 * 1000.0,
++            AudioCodec::Mp3 => self.mp3_stream(seq_sr).2 as f64 * 1000.0,
++            // typical of music and dialogue; noise compresses less, silence far more
++            AudioCodec::Flac => pcm * 0.6,
++            _ => pcm,
++        }
++    }
++
++    /// Whether [`ExportSettings::max_file_mb`] steers this export: a limit is set and the video is
++    /// coded by a bitrate-driven encoder (H.264, H.265, AV1) in a bitrate mode (CBR or VBR).
++    pub fn size_capped(&self) -> bool {
++        self.max_file_mb.is_some_and(|mb| mb.is_finite() && mb > 0.0)
++            && self.has_video()
++            && matches!(self.video_format(), Format::H264 | Format::Hevc | Format::Av1)
++            && !matches!(self.bitrate_mode, BitrateMode::Crf | BitrateMode::Cqp)
++    }
++
++    /// The highest video bitrate (kbps) at which `duration` of this export fits under
++    /// [`ExportSettings::max_file_mb`]: the limit less [`SIZE_CAP_HEADROOM`] and
++    /// [`SIZE_CAP_FIXED_BYTES`] for the container and rate-control overshoot, less the audio
++    /// stream, spread over the duration. None when the limit does not apply ([`size_capped`](Self::size_capped))
++    /// or the duration is not positive. Never below [`MIN_VIDEO_KBPS`], so a limit too small for the
++    /// duration gives a file over it; the estimate ([`ExportSettings::estimate_bytes`]) shows that.
++    pub fn size_capped_kbps(&self, r: &Resolved, seq_sr: u32, duration: Tick) -> Option<u32> {
++        if !self.size_capped() {
++            return None;
++        }
++        let secs = duration.seconds();
++        if !secs.is_finite() || secs <= 0.0 {
++            return None;
++        }
++        let limit_bytes = self.max_file_mb? * 1.0e6;
++        let budget_bits = (limit_bytes * (1.0 - SIZE_CAP_HEADROOM) - SIZE_CAP_FIXED_BYTES).max(0.0) * 8.0;
++        let video_bps = budget_bits / secs - self.audio_bps(r, seq_sr);
++        let kbps = (video_bps / 1000.0).floor();
++        Some(if kbps.is_finite() { kbps.clamp(f64::from(MIN_VIDEO_KBPS), f64::from(u32::MAX)) as u32 } else { MIN_VIDEO_KBPS })
++    }
++
++    /// [`resolve`](Self::resolve) for an export of `duration`: with a file size limit
++    /// ([`ExportSettings::max_file_mb`]) the target bitrate is lowered to fit it (a lower target is
++    /// kept) and the VBR peak follows it down.
++    pub fn resolve_for(&self, seq_w: u32, seq_h: u32, seq_rate: FrameRate, seq_sr: u32, duration: Tick) -> Resolved {
++        let mut r = self.resolve(seq_w, seq_h, seq_rate, seq_sr);
++        if let Some(cap) = self.size_capped_kbps(&r, seq_sr, duration)
++            && cap < r.target_kbps
++        {
++            r.target_kbps = cap;
++            r.max_kbps = match self.bitrate_mode {
++                BitrateMode::Cbr => cap,
++                _ => r.max_kbps.min((u64::from(cap) * 3 / 2).min(u64::from(u32::MAX)) as u32),
++            };
++        }
++        r
++    }
+ }
+ 
++/// The lowest video bitrate (kbps) an export resolves to.
++pub const MIN_VIDEO_KBPS: u32 = 100;
++/// Share of a file size limit kept free for the container (sample tables, `moov`) and the
++/// encoder's rate-control overshoot.
++pub const SIZE_CAP_HEADROOM: f64 = 0.05;
++/// Bytes of a file size limit kept free for the container's fixed part (headers, metadata).
++pub const SIZE_CAP_FIXED_BYTES: f64 = 64_000.0;
++
+ /// The Export-mode Summary panel: one line each for the output video, audio and format.
+ #[derive(Clone, Debug, Default, PartialEq, Serialize)]
+ pub struct Summary {
+@@ -825,7 +885,7 @@ pub struct Summary {
+ impl ExportSettings {
+     /// Summary lines for a sequence of `seq_w`×`seq_h` at `seq_rate` / `seq_sr` exporting `duration`.
+     pub fn summary(&self, seq_w: u32, seq_h: u32, seq_rate: FrameRate, seq_sr: u32, duration: Tick) -> Summary {
+-        let r = self.resolve(seq_w, seq_h, seq_rate, seq_sr);
++        let r = self.resolve_for(seq_w, seq_h, seq_rate, seq_sr, duration);
+         let mbps = |k: u32| format!("{:.2} Mbps", k as f64 / 1000.0);
+         let video = if !self.has_video() {
+             "No video".to_string()
+@@ -896,6 +956,16 @@ impl ExportSettings {
+                 }
+                 _ => {}
+             }
++            if let Some(mb) = self.max_file_mb
++                && matches!(self.video_format(), Format::H264 | Format::Hevc | Format::Av1)
++            {
++                // constant quality has no bitrate to lower: say so rather than promise a size
++                v += &if self.size_capped() {
++                    format!(", bitrate sized to fit {mb} MB")
++                } else {
++                    format!(", no {mb} MB size limit at constant quality (choose CBR or VBR)")
++                };
++            }
+             v
+         };
+         let audio = if self.has_audio() || self.format.is_audio_only() {
+diff --git a/crates/export/src/settings_tests.rs b/crates/export/src/settings_tests.rs
+index 92b50117..c2d859e8 100644
+--- a/crates/export/src/settings_tests.rs
++++ b/crates/export/src/settings_tests.rs
+@@ -1391,6 +1391,90 @@ fn short_form_presets_are_vertical_and_loudness_normalized() {
+     }
+ }
+ 
++/// The feed presets keep the short-form presets' encode and loudness and only change the frame:
++/// a 1:1 square and a 4:5 portrait, filled.
++#[test]
++fn feed_presets_are_square_and_portrait() {
++    for (name, (w, h)) in [("Instagram Feed Square 1080×1080", (1, 1)), ("Instagram Feed Portrait 1080×1350", (4, 5))] {
++        let s = presets::find_builtin(name).unwrap_or_else(|| panic!("{name} is a built-in preset")).settings;
++        let (fw, fh) = s.frame_size.expect("a fixed frame size");
++        assert_eq!(fw * h, fh * w, "{name}: {fw}×{fh} is {w}:{h}");
++        assert_eq!((s.format, s.scaling, s.frame_rate), (Format::H264, Scaling::ScaleToFill, None), "{name}");
++        assert_eq!((s.audio_codec(), s.audio.sample_rate), (AudioCodec::Aac, Some(48_000)), "{name}");
++        assert!(s.effects.loudness.enabled, "{name}");
++    }
++}
++
++/// A file size limit lowers the video bitrate so that the export fits, more for a longer export,
++/// keeps a bitrate that already fits, and is spelled out in the Summary.
++#[test]
++fn a_file_size_limit_sizes_the_bitrate_to_the_duration() {
++    let s = presets::find_builtin("Discord Under 20 MB").expect("the size-capped preset").settings;
++    assert_eq!(s.max_file_mb, Some(presets::CHAT_FREE_MB));
++    s.validate().unwrap();
++    let limit = (presets::CHAT_FREE_MB * 1.0e6) as u64;
++    let secs = |n: i64| Tick(n * TICKS_PER_SECOND);
++    let at = |d: Tick| s.resolve_for(1920, 1080, FrameRate::FPS_30, 48_000, d);
++    let uncapped = s.resolve(1920, 1080, FrameRate::FPS_30, 48_000);
++    // a short clip fits at the preset's own bitrate
++    assert_eq!(at(secs(5)).target_kbps, uncapped.target_kbps);
++    let mut last = uncapped.target_kbps;
++    for n in [60, 180, 600] {
++        let r = at(secs(n));
++        assert!(r.target_kbps < last, "{n} s: {} kbps is below {last}", r.target_kbps);
++        assert!(r.max_kbps >= r.target_kbps && r.max_kbps <= uncapped.max_kbps, "{n} s: peak {} kbps", r.max_kbps);
++        let bytes = s.estimate_bytes(1920, 1080, FrameRate::FPS_30, 48_000, secs(n));
++        assert!(bytes < limit, "{n} s: {bytes} bytes fit under {limit}");
++        last = r.target_kbps;
++    }
++    // without a limit the bitrate does not depend on the duration
++    let free = ExportSettings { max_file_mb: None, ..s.clone() };
++    assert_eq!(free.resolve_for(1920, 1080, FrameRate::FPS_30, 48_000, secs(600)), free.resolve(1920, 1080, FrameRate::FPS_30, 48_000));
++    // a limit too small for the duration stops at the lowest bitrate: the estimate shows the overshoot
++    let tiny = ExportSettings { max_file_mb: Some(0.5), ..s.clone() };
++    assert_eq!(tiny.resolve_for(1920, 1080, FrameRate::FPS_30, 48_000, secs(3600)).target_kbps, MIN_VIDEO_KBPS);
++    assert!(tiny.estimate_bytes(1920, 1080, FrameRate::FPS_30, 48_000, secs(3600)) > 500_000);
++    let summary = s.summary(1920, 1080, FrameRate::FPS_30, 48_000, secs(60));
++    assert!(summary.video.contains("sized to fit 20 MB"), "{}", summary.video);
++}
++
++/// The number of megabytes must be positive. Constant quality has no bitrate to lower: the limit
++/// does not apply and the Summary says so instead of promising a size. Formats without a bitrate
++/// ignore it.
++#[test]
++fn a_file_size_limit_applies_only_to_bitrate_driven_video() {
++    let capped = ExportSettings { max_file_mb: Some(10.0), ..Default::default() };
++    capped.validate().unwrap();
++    assert!(capped.size_capped());
++    let crf = ExportSettings { bitrate_mode: BitrateMode::Crf, ..capped.clone() };
++    crf.validate().unwrap();
++    assert!(!crf.size_capped());
++    let summary = crf.summary(1920, 1080, FrameRate::FPS_30, 48_000, Tick(600 * TICKS_PER_SECOND));
++    assert!(summary.video.contains("no 10 MB size limit"), "{}", summary.video);
++    for bad in [0.0, -1.0, f64::NAN, f64::INFINITY] {
++        assert!(ExportSettings { max_file_mb: Some(bad), ..Default::default() }.validate().is_err(), "{bad}");
++    }
++    let prores = ExportSettings { format: Format::ProRes, ..capped.clone() };
++    assert!(!prores.size_capped());
++    let d = Tick(600 * TICKS_PER_SECOND);
++    assert_eq!(
++        prores.estimate_bytes(1920, 1080, FrameRate::FPS_24, 48_000, d),
++        ExportSettings { max_file_mb: None, ..prores.clone() }.estimate_bytes(1920, 1080, FrameRate::FPS_24, 48_000, d)
++    );
++    // settings saved before the limit existed load without one
++    let old: ExportSettings = serde_json::from_value(serde_json::json!({"format": "h264"})).unwrap();
++    assert_eq!(old.max_file_mb, None);
++}
++
++/// The music master preset: 24-bit WAV with loudness normalization on at the streaming level.
++#[test]
++fn the_streaming_loudness_wav_preset_normalizes() {
++    let s = presets::find_builtin("Waveform Audio 48 kHz 24-bit, Streaming Loudness").expect("the preset").settings;
++    assert_eq!((s.format, s.audio.bits, s.audio.sample_rate), (Format::Wav, 24, Some(48_000)));
++    let l = &s.effects.loudness;
++    assert!(l.enabled && l.target_lufs == presets::SHORT_FORM_LUFS && l.true_peak_dbtp < 0.0);
++}
++
+ /// #108: the default 320 kbps is more than AAC can carry in stereo at 22.05 kHz (6 bits per sample
+ /// and channel). The export failed with "bitrate out of range"; it is now capped to the limit.
+ #[test]
+diff --git a/crates/ui-egui/src/panels/export_mode/settings.rs b/crates/ui-egui/src/panels/export_mode/settings.rs
+index 50e0c446..707c8041 100644
+--- a/crates/ui-egui/src/panels/export_mode/settings.rs
++++ b/crates/ui-egui/src/panels/export_mode/settings.rs
+@@ -149,8 +149,9 @@ fn section(ui: &mut egui::Ui, open: &mut Vec<String>, key: &str, title: &str, mu
+     }
+ }
+ 
+-/// Video > Frame Rate when Match Source is off: up to the high rates a sequence can have (119.88, 120).
+-const RATES: [(&str, FrameRate); 13] = [
++/// Video > Frame Rate when Match Source is off: up to the high rates a sequence can have (119.88, 120),
++/// with 48 for high-frame-rate film like the sequence Timebase list.
++const RATES: [(&str, FrameRate); 14] = [
+     ("10", FrameRate { num: 10, den: 1 }),
+     ("12", FrameRate { num: 12, den: 1 }),
+     ("15", FrameRate { num: 15, den: 1 }),
+@@ -159,6 +160,7 @@ const RATES: [(&str, FrameRate); 13] = [
+     ("25", FrameRate::FPS_25),
+     ("29.97", FrameRate::FPS_29_97),
+     ("30", FrameRate::FPS_30),
++    ("48", FrameRate::FPS_48),
+     ("50", FrameRate::FPS_50),
+     ("59.94", FrameRate::FPS_59_94),
+     ("60", FrameRate::FPS_60),
+@@ -670,6 +672,27 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
+                     }
+                 });
+             });
++            // File Size Limit: the bitrate is lowered so the export fits (`ExportSettings::max_file_mb`); constant quality
++            // has no bitrate to lower, so the row is greyed there and the Summary says the limit does not apply
++            let sized = !matches!(s.bitrate_mode, BitrateMode::Crf | BitrateMode::Cqp);
++            Field::new(tl!("File Size Limit")).enabled(sized).show(ui, |ui, _| {
++                Row::new().show(ui, |ui, _| {
++                    if let Some(on) = Checkbox::new(Bind::given(s.max_file_mb.is_some())).automation_key("export.video.sizeLimitOn").show(ui).value().copied() {
++                        s.max_file_mb = on.then_some(filmcraft_engine::export::presets::CHAT_FREE_MB);
++                    }
++                    if let Some(mb) = s.max_file_mb {
++                        let field = NumberField::new(tl!("File Size Limit"), Bind::given(Some(mb)))
++                            .range(0.5..=100_000.0)
++                            .scrub_step(1.0)
++                            .unit("MB")
++                            .fixed_decimals(1)
++                            .automation_key("export.video.sizeLimit");
++                        if let Some(mb) = edited(ui, field) {
++                            s.max_file_mb = Some(mb);
++                        }
++                    }
++                });
++            });
+             // the hardware rate controls, where the hardware encoder runs a bitrate mode (not constant QP, CRF or software two-pass)
+             if hw_rate_control && !matches!(s.bitrate_mode, BitrateMode::Cqp | BitrateMode::Crf | BitrateMode::Vbr2Pass) {
+                 Field::new(tl!("Multipass")).show(ui, |ui, _| {
+@@ -827,6 +850,28 @@ fn video_section(ui: &mut egui::Ui, s: &mut ExportSettings, seq_w: u32, seq_h: u
+             }
+         });
+     });
++    // CPU Threads (`ExportSettings::max_threads`, 0 = all): a lower number leaves cores to the rest of a smaller
++    // machine while it exports; the output does not depend on it
++    Field::new(tl!("CPU Threads")).show(ui, |ui, _| {
++        Row::new().show(ui, |ui, _| {
++            if let Some(limited) =
++                Checkbox::new(Bind::given(s.max_threads > 0)).label(tl!("Limit")).automation_key("export.threadsLimitOn").show(ui).value().copied()
++            {
++                let half = std::thread::available_parallelism().map_or(2, |n| (n.get() / 2).max(1));
++                s.max_threads = if limited { half as u32 } else { 0 };
++            }
++            if s.max_threads > 0 {
++                let field = NumberField::new(tl!("CPU Threads"), Bind::given(Some(f64::from(s.max_threads))))
++                    .range(1.0..=256.0)
++                    .scrub_step(1.0)
++                    .fixed_decimals(0)
++                    .automation_key("export.threads");
++                if let Some(n) = edited(ui, field) {
++                    s.max_threads = n.round().clamp(1.0, 256.0) as u32;
++                }
++            }
++        });
++    });
+     // a check box row of a form starts in the control column on its own
+     Checkbox::new(Bind::bound(&mut s.render_at_max_depth)).label(tl!("Render at Maximum Depth")).automation_key("export.video.maxDepth").show(ui);
+     Checkbox::new(Bind::bound(&mut s.max_render_quality)).label(tl!("Use Maximum Render Quality")).automation_key("export.video.maxQuality").show(ui);
+diff --git a/docs/architecture.md b/docs/architecture.md
+index bb9a128b..afe36f75 100644
+--- a/docs/architecture.md
++++ b/docs/architecture.md
+@@ -796,7 +796,10 @@ file.exportMedia {path, preset?, settings?, format?, range?, …}     export.qui
+   `©cmt`). `settings.summary()` / `estimate_bytes()` feed Export mode's Summary.
+ - **Presets.** `export::presets::builtin_presets()` are our own definitions (Match Source adaptive
+   H.264 at 0.2 / 0.1 / 0.05 bits per pixel, 1080p / 2160p delivery, vertical 1080×1920 and its
+-  TikTok / Instagram Reels / YouTube Shorts variants with loudness normalized to −14 LUFS, ProRes,
++  TikTok / Instagram Reels / YouTube Shorts variants with loudness normalized to −14 LUFS, 1:1 and
++  4:5 feed shapes, X 720p / 1080p, 4K for high frame rates, size-capped chat uploads (`maxFileMb`:
++  the H.264 / H.265 / AV1 bitrate is lowered so the export's duration fits under the limit,
++  `ExportSettings::resolve_for`), a −14 LUFS 24-bit WAV for music, ProRes,
+   DNxHR, uncompressed QuickTime, MXF OP1a (DNxHR HQ / ProRes 422 HQ / H.264) and OP-Atom (DNxHR, Avid), image sequences, GIF, WAV / AIFF). User presets and favourites persist in
+   `<data dir>/export-presets.json` (`export.presets.*`). A `bitrateKbps` in `settings` turns the
+   adaptive bitrate off, as the flat parameter does, unless `adaptiveBitrate` comes with it.

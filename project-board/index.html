@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>KaiYou Project Board</title>
+  <link rel="stylesheet" href="/board.css">
+  <script src="/board.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#work-title">Skip to tasks</a>
+  <header class="top">
+    <div class="shell top-inner">
+      <a class="brand" href="/">KaiYou <span>Suite</span></a>
+      <div class="refresh-controls">
+        <span id="connection" class="connection" role="status">Connecting</span>
+        <button id="refresh" class="button refresh" type="button">Refresh now</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <div>
+        <h1>Project board</h1>
+        <p>Track work and verification across KaiYou and its companion apps.</p>
+      </div>
+      <dl class="timestamps">
+        <div><dt>Last task update</dt><dd id="updated">—</dd></div>
+        <div><dt>Last successful refresh</dt><dd id="checked">—</dd></div>
+      </dl>
+    </div>
+    <section class="work" aria-labelledby="work-title">
+      <div class="work-header">
+        <h2 id="work-title" tabindex="-1">Tasks</h2>
+        <div id="filters" role="group" aria-label="Task status" class="metrics"></div>
+        <div class="controls">
+          <label for="search">Search tasks
+            <input id="search" type="search" placeholder="ID, title, owner, status, or details" autocomplete="off">
+          </label>
+          <label for="owner">Filter by owner
+            <select id="owner"><option value="">All owners</option></select>
+          </label>
+          <button id="clear" class="button" type="button">Clear filters</button>
+        </div>
+        <p id="result-count" role="status">Loading tasks</p>
+      </div>
+      <p id="refresh-message" class="message warning" hidden></p>
+      <p id="empty-message" class="message" hidden></p>
+      <div id="tasks"></div>
+    </section>
+  </main>
+  <p id="copy-status" class="sr-only" role="status"></p>
+  <dialog id="handoff" aria-labelledby="handoff-title">
+    <form method="dialog">
+      <h2 id="handoff-title">Copy agent handoff</h2>
+      <p>Copy the selected text to your clipboard.</p>
+      <textarea id="handoff-text" aria-label="Agent handoff text" rows="9" readonly></textarea>
+      <button class="button" type="submit">Close</button>
+    </form>
+  </dialog>
+</body>
+</html>

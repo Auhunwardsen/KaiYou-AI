@@ -1,0 +1,168 @@
+From c68bf33c0b9bfe20c1669b789471fc8e511487f6 Mon Sep 17 00:00:00 2001
+From: KaiYou Assistant <kaiyou@localhost>
+Date: Fri, 18 Dec 2026 11:01:27 -0600
+Subject: [PATCH 2/3] engine: maxFileMb export parameter, 48/119.88/120 fps
+ still timebase
+
+- file.exportMedia / export.presets.save take a flat maxFileMb (the export
+  file size limit); a built-in creator preset can be saved as a user preset
+  with its own limit.
+- Indeterminate Media Timebase offers 48, 119.88 and 120 fps, and every
+  choice maps to its own rate (an unknown one silently fell back to 29.97).
+- every_builtin_preset_exports_and_ffprobe_confirms checks each preset's own
+  AAC rate instead of assuming 320 kbps.
+---
+ crates/engine/src/export_tests.rs    | 38 +++++++++++++++++++++++++++-
+ crates/engine/src/export_tools.rs    |  4 +++
+ crates/engine/src/settings/prefs.rs  |  3 +++
+ crates/engine/src/settings/schema.rs |  3 +++
+ crates/engine/src/settings_tests.rs  | 27 ++++++++++++++++++++
+ 5 files changed, 74 insertions(+), 1 deletion(-)
+
+diff --git a/crates/engine/src/export_tests.rs b/crates/engine/src/export_tests.rs
+index fe70bf1c..c2cbc6f4 100644
+--- a/crates/engine/src/export_tests.rs
++++ b/crates/engine/src/export_tests.rs
+@@ -731,7 +731,9 @@ fn verify_h264_preset(name: &str, format_name: &str, settings: &Value, video: &V
+     assert_eq!(video["profile"], profile, "{name}");
+     assert_eq!(video["pix_fmt"], pix, "{name}");
+     assert_eq!(audio["codec_name"], "aac", "{name}");
+-    assert!((num(&audio["bit_rate"]) / 1000.0 - 320.0).abs() < 80.0, "{name}: AAC {}", audio["bit_rate"]);
++    // the preset's own AAC rate (320 kbps for most; the size-capped presets spend less on audio)
++    let kbps = settings["audio"]["bitrate_kbps"].as_f64().unwrap_or(320.0);
++    assert!((num(&audio["bit_rate"]) / 1000.0 - kbps).abs() < kbps / 4.0, "{name}: AAC {} for {kbps} kbps", audio["bit_rate"]);
+ }
+ 
+ fn verify_prores_preset(name: &str, settings: &Value, video: &Value, audio: &Value, bitrate: f64, pixel_rate: f64, format_name: &str) {
+@@ -1513,6 +1515,40 @@ fn crf_param_picks_constant_quality() {
+     assert!(e.contains("crf"), "{e}");
+ }
+ 
++/// A file size limit comes with the size-capped presets and can be set or changed by the flat
++/// `maxFileMb` parameter; one that is not positive is refused before anything is exported, and at
++/// constant quality it does not steer the bitrate.
++#[test]
++fn max_file_mb_param_sets_the_size_limit() {
++    let s = demo();
++    let setting = |p: Value| crate::export_tools::settings_from_params(&s, &p, "file.exportMedia").map(|(_, st)| st.max_file_mb);
++    assert_eq!(setting(json!({"path": "x.mp4"})).unwrap(), None);
++    assert_eq!(setting(json!({"path": "x.mp4", "preset": "Discord Under 20 MB"})).unwrap(), Some(20.0));
++    assert_eq!(setting(json!({"path": "x.mp4", "preset": "Discord Under 20 MB", "maxFileMb": 8})).unwrap(), Some(8.0));
++    assert_eq!(setting(json!({"path": "x.mp4", "settings": {"maxFileMb": 25}})).unwrap(), Some(25.0));
++    assert!(setting(json!({"path": "x.mp4", "maxFileMb": 0})).is_err());
++    let crf = crate::export_tools::settings_from_params(&s, &json!({"path": "x.mp4", "maxFileMb": 10, "crf": 18}), "file.exportMedia").unwrap().1;
++    assert!(!crf.size_capped(), "constant quality has no bitrate to size");
++}
++
++/// A built-in creator preset can be duplicated into a user preset with its own size limit and
++/// frame size, and the copy keeps everything else of the built-in.
++#[test]
++fn a_creator_preset_is_saved_as_a_user_preset_with_its_own_limit() {
++    let mut s = demo();
++    s.execute(
++        "export.presets.save",
++        json!({"name": "Server clips 8 MB", "from": "Discord Under 20 MB", "maxFileMb": 8, "settings": {"frameSize": [854, 480]}}),
++    )
++    .unwrap();
++    let mine = s.execute("export.presets.get", json!({"name": "Server clips 8 MB"})).unwrap()["settings"].clone();
++    let builtin = s.execute("export.presets.get", json!({"name": "Discord Under 20 MB"})).unwrap()["settings"].clone();
++    assert_eq!((mine["maxFileMb"].clone(), mine["frameSize"].clone()), (json!(8.0), json!([854, 480])));
++    assert_eq!(mine["bitrateMode"], builtin["bitrateMode"]);
++    assert_eq!(mine["effects"]["loudness"], builtin["effects"]["loudness"]);
++    assert_eq!(builtin["maxFileMb"], json!(20.0), "the built-in is unchanged");
++}
++
+ #[test]
+ fn exr_compression_param_is_parsed_and_defaults_to_none() {
+     use filmcraft_export::ExrCompression::{None as Plain, Rle, Zip, Zips};
+diff --git a/crates/engine/src/export_tools.rs b/crates/engine/src/export_tools.rs
+index b98370a6..7ae0d6d0 100644
+--- a/crates/engine/src/export_tools.rs
++++ b/crates/engine/src/export_tools.rs
+@@ -242,6 +242,10 @@ fn apply_rate_control_overrides(settings: &mut ExportSettings, p: &Value, cmd: &
+     if let Some(v) = crate::commands::checked_u32_p(p, "maxBitrateKbps", cmd)? {
+         settings.max_bitrate_kbps = Some(v);
+     }
++    // a file size limit in megabytes (`ExportSettings::max_file_mb`); `validate` refuses one that is not positive
++    if let Some(v) = f64_p(p, "maxFileMb") {
++        settings.max_file_mb = Some(v);
++    }
+     if let Some(v) = str_p(p, "bitrateMode") {
+         settings.bitrate_mode = serde_json::from_value(json!(v)).map_err(|_| bad(cmd, "bitrateMode: cbr | vbr1Pass | vbr2Pass | crf | cqp"))?;
+     }
+diff --git a/crates/engine/src/settings/prefs.rs b/crates/engine/src/settings/prefs.rs
+index 5ed2c4e3..d23ead7c 100644
+--- a/crates/engine/src/settings/prefs.rs
++++ b/crates/engine/src/settings/prefs.rs
+@@ -465,9 +465,12 @@ pub fn timebase_rate(v: &str) -> FrameRate {
+         "24" => FrameRate::FPS_24,
+         "25" => FrameRate::FPS_25,
+         "30" => FrameRate::FPS_30,
++        "48" => FrameRate::FPS_48,
+         "50" => FrameRate::FPS_50,
+         "59.94" | "59.94df" => FrameRate::FPS_59_94,
+         "60" => FrameRate::FPS_60,
++        "119.88" => FrameRate::FPS_119_88,
++        "120" => FrameRate::FPS_120,
+         _ => FrameRate::FPS_29_97,
+     }
+ }
+diff --git a/crates/engine/src/settings/schema.rs b/crates/engine/src/settings/schema.rs
+index 0df70e45..e633e902 100644
+--- a/crates/engine/src/settings/schema.rs
++++ b/crates/engine/src/settings/schema.rs
+@@ -182,10 +182,13 @@ const TIMEBASE: &[(&str, &str)] = &[
+     ("29.97df", "29.97 fps Drop-Frame"),
+     ("29.97", "29.97 fps Non Drop-Frame"),
+     ("30", "30 fps"),
++    ("48", "48 fps"),
+     ("50", "50 fps"),
+     ("59.94df", "59.94 fps Drop-Frame"),
+     ("59.94", "59.94 fps Non Drop-Frame"),
+     ("60", "60 fps"),
++    ("119.88", "119.88 fps"),
++    ("120", "120 fps"),
+ ];
+ 
+ const TIMECODE: &[(&str, &str)] = &[("useMediaSource", "Use Media Source"), ("generate", "Generate Timecode")];
+diff --git a/crates/engine/src/settings_tests.rs b/crates/engine/src/settings_tests.rs
+index dafd5aec..6582a124 100644
+--- a/crates/engine/src/settings_tests.rs
++++ b/crates/engine/src/settings_tests.rs
+@@ -397,6 +397,33 @@ fn schema_command_describes_every_category() {
+     assert!(s.execute("prefs.schema", json!({"category": "nope"})).is_err());
+ }
+ 
++/// Every Indeterminate Media Timebase choice imports stills at the rate its label names, the
++/// high-frame-rate ones (48, 119.88, 120) included: an unknown value falls back to 29.97, so a
++/// choice missing from `timebase_rate` would quietly give the wrong rate.
++#[test]
++fn every_indeterminate_timebase_choice_has_its_own_rate() {
++    fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
++        match v {
++            Value::Object(m) if m.get("key").and_then(Value::as_str) == Some(key) => Some(v),
++            Value::Object(m) => m.values().find_map(|c| find(c, key)),
++            Value::Array(a) => a.iter().find_map(|c| find(c, key)),
++            _ => None,
++        }
++    }
++    let mut s = Session::default();
++    let schema = s.execute("prefs.schema", json!({})).unwrap();
++    let row = find(&schema, "media.indeterminateTimebase").expect("the Indeterminate Media Timebase row");
++    let choices: Vec<&str> = row["kind"]["choices"].as_array().unwrap().iter().map(|c| c["value"].as_str().unwrap()).collect();
++    for high in ["48", "119.88", "120"] {
++        assert!(choices.contains(&high), "{high} fps is offered: {choices:?}");
++    }
++    for value in choices {
++        let named: f64 = value.trim_end_matches("df").parse().unwrap();
++        let rate = settings::timebase_rate(value);
++        assert!((rate.as_f64() - named).abs() < 0.01, "{value} gives {}", rate.label());
++    }
++}
++
+ #[test]
+ fn still_image_default_duration_and_indeterminate_timebase() {
+     let dir = tmp_dir("prefs-still");
+-- 
+2.43.0
+

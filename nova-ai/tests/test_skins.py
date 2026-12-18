@@ -1,0 +1,566 @@
+"""Skin Studio (CS2 weapon-skin maker): engine tests + a window smoke test.
+
+Engine:  python3 -m pytest tests/test_skins.py
+Window:  xvfb-run -a -s "-screen 0 1400x900x24" /usr/bin/python3.12 tests/test_skins.py   (saves screenshots to
+         tests/screens/skinstudio_*.png; under pytest the window test is skipped without Tk/DISPLAY)
+"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+SHOTS = os.path.join(ROOT, "tests", "screens")
+
+OBJ = """# synthetic test mesh: a quad + a triangle with UVs
+o test
+v 0 0 0
+v 1 0 0
+v 1 1 0
+v 0 1 0
+v 0 0 1
+v 1 0 1
+v 0 1 1
+vt 0.0 0.0
+vt 0.5 0.0
+vt 0.5 0.5
+vt 0.0 0.5
+vt 0.6 0.6
+vt 1.0 0.6
+vt 0.6 1.0
+vn 0 0 1
+f 1/1/1 2/2/1 3/3/1 4/4/1
+f 5/5/1 6/6/1 7/7/1
+"""
+
+
+def px(img):
+    """Pixel tuples (getdata() is deprecated in Pillow 13)."""
+    b, n = img.tobytes(), len(img.getbands())
+    if n == 1:
+        return list(b)
+    return [tuple(b[i:i + n]) for i in range(0, len(b), n)]
+
+
+def write_obj(folder):
+    p = os.path.join(folder, "test_weapon.obj")
+    with open(p, "w") as f:
+        f.write(OBJ)
+    return p
+
+
+class SkinEngineTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        os.environ["NOVA_HOME"] = self.tmp
+        from nova import skins
+        self.S = skins
+        from PIL import Image
+        self.Image = Image
+        self.obj = write_obj(self.tmp)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    # ---------------------------------------------------------------- UVs
+    def test_parse_obj_and_islands(self):
+        S = self.S
+        mesh = S.parse_obj(self.obj)
+        self.assertEqual(len(mesh["v"]), 7)
+        self.assertEqual(len(mesh["vt"]), 7)
+        self.assertEqual(len(mesh["tris"]), 3)  # quad -> 2 + triangle
+        self.assertEqual(len(mesh["edges"]), 7)  # quad outline (4) + triangle (3), no diagonal
+        m = S.islands_mask(mesh, 200, 200)
+        cov = S.coverage(m)
+        self.assertAlmostEqual(cov, 0.25 + 0.08, delta=0.01)
+        # OBJ v is up: the quad (v 0..0.5) is the BOTTOM-left quadrant of the image
+        self.assertEqual(m.getpixel((50, 150)), 255)
+        self.assertEqual(m.getpixel((50, 50)), 0)
+        self.assertEqual(m.getpixel((140, 60)), 255)  # inside the triangle (u .7, v .7)
+        wire = S.uv_wire(mesh, 200, 200)
+        self.assertEqual(wire.mode, "RGBA")
+        self.assertGreater(wire.getchannel("A").getbbox()[2], 150)
+
+    def test_dilation_bleeds_edge_colors(self):
+        S, Image = self.S, self.Image
+        mesh = S.parse_obj(self.obj)
+        m = S.islands_mask(mesh, 128, 128)
+        img = Image.new("RGB", (128, 128), (0, 0, 0))
+        img.paste((255, 0, 0), mask=m)
+        out = S.dilate(img, m, 4)
+        self.assertEqual(out.getpixel((66, 100)), (255, 0, 0))  # 2 px right of the quad's edge (x=64)
+        self.assertEqual(out.getpixel((70, 100)), (0, 0, 0))   # 6 px away: untouched
+        self.assertEqual(out.getpixel((30, 100)), (255, 0, 0))  # inside stays
+        self.assertEqual(img.getpixel((66, 100)), (0, 0, 0))   # original not modified
+        self.assertEqual(S.dilate(img, m, 0).tobytes(), img.tobytes())
+
+    # ---------------------------------------------------------------- patterns + blending
+    def test_patterns_deterministic_by_seed(self):
+        S = self.S
+        for k in S.PATTERNS:
+            a = S.render_pattern(k, 96, 96, seed=5)
+            b = S.render_pattern(k, 96, 96, seed=5)
+            c = S.render_pattern(k, 96, 96, seed=6)
+            self.assertEqual(a.size, (96, 96), k)
+            self.assertEqual(a.tobytes(), b.tobytes(), f"{k} not deterministic")
+            if k != "carbon":  # carbon fiber weave is regular by design
+                self.assertNotEqual(a.tobytes(), c.tobytes(), f"{k} ignores the seed")
+            self.assertGreater(len(set(px(a.convert("RGB")))), 1, k)
+
+    def test_pattern_without_numpy(self):
+        S = self.S
+        saved = S.np
+        try:
+            S.np = None
+            a = S.render_pattern("tiger", 64, 64, seed=3)
+            b = S.render_pattern("marble", 64, 64, seed=3)
+            self.assertEqual(a.size, (64, 64))
+            self.assertEqual(b.size, (64, 64))
+            n = S.normal_from_height(self.Image.linear_gradient("L").resize((32, 32)).rotate(90), 2.0)
+            self.assertEqual(n.mode, "RGB")
+        finally:
+            S.np = saved
+
+    def test_blend_modes_math(self):
+        S, Image = self.S, self.Image
+        for mode in S.BLENDS:
+            for a, b in ((40, 200), (200, 40), (128, 128), (10, 250), (255, 255), (0, 77)):
+                doc = S.new_doc("b", 16)
+                doc["layers"] = [S.new_layer("solid", params={"color": S.rgb_hex((b, b, b))}, blend=mode),
+                                 S.new_layer("solid", params={"color": S.rgb_hex((a, a, a))})]
+                pix = S.composite(doc, 16).getpixel((3, 3))
+                self.assertAlmostEqual(pix[0], S.blend_px(mode, a, b), delta=1, msg=f"{mode} {a} {b}")
+                self.assertEqual(pix[3], 255)
+        # opacity: 50% normal white over black
+        doc = S.new_doc("o", 16)
+        doc["layers"] = [S.new_layer("solid", params={"color": "#ffffff"}, opacity=0.5),
+                         S.new_layer("solid", params={"color": "#000000"})]
+        self.assertAlmostEqual(S.composite(doc, 16).getpixel((0, 0))[0], 128, delta=1)
+        # a blend layer over nothing is just the layer
+        doc["layers"] = [S.new_layer("solid", params={"color": "#808080"}, blend="multiply")]
+        self.assertEqual(S.composite(doc, 16).getpixel((0, 0))[:3], (128, 128, 128))
+
+    def test_masks_transform_text_image(self):
+        S, Image = self.S, self.Image
+        mesh = S.parse_obj(self.obj)
+        isl = S.islands_mask(mesh, 64, 64)
+        doc = S.new_doc("m", 64)
+        doc["layers"] = [S.new_layer("solid", params={"color": "#ff0000"}, mask={"type": "uv", "feather": 0}),
+                         S.new_layer("solid", params={"color": "#000000"})]
+        img = S.composite(doc, 64, islands=isl)
+        self.assertEqual(img.getpixel((10, 50))[:3], (255, 0, 0))
+        self.assertEqual(img.getpixel((10, 10))[:3], (0, 0, 0))
+        doc["layers"][0]["mask"] = {"type": "rect", "rect": [0.5, 0.0, 1.0, 1.0], "feather": 0}
+        img = S.composite(doc, 64)
+        self.assertEqual(img.getpixel((60, 5))[:3], (255, 0, 0))
+        self.assertEqual(img.getpixel((5, 5))[:3], (0, 0, 0))
+        # text renders something; transform offset moves it
+        t = S.new_layer("text", params={"text": "HI", "size": 0.3})
+        a = S.render_layer(t, 128, 128).getchannel("A").getbbox()
+        t["transform"]["x"] = 0.25
+        b = S.render_layer(t, 128, 128).getchannel("A").getbbox()
+        self.assertIsNotNone(a)
+        self.assertAlmostEqual(b[0] - a[0], 32, delta=2)
+        # imported image is copied into the project
+        art = os.path.join(self.tmp, "art.png")
+        Image.new("RGB", (10, 10), (0, 255, 0)).save(art)
+        folder = S.project_dir("m")
+        lay = S.import_image(doc, folder, art)
+        self.assertTrue(os.path.exists(os.path.join(folder, lay["params"]["path"])))
+        self.assertEqual(S.render_layer(lay, 32, 32, folder).getpixel((5, 5)), (0, 255, 0, 255))
+        # gradient: c1 on the left, c2 on the right
+        g = S.new_layer("gradient", params={"c1": "#000000", "c2": "#ffffff"})
+        gi = S.render_layer(g, 64, 64)
+        self.assertLess(gi.getpixel((2, 32))[0], 30)
+        self.assertGreater(gi.getpixel((61, 32))[0], 225)
+        # rotated pattern keeps full coverage
+        p = S.new_layer("pattern", params={"pattern": "hex"}, transform={"x": 0.1, "y": 0, "scale": 1.5, "rot": 30})
+        self.assertEqual(S.render_layer(p, 64, 64).getchannel("A").getextrema(), (255, 255))
+
+    # ---------------------------------------------------------------- export
+    def _doc_with_targets(self):
+        S = self.S
+        doc = S.new_doc("expo", 64)
+        doc["obj_path"] = self.obj
+        doc["layers"] = [S.new_layer("solid", name="metal", target="material", params={"color": "#ffffff"},
+                                     mask={"type": "rect", "rect": [0, 0, 0.5, 1], "feather": 0}),
+                         S.new_layer("gradient", target="height"),
+                         S.new_layer("solid", target="roughness", params={"color": "#404040"}),
+                         S.new_layer("pattern", params={"pattern": "camo", "seed": 3}),
+                         S.new_layer("solid", params={"color": "#ff0000"})]
+        return doc
+
+    def test_tga_header_size_orientation(self):
+        S, Image = self.S, self.Image
+        doc = S.new_doc("orient", 32)
+        doc["layers"] = [S.new_layer("solid", params={"color": "#00ff00"},
+                                     mask={"type": "rect", "rect": [0, 0, 0.25, 0.25], "feather": 0}),
+                         S.new_layer("solid", params={"color": "#0000ff"})]
+        folder = S.save_project(doc)
+        res = S.export(doc, folder, "custom")
+        p = [f for f in res["files"] if f.endswith("_basecolor.tga")][0]
+        hd = S.tga_header(p)
+        self.assertEqual((hd["type"], hd["width"], hd["height"], hd["bpp"]), (2, 32, 32, 24))
+        self.assertFalse(hd["top_left"])  # bottom-left origin (classic) ...
+        with Image.open(p) as im:  # ... and still reads back the right way up
+            self.assertEqual(im.size, (32, 32))
+            self.assertEqual(im.convert("RGB").getpixel((1, 1)), (0, 255, 0))
+            self.assertEqual(im.convert("RGB").getpixel((1, 30)), (0, 0, 255))
+        with open(p, "rb") as f:  # raw: first stored row is the image's BOTTOM row (blue), BGR order
+            raw = f.read()
+        self.assertEqual(raw[18:21], bytes((255, 0, 0)))
+        # with durability (wear) layers the base color becomes 32-bit with alpha
+        doc["layers"].insert(0, S.new_layer("solid", target="wear", params={"color": "#606060"}))
+        res = S.export(doc, folder, "custom")
+        p = [f for f in res["files"] if f.endswith("_basecolor.tga")][0]
+        self.assertEqual(S.tga_header(p)["bpp"], 32)
+        self.assertEqual(S.tga_header(p)["alpha_bits"], 8)
+        with Image.open(p) as im:
+            self.assertEqual(im.mode, "RGBA")
+            self.assertEqual(im.getpixel((20, 20))[3], 0x60)
+        self.assertRaises(ValueError, S.export, doc, folder, "custom", 100)  # not a power of two
+
+    def test_finish_style_texture_sets(self):
+        S, Image = self.S, self.Image
+        doc = self._doc_with_targets()
+        folder = S.save_project(doc)
+        sets = {}
+        for st in S.STYLES:
+            res = S.export(doc, folder, st)
+            sets[st] = sorted(os.path.basename(f).split(f"_v{res['version']:03d}_")[1] for f in res["files"])
+            for f in res["files"]:
+                with Image.open(f) as im:
+                    self.assertEqual(im.size, (64, 64))
+            self.assertTrue(os.path.exists(res["sheet"]))
+        self.assertEqual(sets["custom"], ["basecolor.tga", "normal.tga", "roughness.tga"])
+        self.assertEqual(sets["gunsmith"], ["basecolor.tga", "material_mask.tga", "normal.tga", "roughness.tga"])
+        self.assertEqual(sets["patina"], ["basecolor.tga", "normal.tga", "patina_mask.tga", "roughness.tga"])
+        self.assertEqual(sets["hydrographic"], ["normal.tga", "pattern.tga", "roughness.tga"])
+        self.assertEqual(sets["anodized_multi"], ["normal.tga", "pattern.tga", "pbn_mask.tga", "roughness.tga"])
+        # gunsmith material mask: white on the left (rect mask), black on the right
+        out = os.path.join(folder, "export")
+        mm = [f for f in os.listdir(out) if f.endswith("material_mask.tga")][0]
+        with Image.open(os.path.join(out, mm)) as im:
+            self.assertEqual(im.convert("L").getpixel((5, 5)), 255)
+            self.assertEqual(im.convert("L").getpixel((60, 5)), 0)
+        # exports never overwrite
+        r1 = S.export(doc, folder, "custom")
+        r2 = S.export(doc, folder, "custom")
+        self.assertEqual(r2["version"], r1["version"] + 1)
+        self.assertTrue(all(os.path.exists(f) for f in r1["files"] + r2["files"]))
+
+    def test_pattern_slots_encoding(self):
+        S, Image = self.S, self.Image
+        pal = ["#000000", "#ff0000", "#00ff00", "#0000ff"]
+        img = Image.new("RGB", (4, 1))
+        for i, c in enumerate([(10, 10, 10), (240, 20, 20), (20, 230, 20), (20, 20, 250)]):
+            img.putpixel((i, 0), c)
+        slots = S.quantize_slots(img, pal)
+        self.assertEqual(list(px(slots)), [0, 1, 2, 3])
+        rgb = S.pattern_texture(slots, "rgb")
+        self.assertEqual(list(px(rgb)), [(0, 0, 0), (255, 0, 0), (0, 255, 0), (0, 0, 255)])
+        g4 = S.pattern_texture(slots, "gray4")
+        self.assertEqual([p[0] for p in px(g4)], [0, 85, 170, 255])
+        self.assertEqual(S.slot_preview(slots, pal).getpixel((2, 0)), (0, 255, 0))
+
+    def test_normal_map(self):
+        S, Image = self.S, self.Image
+        flat = S.normal_from_height(Image.new("L", (16, 16), 128))
+        self.assertEqual(flat.getpixel((8, 8)), (128, 128, 255))
+        ramp = Image.linear_gradient("L").rotate(90).resize((64, 64))  # height rises to the right
+        n = S.normal_from_height(ramp, 4.0)
+        r, g, b = n.getpixel((32, 32))
+        self.assertLess(r, 120)              # normal tilts left (away from the rise)
+        self.assertAlmostEqual(g, 128, delta=3)
+        self.assertLess(b, 255)
+
+    def test_wear_preview_monotonic(self):
+        S, Image = self.S, self.Image
+        mesh = S.parse_obj(self.obj)
+        isl = S.islands_mask(mesh, 128, 128)
+        doc = S.new_doc("w", 128)
+        color = Image.new("RGB", (128, 128), (255, 0, 0))
+        worn_frac = []
+        for _, f in S.WEAR_SAMPLES:
+            out = S.wear_preview(color, f, doc, isl)
+            self.assertEqual(out.size, (128, 128))
+            red = sum(1 for p in px(out) if p[0] > 150 and p[1] < 80)
+            worn_frac.append(1 - red / (128 * 128))
+        self.assertEqual(worn_frac, sorted(worn_frac))
+        self.assertLess(worn_frac[0], 0.12)
+        self.assertGreater(worn_frac[-1], worn_frac[0] + 0.2)
+        self.assertEqual(S.wear_preview(color, 0.0, doc).tobytes(), color.tobytes())
+        self.assertEqual(S.wear_name(0.03), "Factory New")
+        self.assertEqual(S.wear_name(0.5), "Battle-Scarred")
+        # gunsmith: white (metal) areas don't scratch
+        doc["style"] = "gunsmith"
+        metal = Image.new("L", (128, 128), 255)
+        out = S.wear_preview(color, 0.75, doc, isl, metal)
+        self.assertTrue(all(p[0] > p[1] for p in px(out)))
+
+    def test_history_undo_redo(self):
+        S = self.S
+        doc = S.new_doc("h", 64)
+        h = S.History()
+        h.push(doc)
+        doc["layers"].insert(0, S.new_layer("pattern"))
+        h.push(doc, key="op")
+        doc["layers"][0]["opacity"] = 0.5
+        self.assertFalse(h.push(doc, key="op"))  # same slider drag -> coalesced
+        doc["layers"][0]["opacity"] = 0.3
+        prev = h.undo(doc)
+        self.assertEqual(len(prev["layers"]), 2)
+        self.assertEqual(prev["layers"][0]["opacity"], 1.0)
+        first = h.undo(prev)
+        self.assertEqual(len(first["layers"]), 1)
+        self.assertIsNone(h.undo(first))
+        again = h.redo(first)
+        self.assertEqual(len(again["layers"]), 2)
+        latest = h.redo(again)
+        self.assertEqual(latest["layers"][0]["opacity"], 0.3)
+        self.assertIsNone(h.redo(latest))
+
+    def test_project_roundtrip(self):
+        S = self.S
+        doc = S.new_doc("round trip!", 1024)
+        self.assertEqual(doc["name"], "round_trip")
+        folder = S.save_project(doc)
+        back, f2 = S.load_project("round_trip")
+        self.assertEqual(back["layers"], doc["layers"])
+        self.assertEqual(os.path.normpath(f2), os.path.normpath(folder))
+        self.assertIn("round_trip", [n for n, _, _ in S.list_projects()])
+
+    # ---------------------------------------------------------------- /skin
+    def test_skin_commands(self):
+        S = self.S
+        self.assertEqual(S.COMMANDS["skin"]["group"], "Media")
+        r = S.run("skin", "help")
+        self.assertIn("Workshop", r["text"])
+        self.assertFalse(r["needs_confirm"])
+        self.assertIn("No skin projects", S.run("skin", "list")["text"])
+        r = S.run("skin", "new rifle 1024")
+        self.assertIn("Created", r["text"])
+        self.assertTrue(os.path.exists(os.path.join(S.project_dir("rifle"), "project.json")))
+        self.assertIn("already exists", S.run("skin", "new rifle")["text"])
+        self.assertIn("1024, 2048 or 4096", S.run("skin", "new other 999")["text"])
+        r = S.run("skin", "camo jungle 42")
+        self.assertIn("seed 42", r["text"])
+        doc, _ = S.load_project("jungle")
+        self.assertEqual(doc["layers"][0]["params"]["seed"], 42)
+        S.run("skin", "camo jungle 43")
+        doc, _ = S.load_project("jungle")
+        self.assertEqual(len(doc["layers"]), 3)
+        self.assertIn("jungle", S.run("skin", "list")["text"])
+        doc["size"] = 128
+        S.save_project(doc)
+        r = S.run("skin", "export jungle gunsmith")
+        self.assertIn("material_mask.tga", r["text"])
+        self.assertIn("_sheet.png", r["text"])
+        self.assertIn("Unknown style", S.run("skin", "export jungle nope")["text"])
+        self.assertIn("No project", S.run("skin", "export ghost")["text"])
+        self.assertIn("Unknown command", S.run("nope", "")["text"])
+
+    def test_settings_and_file_names(self):
+        S = self.S
+        st = S.load_settings()
+        self.assertEqual(st, S.SETTINGS_DEFAULTS)
+        saved = S.save_settings({"default_size": 1024, "padding": 99, "ui_scale": 3, "accent": "nope",
+                                 "preview_quality": "Low", "autosave_s": "x", "name_pattern": "{name}/{style}.tga",
+                                 "export_dir": os.path.join(self.tmp, "out")})
+        self.assertEqual(saved["default_size"], 1024)
+        self.assertEqual(saved["padding"], 64)          # clamped
+        self.assertEqual(saved["ui_scale"], 1.6)        # clamped
+        self.assertEqual(saved["accent"], S.SETTINGS_DEFAULTS["accent"])  # invalid -> default
+        self.assertEqual(saved["autosave_s"], S.SETTINGS_DEFAULTS["autosave_s"])
+        self.assertEqual(saved["name_pattern"], "{name}_{style}_{map}")  # no slashes, {map} required
+        self.assertEqual(S.load_settings(), saved)
+        doc = {"name": "ak", "style": "gunsmith", "size": 2048}
+        self.assertEqual(S.file_name("{name}_{style}_{map}.tga", doc, "basecolor", 1, ".tga"), "ak_gunsmith_basecolor.tga")
+        self.assertEqual(S.file_name("{name}_{style}_{map}", doc, "basecolor", 2, ".tga"), "ak_gunsmith_basecolor_v002.tga")
+        self.assertEqual(S.file_name("{size}_{map}_{ver}", doc, "normal", 3, ".tga"), "2048_normal_003.tga")
+        self.assertNotIn("/", S.file_name("../../{map}", doc, "x", 1, ".tga"))
+        # export honours the export folder + pattern and never overwrites
+        self.assertIn("Created", S.run("skin", "new pat")["text"])
+        d, folder = S.load_project("pat")
+        self.assertEqual(d["size"], 1024)               # default size from settings
+        d["size"] = 32
+        r1 = S.export(d, folder, "gunsmith")
+        r2 = S.export(d, folder, "gunsmith")
+        self.assertEqual(r1["folder"], os.path.join(self.tmp, "out", "pat"))
+        self.assertEqual(sorted(os.path.basename(f) for f in r1["files"]),
+                         ["pat_gunsmith_basecolor.tga", "pat_gunsmith_material_mask.tga"])
+        self.assertTrue(all(f.endswith("_v002.tga") for f in r2["files"]))
+        self.assertTrue(r2["sheet"].endswith("pat_gunsmith_sheet_v002.png"))
+
+    def test_no_emoji_in_ui_text(self):
+        import re
+        for mod in ("skins.py", "skinstudio.py"):
+            with open(os.path.join(ROOT, "nova", mod), encoding="utf-8") as f:
+                src = f.read()
+            bad = re.findall(r"[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F]", src)
+            self.assertEqual(bad, [], f"emoji/pictographs in nova/{mod}: {bad}")
+
+    def test_render_3d(self):
+        S = self.S
+        if S.np is None:
+            self.skipTest("numpy not installed")
+        from PIL import Image
+        mesh = S.parse_obj(self.obj)
+        m3 = S.prepare_mesh3d(mesh)
+        tex = Image.new("RGB", (64, 64), (255, 0, 0))
+        img = S.render_3d(m3, tex, yaw=0.0, pitch=0.0, w=120, h=90)
+        self.assertEqual(img.size, (120, 90))
+        reds = sum(1 for p in px(img) if p[0] > 80 and p[1] < 40)
+        self.assertGreater(reds, 500)
+        self.assertEqual(img.getpixel((0, 0)), (20, 21, 25))
+
+
+# -------------------------------------------------------------------- window smoke test (Tk + xvfb)
+def _pump(win, cond, timeout=10.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        win.update()
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def _shot(root, top, name):
+    _pump(root, lambda: False, 0.5)
+    os.makedirs(SHOTS, exist_ok=True)
+    out = os.path.join(SHOTS, name)
+    if shutil.which("import"):
+        top.update_idletasks()
+        x, y, w, h = top.winfo_rootx(), top.winfo_rooty(), top.winfo_width(), top.winfo_height()
+        subprocess.run(["import", "-window", "root", "-crop", f"{w}x{h}+{x}+{y}", out], check=False, timeout=20)
+    return out
+
+
+def run_window_test(shots=True):
+    import tkinter as tk
+    tmp = tempfile.mkdtemp()
+    os.environ["NOVA_HOME"] = tmp
+    from nova import skins, skinstudio
+    obj = write_obj(tmp)
+    root = tk.Tk()
+    root.withdraw()
+    errors = []
+    root.report_callback_exception = lambda *a: errors.append(repr(a[1]))
+    # opening before the window is mapped must not raise (regression: "box offset can't be negative")
+    st = skinstudio.SkinStudio.show(root)
+    st.win.geometry("1280x800+0+0")
+    assert _pump(root, lambda: st.rendered_once and st.idle(), 15), "no first render"
+    assert st.tex is not None and not errors, errors
+    if shots:
+        _shot(root, st.win, "skinstudio_open.png")
+    st.new_project("smoke", 1024)
+    assert _pump(root, lambda: st.idle(), 15)
+    st.add_layer("pattern", pattern="camo")
+    st.add_layer("pattern", pattern="hex")
+    st.set_prop("opacity", 0.6)
+    st.set_prop("blend", "overlay")
+    st.add_layer("text")
+    assert len(st.doc["layers"]) == 4
+    st.undo()
+    assert len(st.doc["layers"]) == 3
+    st.redo()
+    assert len(st.doc["layers"]) == 4
+    # dragging renders a half-resolution draft, letting go renders full preview resolution
+    st.select(1)
+    st._grab()
+    st.set_prop("transform.rot", 20.0)
+    assert _pump(root, lambda: st.last_quality and st.last_quality.startswith("draft"), 10), st.last_quality
+    st._let_go()
+    assert _pump(root, lambda: st.idle() and st.last_quality == "1024 px", 10), st.last_quality
+    # the custom slider widget drives the property
+    sliders = [w for w in st.props.winfo_children() for w in w.winfo_children() if isinstance(w, skinstudio.Slider)]
+    assert sliders, "no sliders in the properties panel"
+    sliders[0].set(0.25, notify=True)
+    assert abs(st.layer()["opacity"] - 0.25) < 1e-6
+    st.load_obj(obj)
+    assert _pump(root, lambda: st.mesh is not None, 10), "obj not loaded"
+    st.uv_var.set(True)
+    st.redraw()
+    st.select(2)  # camo layer -> clip to UV islands
+    st.set_mask("uv")
+    assert _pump(root, lambda: st.idle(), 15)
+    if shots:
+        _shot(root, st.win, "skinstudio_main.png")
+    st.wear_var.set(0.6)
+    st.on_wear()
+    assert _pump(root, lambda: st.idle(), 15)
+    if shots:
+        _shot(root, st.win, "skinstudio_wear.png")
+    st.wear_var.set(0.0)
+    st.on_wear()
+    st.style_var.set("gunsmith")
+    st.on_style()
+    st.export()
+    assert _pump(root, lambda: st.last_export is not None, 30), "export did not finish"
+    files = st.last_export["files"]
+    assert any(f.endswith("_material_mask.tga") for f in files), files
+    assert all(os.path.exists(f) for f in files)
+    if shots:
+        _shot(root, st.win, "skinstudio_export.png")
+    if st.has3d:
+        st.show_tab("3d")
+        st.orbit(40, 10)
+        assert _pump(root, lambda: st.frame3d_count > 0, 10), "3D view did not render"
+        if shots:
+            _shot(root, st.win, "skinstudio_3d.png")
+        st.show_tab("2d")
+    st.show_guide()
+    _pump(root, lambda: False, 0.3)
+    if shots and st._guide is not None:
+        _shot(root, st._guide, "skinstudio_guide.png")
+    st._guide.destroy()
+    g = st.open_settings()
+    _pump(root, lambda: False, 0.3)
+    if shots:
+        _shot(root, g, "skinstudio_settings.png")
+    st2 = st.apply_settings({"preview_quality": "Low", "accent": "#3d9cff", "ui_scale": 1.15,
+                             "name_pattern": "{name}_{map}"})
+    assert st2 is not st and skinstudio.SkinStudio._open is st2
+    assert skins.load_settings()["accent"] == "#3d9cff"
+    assert st2.doc["name"] == "smoke" and st2.preview_size() == 512
+    st2.win.geometry("1280x800+0+0")
+    assert _pump(root, lambda: st2.rendered_once and st2.idle() and st2.mesh is not None, 15)
+    if shots:
+        _shot(root, st2.win, "skinstudio_scaled.png")
+    st2.apply_settings(dict(skins.SETTINGS_DEFAULTS))
+    st3 = skinstudio.SkinStudio._open
+    st3.win.geometry("1000x660")
+    assert _pump(root, lambda: st3.rendered_once and st3.idle(), 15)
+    if shots:
+        _shot(root, st3.win, "skinstudio_small.png")
+    st3.close()
+    _pump(root, lambda: False, 0.3)
+    root.destroy()
+    shutil.rmtree(tmp, ignore_errors=True)
+    assert not errors, errors
+    assert not skinstudio.SkinStudio._open
+    return True
+
+
+def test_window():
+    try:
+        import tkinter  # noqa: F401
+        from PIL import ImageTk  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("tkinter / Pillow ImageTk not available in this Python")
+    if not os.environ.get("DISPLAY") and sys.platform != "win32":
+        import pytest
+        pytest.skip("no display (run under xvfb-run)")
+    assert run_window_test(shots=False)
+
+
+if __name__ == "__main__":
+    ok = run_window_test(shots=True)
+    print("Skin Studio window test passed" if ok else "FAILED")
+    print("screens:", sorted(f for f in os.listdir(SHOTS) if f.startswith("skinstudio")))

@@ -1,0 +1,77 @@
+from io import BytesIO
+from zipfile import BadZipFile, ZipFile
+
+import pytest
+
+from nova import valve_models
+
+
+OBJ = """v 0 0 -1
+v 0 0 1
+v 0 1 1
+vt 0.1 0.1
+vt 0.9 0.1
+vt 0.9 0.9
+f 1/1 2/2 3/3
+"""
+
+
+@pytest.fixture
+def archive(tmp_path, monkeypatch):
+    monkeypatch.setenv("NOVA_HOME", str(tmp_path / "profile"))
+    path = tmp_path / "official.zip"
+    with ZipFile(path, "w") as source:
+        source.writestr("weapon_rif_ak47.obj", OBJ)
+        source.writestr("weapon_pist_usp_silencer.obj", OBJ)
+        source.writestr("../weapon_snip_awp.obj", OBJ)
+    return path
+
+
+def test_archive_is_cached_without_extracting_member_paths(archive):
+    assert valve_models.list_models() == {}
+    expected = {"weapon_rif_ak47": "AK-47", "weapon_pist_usp_silencer": "USP-S"}
+    assert valve_models.install(archive) == expected
+    assert valve_models.list_models() == expected
+    assert valve_models.cache_path().read_bytes() == archive.read_bytes()
+    assert list(valve_models.cache_path().parent.iterdir()) == [valve_models.cache_path()]
+    mesh = valve_models.build("weapon_rif_ak47")
+    assert mesh["name"] == "AK-47"
+    assert mesh["v"] == [(-1, 0, 0), (1, 0, 0), (1, 1, 0)]
+    assert mesh["tris"] == [(0, 1, 2, 0, 1, 2)]
+    assert list(valve_models.cache_path().parent.iterdir()) == [valve_models.cache_path()]
+    with pytest.raises(KeyError):
+        valve_models.build("weapon_snip_awp")
+
+
+def test_invalid_archive_preserves_existing_cache(archive, tmp_path):
+    catalog = valve_models.install(archive)
+    invalid = tmp_path / "invalid.zip"
+    invalid.write_bytes(b"partial zip")
+    with pytest.raises(BadZipFile):
+        valve_models.install(invalid)
+    assert valve_models.list_models() == catalog
+    assert valve_models.cache_path().read_bytes() == archive.read_bytes()
+    assert list(valve_models.cache_path().parent.iterdir()) == [valve_models.cache_path()]
+
+
+def test_on_demand_download_reports_progress_then_reuses_cache(archive, monkeypatch):
+    payload = archive.read_bytes()
+    requests = []
+
+    class Response(BytesIO):
+        headers = {"Content-Length": str(len(payload))}
+
+        def geturl(self):
+            return valve_models.ARCHIVE_URL
+
+    def open_(request, timeout):
+        requests.append((request.full_url, timeout))
+        return Response(payload)
+
+    monkeypatch.setattr(valve_models, "urlopen", open_)
+    progress = []
+    expected = valve_models.download(lambda received, total: progress.append((received, total)))
+    assert expected["weapon_rif_ak47"] == "AK-47"
+    assert valve_models.download() == expected
+    assert requests == [(valve_models.ARCHIVE_URL, 30)]
+    assert progress == [(len(payload), len(payload))]

@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "tasks": [
+    {
+      "id": "windows-regression",
+      "title": "Verify the Windows regression suite",
+      "owner": "KaiYou · Windows validation",
+      "status": "done",
+      "updated": "2026-12-18T18:42:26Z",
+      "detail": "Extracted 1.3 candidate passed 352 tests. One platform skip. Five board checks passed separately."
+    },
+    {
+      "id": "gpu-video",
+      "title": "Verify CUDA video and automatic NVENC selection",
+      "owner": "KaiYou · Media tools",
+      "status": "done",
+      "updated": "2026-12-18T18:05:00Z",
+      "detail": "The RTX 3080 rendered a 90-frame CUDA resize and NVENC encode. KaiYou /video compress also selected NVENC and both results decoded in full. Evidence in AI_HANDOFF/GPU_VIDEO.md."
+    },
+    {
+      "id": "cuda-image",
+      "title": "Smoke-test local image generation",
+      "owner": "KaiYou · Image generation",
+      "status": "done",
+      "updated": "2026-12-18T18:05:00Z",
+      "detail": "The real /image command generated a verified 128×128 PNG with an offline tiny safetensors model on CUDA. Evidence in AI_HANDOFF/GPU_VIDEO.md."
+    },
+    {
+      "id": "blender-render",
+      "title": "Verify Blender render and model export",
+      "owner": "KaiYou · 3D tools",
+      "status": "done",
+      "updated": "2026-12-18T18:05:00Z",
+      "detail": "Blender Cycles rendered the controller on OptiX. KaiYou generated a Workbench preview and exported GLB and OBJ from the model script. Evidence in AI_HANDOFF/ON_DEVICE.md."
+    },
+    {
+      "id": "fl-companion-exports",
+      "title": "Verify FL Companion MIDI and audio exports",
+      "owner": "FL Companion",
+      "status": "done",
+      "updated": "2026-12-18T18:05:00Z",
+      "detail": "Eight MIDI exports parsed successfully. Both WAV previews and all 11 one-shots were readable and non-silent. Evidence in AI_HANDOFF/FL_VALIDATION.md."
+    },
+    {
+      "id": "fl-studio-render",
+      "title": "Verify native FL Studio rendering",
+      "owner": "FL Studio",
+      "status": "done",
+      "updated": "2026-12-18T18:05:00Z",
+      "detail": "FL Studio 2025 rendered the disposable 3OSC demo to a 2.01-second stereo WAV, successfully decoded by FFmpeg. Evidence in AI_HANDOFF/FL_VALIDATION.md."
+    },
+    {
+      "id": "fl-midi-import",
+      "title": "Inspect imported MIDI notes in FL Studio",
+      "owner": "FL Studio",
+      "status": "done",
+      "updated": "2026-12-18T18:41:28Z",
+      "detail": "FL Studio 2025 imported and re-exported the melody. All 23 pitches and relative starts matched at 142 BPM. MIDI data verified. The separate WAV test was silent."
+    },
+    {
+      "id": "zip-image-ocr",
+      "title": "Run the ZIP image OCR check",
+      "owner": "KaiYou · Knowledge tools",
+      "status": "done",
+      "updated": "2026-12-18T18:33:39Z",
+      "detail": "ZIP image extraction and recall passed with FFmpeg, Tesseract 5.5.0 and English data in a temporary test environment."
+    },
+    {
+      "id": "production-image-models",
+      "title": "Measure image refinement with production weights",
+      "owner": "KaiYou · Image generation",
+      "status": "done",
+      "updated": "2026-12-18T18:44:16Z",
+      "detail": "SD-Turbo on RTX 3080. Verified 512x512 draft and 640x640 refined output in 2.87 seconds at 3.84 GB peak allocation."
+    },
+    {
+      "id": "hub",
+      "status": "done",
+      "detail": "Hub integration test opened chat, project progress, editor, Skin Studio and embedded FL Companion.",
+      "title": "Unify the native suite and project monitor",
+      "owner": "Desktop",
+      "updated": "2026-12-18T18:09:24Z"
+    },
+    {
+      "id": "guides",
+      "status": "done",
+      "detail": "Tested 20 admitted jobs with four concurrent readers and serialized writes.",
+      "title": "Schedule up to 20 local learning jobs",
+      "owner": "Knowledge",
+      "updated": "2026-12-18T18:09:25Z"
+    },
+    {
+      "id": "profiles",
+      "status": "done",
+      "detail": "Verified profile isolation, migration, concurrent writers and restart persistence.",
+      "title": "Separate sibling profiles and learning databases",
+      "owner": "Local storage",
+      "updated": "2026-12-18T18:09:25Z"
+    },
+    {
+      "id": "release",
+      "status": "done",
+      "detail": "Windows guide, screenshots and verified source archive with SHA256SUMS.txt.",
+      "title": "Deliver the verified project guide and ZIP",
+      "owner": "Handoff",
+      "updated": "2026-12-18T18:28:36Z"
+    },
+    {
+      "id": "weapon-studio",
+      "status": "done",
+      "detail": "35 official models cached on Live. Real AK-47 loaded. Five standalone previews and six materials and patterns.",
+      "title": "Skin Studio and Valve Workshop models",
+      "owner": "Skin Studio",
+      "updated": "2026-12-18T18:28:36Z"
+    },
+    {
+      "id": "bandwidth",
+      "status": "done",
+      "detail": "Simulated game cap, lower manual target, recovery and audio protection passed.",
+      "title": "Live learning speed and gaming cap",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:28:36Z"
+    },
+    {
+      "id": "teaching",
+      "status": "done",
+      "detail": "Tested profile isolation, updating, recall and removal of named preferences.",
+      "title": "Learn preferences from prompts",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:28:36Z"
+    },
+    {
+      "id": "portable",
+      "status": "done",
+      "detail": "Extracted bundled runtime passed hub UI, embedded Companion, settings and guide search on Windows. First render now uses a bounded wait in tests.",
+      "title": "Windows portable version",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:37:23Z"
+    },
+    {
+      "id": "board-ui",
+      "status": "done",
+      "detail": "Added combined owner and status filters, status-aware search, accessible layout, stale snapshot and manual refresh states, and per-task handoff copy. Board tests and JavaScript interaction smoke checks passed.",
+      "title": "Dashboard controls",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:40:16Z"
+    },
+    {
+      "id": "overview",
+      "status": "done",
+      "detail": "Source and board audit recorded in AI_HANDOFF/RELEASE_1_3.md. Check active transfer limits, FL MIDI inspection and clean portable extraction.",
+      "title": "Audit 1.3 release priorities and verification gaps",
+      "owner": "Overview",
+      "updated": "2026-12-18T18:37:09Z"
+    },
+    {
+      "id": "hub-access",
+      "status": "done",
+      "detail": "Added F6 focus switching, arrow and Home/End navigation, visible settings button focus, combined larger text and high contrast, and optional compact abbreviations. Verified keyboard, minimum window sizing, and preference persistence across restart in an isolated profile.",
+      "title": "Hub accessibility",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:40:03Z"
+    },
+    {
+      "id": "release-13",
+      "status": "done",
+      "detail": "Verified the 1.3 Windows Portable candidate in a fresh path with spaces. Bundled libraries, hub restart and MIDI comparison passed.",
+      "title": "Verify and deliver KaiYou 1.3",
+      "owner": "Release",
+      "updated": "2026-12-18T18:44:17Z"
+    },
+    {
+      "id": "local-prompts",
+      "status": "done",
+      "detail": "Named preferences and attributed guide excerpts are available offline. The full Windows test suite also passed the Git plugin check.",
+      "title": "Offline prompts",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:44:16Z"
+    },
+    {
+      "id": "rate-check",
+      "status": "done",
+      "detail": "One fake HTTPS stream exercised the 9%, 3%, 1%, and recovered 9% limits. All 3 bandwidth tests passed.",
+      "title": "Streaming bandwidth check",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:41:03Z"
+    },
+    {
+      "id": "board-check",
+      "status": "done",
+      "detail": "Five board tests passed, covering Markdown formatting, concurrent publication, validation, and local HTTP routes.",
+      "title": "Board handoff verification",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:40:59Z"
+    },
+    {
+      "id": "packaging-check",
+      "status": "done",
+      "detail": "Added mido and required libraries in developer setup, Python launcher fallbacks and bundled standalone Companion support.",
+      "title": "Launcher review",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:42:26Z"
+    },
+    {
+      "id": "github-13",
+      "status": "running",
+      "detail": "Staging clean sources and guide for a new 1.3 branch. Personal profile data remains outside Git.",
+      "title": "Save 1.3 to GitHub",
+      "owner": "Release",
+      "updated": "2026-12-18T18:47:13Z"
+    },
+    {
+      "id": "local-research",
+      "status": "done",
+      "detail": "Local research searches indexed Markdown, returns cited passages, and uses no web or model calls. Four focused tests passed.",
+      "title": "Local Markdown research",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:46:43Z"
+    },
+    {
+      "id": "markdown-ui",
+      "status": "done",
+      "detail": "Knowledge now includes native multi-file and folder pickers. Markdown imports run in a single background job, report in Knowledge, and refresh the local index overview and current search. Isolated UI test covered both pickers, cancellation, duplicate-job prevention, reports, and refreshed results.",
+      "title": "Knowledge Markdown import controls",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:46:11Z"
+    },
+    {
+      "id": "markdown-data",
+      "status": "done",
+      "detail": "Tested 5.7 MB Markdown, end-of-file recall after restart, replacement, malformed input and scoped removal.",
+      "title": "Large Markdown ingestion",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:47:12Z"
+    }
+  ]
+}

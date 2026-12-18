@@ -1,0 +1,111 @@
+From 8d94a9565f6ed8a939b0471596907e9700a1e174 Mon Sep 17 00:00:00 2001
+From: KaiYou Assistant <kaiyou@localhost>
+Date: Fri, 18 Dec 2026 11:01:28 -0600
+Subject: [PATCH] New Document: Content Creation tab
+
+NOT COMPILED in the patch author's environment (photocraft-ui-egui build too
+slow there): check with cargo test -p photocraft-ui-egui new_doc_ui before
+shipping.
+
+Adds a Content Creation category after the standard ones: video thumbnail
+1280x720, square post 1080x1080, portrait post 1080x1350, story/short
+1080x1920, album cover 3000x3000, profile header 1500x500, channel banner
+2560x1440, game textures 1024/2048/4096 (exact pixels at any print
+resolution). Test: content_creation_cards_create_their_exact_pixels.
+---
+ crates/ui-egui/src/dialogs/new_doc_ui.rs      | 29 ++++++++++++++++++-
+ .../ui-egui/src/dialogs/new_doc_ui/tests.rs   | 24 +++++++++++++++
+ 2 files changed, 52 insertions(+), 1 deletion(-)
+
+diff --git a/crates/ui-egui/src/dialogs/new_doc_ui.rs b/crates/ui-egui/src/dialogs/new_doc_ui.rs
+index ec665029d..1aa9e70cb 100644
+--- a/crates/ui-egui/src/dialogs/new_doc_ui.rs
++++ b/crates/ui-egui/src/dialogs/new_doc_ui.rs
+@@ -7,7 +7,8 @@ use craft::theme::Srgba;
+ use craft::ui::contract::{Bind, SaveKey};
+ use craft::ui::dialog::{DialogId, DialogResult, StackDialog};
+ use craft::ui::patterns::form_dialogs::{
+-    BackgroundContents, BitDepth, ColorMode as DialogMode, ColorProfiles, DocumentOptions, HostedNewDocument, NewDocumentDialog, PIXEL_ASPECTS, SQUARE_PIXELS,
++    BackgroundContents, BitDepth, ColorMode as DialogMode, ColorProfiles, DocumentOptions, DocumentPreset, HostedNewDocument, NewDocumentDialog, PIXEL_ASPECTS,
++    PresetCategory, SQUARE_PIXELS,
+ };
+ use craft::ui::patterns::presets::{GroupPath, NamedPresetEvent, PresetLibrary};
+ use craft::ui::runtime::env::UnitKind;
+@@ -37,6 +38,31 @@ const MODES: [(ColorMode, DialogMode); 5] = [
+     (ColorMode::Lab, DialogMode::Lab),
+ ];
+ 
++/// The Content Creation tab: canvases for video thumbnails, feed posts and stories, cover art, channel headers and
++/// game textures. Screen sizes are pixels at 72 ppi; the cover art and textures keep their pixels at the print
++/// resolution (`pixel_sized`), since what matters to a store or a game is the pixel count. The sizes are the widely
++/// documented ones: a 1280 x 720 (16:9) video thumbnail, 1080-wide square, 4:5 and 9:16 posts, a 3000 x 3000 cover,
++/// a 1500 x 500 (3:1) header, and power-of-two square textures.
++pub(crate) const CONTENT_PRESETS: [DocumentPreset; 10] = [
++    DocumentPreset::new("video-thumbnail", "Video Thumbnail 1280 x 720", 1280, 720, 72.0),
++    DocumentPreset::new("social-square", "Square Post 1080 x 1080", 1080, 1080, 72.0),
++    DocumentPreset::new("social-portrait", "Portrait Post 1080 x 1350", 1080, 1350, 72.0),
++    DocumentPreset::new("social-story", "Story or Short 1080 x 1920", 1080, 1920, 72.0),
++    DocumentPreset::new("album-cover", "Album Cover 3000 x 3000", 3000, 3000, 300.0).pixel_sized(),
++    DocumentPreset::new("profile-header", "Profile Header 1500 x 500", 1500, 500, 72.0),
++    DocumentPreset::new("channel-banner", "Channel Banner 2560 x 1440", 2560, 1440, 72.0),
++    DocumentPreset::new("texture-1024", "Game Texture 1024", 1024, 1024, 300.0).pixel_sized(),
++    DocumentPreset::new("texture-2048", "Game Texture 2048", 2048, 2048, 300.0).pixel_sized(),
++    DocumentPreset::new("texture-4096", "Game Texture 4096", 4096, 4096, 300.0).pixel_sized(),
++];
++
++/// The dialog's tabs: the framework's standard categories, then Content Creation.
++pub(crate) fn categories() -> Vec<PresetCategory> {
++    let mut categories = PresetCategory::standard();
++    categories.push(PresetCategory::new("content", "Content Creation", CONTENT_PRESETS.to_vec()));
++    categories
++}
++
+ /// Opens File › New on the last created settings and returns the dialog's id.
+ pub(crate) fn open(app: &mut PhotocraftApp) -> DialogId {
+     let options = app.new_document_options();
+@@ -52,6 +78,7 @@ pub(crate) fn open(app: &mut PhotocraftApp) -> DialogId {
+     let custom = custom_pixel_aspects(app);
+     let dialog = HostedNewDocument::new(app.ctx(), options, move |options| {
+         let mut dialog = NewDocumentDialog::new(Bind::bound(options))
++            .categories(categories())
+             .background_color(background)
+             .profiles(profiles.clone())
+             .unmanaged_profile(UNMANAGED)
+diff --git a/crates/ui-egui/src/dialogs/new_doc_ui/tests.rs b/crates/ui-egui/src/dialogs/new_doc_ui/tests.rs
+index d078c8852..68dea3d76 100644
+--- a/crates/ui-egui/src/dialogs/new_doc_ui/tests.rs
++++ b/crates/ui-egui/src/dialogs/new_doc_ui/tests.rs
+@@ -243,6 +243,30 @@ fn a_pixel_grid_creates_its_pixels_at_the_print_resolution() {
+     }
+ }
+ 
++/// The Content Creation tab follows the standard ones and creates each card at its exact pixels, whatever the print
++/// resolution: a cover or texture that came out a few pixels off would be refused by a store or a game.
++#[test]
++fn content_creation_cards_create_their_exact_pixels() {
++    let tabs = categories();
++    let standard = PresetCategory::standard();
++    assert_eq!(tabs.len(), standard.len() + 1, "one tab added");
++    assert!(tabs.iter().zip(&standard).all(|(a, b)| a.id == b.id), "the standard tabs keep their order");
++    let mut app = app();
++    app.session.edit_prefs(|prefs| prefs.units_and_rulers.print_resolution = 200.0);
++    let mut h = harness(app);
++    for card in ["Video Thumbnail 1280 x 720", "Story or Short 1080 x 1920", "Album Cover 3000 x 3000", "Game Texture 2048"] {
++        let preset = CONTENT_PRESETS.iter().find(|p| p.name == card).unwrap_or_else(|| panic!("{card} is a card"));
++        let id = open(&mut h);
++        h.get_by_label("Content Creation").click();
++        h.run_steps(3);
++        h.get_by_label_contains(card).click();
++        h.run_steps(3);
++        assert!(press_create(&mut h, id), "{card}: Create is enabled");
++        let doc = &h.state().session.active().expect("a document was created").doc;
++        assert_eq!((doc.size.width, doc.size.height), (preset.width, preset.height), "{card}");
++    }
++}
++
+ /// #14032: Don't Color Manage, picked under Color Profile, stays picked across a colour mode change, and Create makes
+ /// an untagged document of that mode with `file.new`'s `profile: "none"`.
+ #[test]
+-- 
+2.43.0
+

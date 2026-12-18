@@ -1,0 +1,48 @@
+# KaiYou Suite 1.3.0 | Windows handoff
+
+Start with [QUICK START.txt](QUICK%20START.txt). Extract the Windows Portable ZIP, open Verify files.bat and then KaiYou Hub.bat. The portable edition includes Python 3.12, Tk and core libraries. For the developer Live Handoff ZIP, install Python 3.12 with Tk and run nova-ai/setup_kaiyou.bat. See KaiYou Project Guide.docx for a tour.
+
+1. Open **KaiYou Hub.bat** to choose or create a profile. Live Command Center.bat opens Live directly. Use one hub per profile. Customize navigation, contrast, text, refresh interval and up to 20 scheduled local guide jobs with four concurrent readers.
+2. Choose **Project progress** then **Monitor in chat**, or start Project Monitor.bat with the hub closed. Run Project Board.bat to serve the [live board](http://127.0.0.1:8766) on this PC. In a project terminal run project-board/monitor.cmd or read project-board/progress.json from another app. Use board.py to publish work. Independent AI sessions must report changes.
+3. Default data lives under %LOCALAPPDATA%/KaiYou/Live. Named profiles live under %LOCALAPPDATA%/KaiYou/Profiles. Profiles have no seat limit and share Windows account permissions. Close a profile before backing it up. Sync dated backups only.
+4. Open Learning controls to set bandwidth and link Mbps. Web learning starts off. Active learning downloads use at most 3% of configured link speed during detected gaming, respecting lower targets. Idle checks can defer new jobs. Local learning works offline. Read [Skin Studio instructions](nova-ai/docs/SKIN_STUDIO.md) and [device checks](AI_HANDOFF/ON_DEVICE.md).
+5. Use nova-ai/start_kaiyou.bat for the separate classic app. See [GPU tests](AI_HANDOFF/GPU_VIDEO.md), [FL tests](AI_HANDOFF/FL_VALIDATION.md) and [regressions](AI_HANDOFF/REGRESSION.md). GPU dependencies, private data, model weights and Valve assets stay outside the ZIP. SHA256SUMS.txt lists the packaged files.
+
+[Project structure and handoff](AI_HANDOFF/STRUCTURE.md) · [Production status](project-board/STATUS.md) · [Release checks](AI_HANDOFF/RELEASE_1_3.md)
+
+## Additional tools
+
+1. Run /doctor, /hardware and /create setup to review readiness before installing generation tools. Ollama and its models are separate downloads.
+2. Optional FL integration uses fl-companion/install.bat and Open FL Companion.bat. The installer registers a startup watcher. See fl-companion/README.md for removal. MIDI exports share only their part category with KaiYou. Skin Studio records style, size, result and successful export time. The local history lives under %USERPROFILE%/KaiYou/data or NOVA_HOME/data. The command /learned reset clears that history.
+3. Read AI_HANDOFF/00_READ_ME_FIRST.md and WINDOWS.md before extending the app. Craft Patches are optional source patches. Leave the test fixtures under nova-ai/tests/fixtures unopened. They are analysis samples.
+
+## Live worker updates
+
+KaiYou activity appears automatically. Other workers must publish status. From the extracted suite folder run the following, using the same NOVA_HOME as KaiYou.
+
+    $env:NOVA_HOME = "$env:LOCALAPPDATA\KaiYou\Live"  # standalone window only
+    py -3.12 nova-ai/dev/report.py build running "Running tests"
+    py -3.12 nova-ai/dev/report.py build done "Tests complete"
+
+Use queued, running, blocked or done. Refresh running reports at least once a minute. After 120 seconds without an update they display as stale. Each worker owns one JSON file under data/workers. Remove its file to retire the row. The first 100 reports by filename are shown. Keep private details out of task labels. The display cannot launch jobs or read external agent sessions.
+
+## Screenshots
+
+These Windows captures use sample data. The other images are archived 1.2.0 references.
+
+![Live Command Center](Screenshots/KaiYou%20-%20Live%20Command%20Center.png)
+
+![What I learned](Screenshots/KaiYou%20-%20What%20I%20learned.png)
+
+## Teaching KaiYou
+
+In Chat type `/teach response style = concise with examples`. Repeat the same name to update it. Use `/preferences` to review and `/forget preference response style` to remove it. Preferences persist per profile. Generating model replies needs a configured local model. Learning updates saved knowledge and preferences. Program updates are manual.
+
+![Project monitor](Screenshots/KaiYou%20-%20Hub%20projects.png)
+
+![Weapon studio](Screenshots/KaiYou%20-%20Weapon%20Studio.png)
+
+
+
+
+[Add a command, customize or clean up](nova-ai/docs/EXTENDING.md) · [Import Markdown and research notes](nova-ai/docs/MARKDOWN.md)

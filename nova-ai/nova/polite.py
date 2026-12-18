@@ -1,0 +1,147 @@
+"""
+"Polite" background work: KaiYou's learning/maintenance never gets in the way of using the PC.
+
+  * background_thread(): puts the *current thread* into Windows background mode
+    (SetThreadPriority THREAD_MODE_BACKGROUND_BEGIN) - Microsoft documents this as lowering the thread's
+    CPU scheduling, disk I/O and memory priority. Only worker threads use it; the window stays snappy.
+  * ok_to_work(): False while a game/video is fullscreen or Windows is in "busy"/presentation mode
+    (SHQueryUserNotificationState), while FL Studio or another audio app is open (no risk of audio crackles),
+    while the CPU is busy (> 40% over a short sample), or while on battery.
+  * Every reason is reported so the Activity tab can say why KaiYou is waiting.
+"""
+import ctypes
+import os
+import subprocess
+import sys
+import time
+
+IS_WIN = sys.platform == "win32"
+NO_WINDOW = 0x08000000 if IS_WIN else 0
+THREAD_MODE_BACKGROUND_BEGIN = 0x00010000
+THREAD_MODE_BACKGROUND_END = 0x00020000
+# SHQueryUserNotificationState values
+QUNS = {1: "not present", 2: "busy (fullscreen app)", 3: "fullscreen game (Direct3D)", 4: "presentation mode",
+        5: "accepts notifications", 6: "quiet time", 7: "Windows Store app"}
+BUSY_STATES = {1, 2, 3, 4, 6}
+AUDIO_APPS = {"fl64.exe", "fl.exe", "ableton live 12 suite.exe", "ableton live 11 suite.exe", "reaper.exe",
+              "studio one.exe", "cubase13.exe", "bitwig studio.exe", "obs64.exe"}
+CPU_BUSY = 40.0
+_cache = {"t": 0.0, "val": (True, "ok")}
+
+
+def background_thread(on=True):
+    """Lower (or restore) the calling thread's CPU + I/O + memory priority. Safe no-op off Windows."""
+    if not IS_WIN:
+        try:
+            os.nice(5 if on else 0)  # Linux/mac: whole-process nice; fine for headless mode
+        except Exception:
+            pass
+        return False
+    try:
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentThread.restype = ctypes.c_void_p
+        return bool(k32.SetThreadPriority(ctypes.c_void_p(k32.GetCurrentThread()),
+                                          THREAD_MODE_BACKGROUND_BEGIN if on else THREAD_MODE_BACKGROUND_END))
+    except Exception:
+        return False
+
+
+def _notification_state():
+    if not IS_WIN:
+        return None
+    try:
+        state = ctypes.c_int(0)
+        if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0:
+            return state.value
+    except Exception:
+        pass
+    return None
+
+
+class _FT(ctypes.Structure):
+    _fields_ = [("lo", ctypes.c_uint32), ("hi", ctypes.c_uint32)]
+
+
+def _ft(x):
+    return (x.hi << 32) | x.lo
+
+
+def cpu_percent(sample=0.4):
+    if not IS_WIN:
+        try:
+            def read():
+                with open("/proc/stat") as f:
+                    v = list(map(int, f.readline().split()[1:]))
+                return sum(v), v[3] + (v[4] if len(v) > 4 else 0)
+            t1, i1 = read()
+            time.sleep(sample)
+            t2, i2 = read()
+            return 100.0 * (1 - (i2 - i1) / max(1, t2 - t1))
+        except Exception:
+            return 0.0
+    try:
+        idle, kern, user = _FT(), _FT(), _FT()
+        g = ctypes.windll.kernel32.GetSystemTimes
+        g(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
+        a = (_ft(idle), _ft(kern), _ft(user))
+        time.sleep(sample)
+        g(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
+        b = (_ft(idle), _ft(kern), _ft(user))
+        total = (b[1] - a[1]) + (b[2] - a[2])  # kernel time includes idle
+        return 100.0 * (1 - (b[0] - a[0]) / max(1, total))
+    except Exception:
+        return 0.0
+
+
+def on_battery():
+    if not IS_WIN:
+        return False
+    try:
+        class SPS(ctypes.Structure):
+            _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                        ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                        ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+        s = SPS()
+        if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
+            return s.ACLineStatus == 0
+    except Exception:
+        pass
+    return False
+
+
+def running_audio_app():
+    if not IS_WIN:
+        return None
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=8,
+                             creationflags=NO_WINDOW).stdout
+        for line in out.splitlines():
+            name = line.split('","')[0].strip('"').lower()
+            if name in AUDIO_APPS:
+                return name
+    except Exception:
+        pass
+    return None
+
+
+def ok_to_work(allow_with_audio=False, cache_seconds=30):
+    """(ok: bool, reason: str). Cached briefly so callers can ask often for free."""
+    now = time.time()
+    if now - _cache["t"] < cache_seconds:
+        return _cache["val"]
+    val = (True, "PC is idle")
+    st = _notification_state()
+    if st in BUSY_STATES:
+        val = (False, f"waiting - {QUNS.get(st, 'busy')}")
+    elif on_battery():
+        val = (False, "waiting - on battery")
+    else:
+        app = None if allow_with_audio else running_audio_app()
+        if app:
+            val = (False, f"waiting - {app} is open (protecting your audio)")
+        else:
+            cpu = cpu_percent()
+            if cpu > CPU_BUSY:
+                val = (False, f"waiting - CPU busy ({cpu:.0f}%)")
+    _cache.update(t=now, val=val)
+    return val
