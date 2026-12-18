@@ -41,6 +41,9 @@ CREATE INDEX IF NOT EXISTS ix_chunks_path ON chunks(path);
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS preferences(
     key TEXT PRIMARY KEY, label TEXT NOT NULL, value TEXT NOT NULL, updated REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS study(
+    path TEXT PRIMARY KEY, digest TEXT NOT NULL, outline TEXT NOT NULL,
+    progress TEXT NOT NULL DEFAULT '{}', opened REAL NOT NULL, shared TEXT, watching INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS alerts(
     id INTEGER PRIMARY KEY, text TEXT, source TEXT, created REAL, dismissed INTEGER DEFAULT 0);
 """
@@ -175,6 +178,11 @@ class Store:
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.execute("PRAGMA cache_size=-4000")  # ~4 MB page cache, keeps RAM low
         self.db.executescript(SCHEMA)
+        study_columns = {r[1] for r in self.db.execute("PRAGMA table_info(study)")}
+        if "shared" not in study_columns:
+            self.db.execute("ALTER TABLE study ADD COLUMN shared TEXT")
+        if "watching" not in study_columns:
+            self.db.execute("ALTER TABLE study ADD COLUMN watching INTEGER NOT NULL DEFAULT 0")
         self.item_index = VecIndex(self, "items", "kind")
         self.chunk_index = VecIndex(self, "chunks", "path")
 
@@ -461,7 +469,7 @@ class Store:
         rows = self.query("SELECT mtime FROM chunks WHERE path=? LIMIT 1", (path,))
         return rows[0][0] if rows else None
 
-    def replace_file_chunks(self, path, mtime, chunks, embeddings=None):
+    def replace_file_chunks(self, path, mtime, chunks, embeddings=None, study=None):
         """Replace all chunks of one file. embeddings: list (same length) or None."""
         old = [r[0] for r in self.query("SELECT id FROM chunks WHERE path=?", (path,))]
         new = []
@@ -475,6 +483,15 @@ class Store:
                                           (path, i, text, mtime, blob)).lastrowid
                     if blob:
                         new.append((rid, blob))
+                if study is not None:
+                    digest, outline = study
+                    self.db.execute("""INSERT INTO study(path,digest,outline,opened) VALUES (?,?,?,?)
+                        ON CONFLICT(path) DO UPDATE SET outline=excluded.outline, opened=excluded.opened,
+                        progress=CASE WHEN study.digest=excluded.digest THEN study.progress ELSE '{}' END,
+                        shared=CASE WHEN study.digest=excluded.digest THEN study.shared ELSE NULL END,
+                        digest=excluded.digest""", (path, digest, json.dumps(outline, ensure_ascii=False), time.time()))
+                else:
+                    self.db.execute("DELETE FROM study WHERE path=?", (path,))
                 self.db.execute("COMMIT")
             except Exception:
                 self.db.execute("ROLLBACK")
@@ -492,6 +509,8 @@ class Store:
         with self.lock:
             ids = [r[0] for r in self.query("SELECT id FROM chunks WHERE " + where, params)]
             self.execute("DELETE FROM chunks WHERE " + where, params)
+            self.execute("DELETE FROM kv WHERE key LIKE 'study-session:%' AND value IN (SELECT path FROM study WHERE " + where + ")", params)
+            self.execute("DELETE FROM study WHERE " + where, params)
         self.chunk_index.remove(ids)
         return len(ids)
 

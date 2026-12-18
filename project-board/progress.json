@@ -84,10 +84,10 @@
     {
       "id": "guides",
       "status": "done",
-      "detail": "Tested 20 admitted jobs with four concurrent readers and serialized writes.",
-      "title": "Schedule up to 20 local learning jobs",
+      "detail": "Hub and study batches share a gate with at most 15 slots and four concurrent workers. Production board rejects a sixteenth running entry.",
+      "title": "Schedule up to 15 local jobs",
       "owner": "Knowledge",
-      "updated": "2026-12-18T18:09:25Z"
+      "updated": "2026-12-18T18:57:50Z"
     },
     {
       "id": "profiles",
@@ -232,6 +232,54 @@
       "title": "Large Markdown ingestion",
       "owner": "KaiYou",
       "updated": "2026-12-18T18:47:12Z"
+    },
+    {
+      "id": "study-outline",
+      "status": "done",
+      "detail": "Markdown headings produce offline study topics with excerpt points and source-backed recall cards. Four focused tests passed.",
+      "title": "Markdown study outlines",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:51:49Z"
+    },
+    {
+      "id": "study-flow",
+      "status": "done",
+      "detail": "Verified Markdown outline, answer checks, review, unchanged scores, edit refresh, unwatch, restart and deletion.",
+      "title": "Topic review and saved knowledge checks",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:54:27Z"
+    },
+    {
+      "id": "study-panel",
+      "status": "done",
+      "detail": "Added a resizable, nonmodal Study Markdown window in Learning controls. It includes file/folder import, paged book/topic lists, numeric selection, Check, Answer, Review, file watching, Run team and Shared notes. Tested minimum sizing and all command routes, and exercised real import, study and watch commands on a synthetic notebook in an isolated profile.",
+      "title": "Markdown study panel",
+      "owner": "Sol",
+      "updated": "2026-12-18T18:53:49Z"
+    },
+    {
+      "id": "study-team",
+      "status": "done",
+      "detail": "Verified parallel term extraction, cross-topic links, shared reports across sessions, pause and cache invalidation.",
+      "title": "Parallel study and shared notes",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:54:27Z"
+    },
+    {
+      "id": "desktop",
+      "status": "done",
+      "detail": "Verified the desktop shortcut target and icon. Recreate it after moving the suite.",
+      "title": "Desktop access",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:57:18Z"
+    },
+    {
+      "id": "storage-integrity",
+      "status": "done",
+      "detail": "9 engine files identical to recovery. Live SQLite checks passed, Blackhole verified 8 blocks and 8 files. HexBin parsed one empty web archive.",
+      "title": "Blackhole and HexBin integrity",
+      "owner": "KaiYou",
+      "updated": "2026-12-18T18:57:50Z"
     }
   ]
 }

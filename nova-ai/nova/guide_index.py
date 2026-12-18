@@ -12,7 +12,9 @@ import time
 from nova import brain, learn, polite
 
 
-MAX_JOBS = 20
+MAX_JOBS = 15
+# Keep guide and study batches within a single admission budget in this hub.
+BATCH_GATE = threading.Lock()
 MAX_GUIDE_BYTES = 1024 * 1024
 FILE_WORKERS = min(4, max(1, (os.cpu_count() or 1) // 2))
 
@@ -197,7 +199,7 @@ class GuideWorkers:
     def _cycle(self):
         if self.stop.is_set() or not self.limit or not polite.ok_to_work()[0]:
             return
-        with _index_lease(self.service.store.path) as acquired:
+        with BATCH_GATE, _index_lease(self.service.store.path) as acquired:
             if not acquired:
                 return
             pending = iter(self._pending())

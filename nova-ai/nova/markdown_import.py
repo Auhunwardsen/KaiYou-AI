@@ -1,5 +1,6 @@
 """Import user-selected Markdown as profile-local knowledge, never commands."""
 import os
+import hashlib
 import stat
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def candidates(selection):
                     yield path
 
 
-def read_passages(path):
+def read_passages(path, with_outline=False):
     """Use bounded windows so the standard per-call chunk cap cannot drop late sections."""
     if path.suffix.lower() not in EXTENSIONS or is_link(path) or not path.is_file():
         raise ValueError("Choose a regular .md or .markdown file")
@@ -52,6 +53,9 @@ def read_passages(path):
     window = 512 * 1024
     for start in range(0, len(text), window):
         result.extend(brain.chunk_text(text[max(0, start-brain.CHUNK_OVERLAP):start+window]))
+    if with_outline:
+        from nova.study_outline import topics
+        return result, after.st_mtime, (hashlib.sha256(data).hexdigest(), topics(text, path.stem))
     return result, after.st_mtime
 
 
@@ -71,11 +75,11 @@ def import_notes(svc, paths):
                     break
                 seen.add(path)
                 try:
-                    chunks, mtime = read_passages(path)
+                    chunks, mtime, study = read_passages(path, with_outline=True)
                     if not chunks:
                         problems.append(f"{path.name} is empty. Previous entries kept.")
                         continue
-                    svc.store.replace_file_chunks(str(path), mtime, chunks)
+                    svc.store.replace_file_chunks(str(path), mtime, chunks, study=study)
                     imported += 1
                     passages += len(chunks)
                 except (OSError, ValueError) as exc:
@@ -89,5 +93,5 @@ def import_notes(svc, paths):
     if problems:
         message += f"\n{len(problems)} issue(s)\n" + "\n".join(problems[:8])
     if imported:
-        message += "\nSearch here or use /research local followed by a topic. Reimport after editing."
+        message += "\nUse /learn books to browse topics and checks, or /research local followed by a topic. Reimport edits."
     return message

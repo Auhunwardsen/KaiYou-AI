@@ -629,7 +629,23 @@ def cmd_search(args, ctx):
 
 @command("learn", "/learn <folder or file>", "Read your files so I can answer from them", "Knowledge")
 def cmd_learn(args, ctx):
+    from . import study, markdown_import
+    if args and args.partition(" ")[0].casefold() in study.ACTIONS:
+        yield study.run(ctx.store, args, ctx.conv_id)
+        return
+    if args and os.path.splitext(_clean_path(args))[1].lower() in markdown_import.EXTENSIONS:
+        root = ctx.brain.norm_path(_clean_path(args))
+        if not os.path.isdir(root):
+            yield "Indexing Markdown and building topic checks...\n"
+            report = markdown_import.import_notes(ctx, [root])
+            yield report
+            if report.startswith("Imported 1 "):
+                ctx.store.kv_set("study-session:" + str(ctx.conv_id), root)
+                yield "\n\n" + study.run(ctx.store, "topics", ctx.conv_id)
+                yield "\n\n" + study.run(ctx.store, "check", ctx.conv_id)
+            return
     if not args:
+        yield study.HELP + "\n"
         yield "Usage: `/learn C:\\Users\\you\\Documents\\Notes` — I read text, code, PDF and Word files."
         job = ctx.brain.job
         if job:

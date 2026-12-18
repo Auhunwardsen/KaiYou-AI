@@ -90,6 +90,16 @@ class BoardTest(unittest.TestCase):
         self.assertIn("## Queued\n", report)
         self.assertIn("| Another | Local |", report)
 
+    def test_running_cap_keeps_queue_and_history(self):
+        for i in range(15):
+            change_task(self.path, f"task-{i}", {"status":"running","title":"Task","owner":"Agent"}, add=True)
+        with self.assertRaisesRegex(ValueError, "15 production"):
+            change_task(self.path, "sample", {"status":"running"})
+        change_task(self.path, "task-0", {"detail":"still running"})
+        change_task(self.path, "task-0", {"status":"done"})
+        change_task(self.path, "sample", {"status":"running"})
+        self.assertEqual(len(read_board(self.path)["tasks"]), 16)
+
     def test_local_http_routes(self):
         with make_server(0, self.path) as server:
             self.assertEqual(server.server_address[0], "127.0.0.1")

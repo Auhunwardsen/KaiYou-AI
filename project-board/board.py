@@ -18,6 +18,7 @@ STATUSES = ("queued", "running", "done", "blocked")
 FIELDS = {"id", "title", "owner", "status", "updated", "detail"}
 LIMITS = {"title": 120, "owner": 80, "detail": 1000}
 MAX_TASKS = 1000
+MAX_RUNNING = 15
 MAX_BYTES = 8_000_000
 ROUTES = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -157,6 +158,9 @@ def change_task(path, task_id, fields, *, add=False):
             board["tasks"].append(task)
         elif task is None:
             raise ValueError(f"unknown task: {task_id}")
+        if fields.get("status") == "running" and task["status"] != "running":
+            if sum(t["status"] == "running" for t in board["tasks"]) >= MAX_RUNNING:
+                raise ValueError("15 production slots are active. Queue the task until another finishes.")
         task.update(fields, updated=utc_now())
         write_board(path, board)
         if path == PROGRESS:

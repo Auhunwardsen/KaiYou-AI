@@ -896,10 +896,11 @@ class Brain:
                         job["files_done"] += 1
                         continue
                     from .markdown_import import EXTENSIONS, read_passages
+                    study = None
                     if os.path.splitext(f)[1].lower() in EXTENSIONS:
                         from pathlib import Path
                         try:
-                            chunks, mtime = read_passages(Path(f))
+                            chunks, mtime, study = read_passages(Path(f), with_outline=True)
                         except (OSError, ValueError) as exc:
                             job["skipped"] += 1
                             job["files_done"] += 1
@@ -916,7 +917,7 @@ class Brain:
                             embs.extend(vecs or [None] * len(chunks[i:i + 32]))
                             if quiet:
                                 time.sleep(0.05)  # low priority while rescanning watch folders
-                    self.store.replace_file_chunks(f, mtime, chunks, embs)
+                    self.store.replace_file_chunks(f, mtime, chunks, embs, study=study)
                     job["chunks"] += len(chunks)
                     job["files_done"] += 1
                 # Forget files that disappeared from a learned folder.

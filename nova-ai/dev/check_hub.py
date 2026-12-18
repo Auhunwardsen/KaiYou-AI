@@ -41,7 +41,7 @@ def shot(name):
 svc = NovaService(start_workers=False)
 jobs = svc.guide_workers = GuideWorkers(suite, svc)
 with patch.object(polite, "ok_to_work", return_value=(True,"OK")):
-    jobs.limit = 20
+    jobs.limit = 15
     jobs.cycle()
     before = len(learn.events("knowledge"))
     jobs.cycle()

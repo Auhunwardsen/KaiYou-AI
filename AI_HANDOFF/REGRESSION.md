@@ -43,3 +43,11 @@ Cold-start UI testing exposed a brittle 1.2-second wait. The integration check n
 ## Markdown follow-up
 
 Thirty focused Windows tests passed together, covering large documents, restart, selective removal, offline prompts, desktop controls, bandwidth and core behavior. A UTF-8 test file over 5 MB retained a final unique phrase after restart. The importer replaced earlier content after an edit and preserved prior entries on an invalid replacement. Separate local research tests verified that matching and unmatched local queries avoid model and web calls.
+
+## Study and shared notes
+
+The final focused run passed 57 tests covering study, Markdown, preferences, local research, offline chat, storage, guide workers, learning speed, desktop dashboard and core commands. These overlap the earlier suite. A separate isolated desktop check imported a notebook, opened a topic, answered a generated check and toggled watching in Learning controls.
+
+## Stability limit and engine verification
+
+The final storage and integration run passed 42 tests including the bundled engine runner. All six production board tests passed, including rejection of the sixteenth running entry and admission after a slot is released. All nine vendored Blackhole and HexBin engine files matched the original recovery archive byte for byte. The app keeps its web speed adaptation outside the vendor code. The new read-only check is documented in STRUCTURE.md.

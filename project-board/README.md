@@ -34,3 +34,7 @@ The exact top-level keys are `schema_version` (integer 1) and `tasks` (an array 
 Use the CLI for writes so readers see a complete snapshot and concurrent writers cannot overwrite each other's changes. If a writer reports that the board is locked, retry the operation shortly. Readers can use `GET /progress.json` or read the local file directly.
 
 Run the tests with `python -B -m unittest discover -s project-board`.
+
+## Production limit
+
+KaiYou 1.3 accepts up to 15 running entries on the production board. Keep additional tasks queued until a running task finishes. Existing entries can still be updated. The board tracks reported work. It cannot stop external applications or enforce another provider’s concurrency rules.

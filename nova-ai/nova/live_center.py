@@ -19,8 +19,8 @@ def main():
     if svc.store.kv_get("hub_initialized") != "yes":
         svc.cfg.update({"web_learning": False})
         svc.store.kv_set("hub_initialized", "yes")
-    from nova import webmind
-    svc.brain.idle_hooks = [lambda: webmind.on_idle() if config.Config().get("web_learning") else None]
+    from nova import webmind, study
+    svc.brain.idle_hooks = [lambda: study.refresh_watched(svc), lambda: webmind.on_idle() if config.Config().get("web_learning") else None]
     svc.brain.start()
     jobs = svc.guide_workers = GuideWorkers(suite, svc)
     root = tk.Tk()

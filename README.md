@@ -13,7 +13,7 @@ KaiYou brings a Windows command center, local knowledge search, music tools, med
 3. Open **KaiYou Hub.bat** and select or create a profile. Use F6 and arrow keys to navigate. Choose Hub settings for text size, contrast and layout.
 4. In Knowledge, import Markdown files or a folder. Type `/research local groove` in Chat to find matching local notes. Try `/teach response style = concise` and `/preferences` for personal settings.
 
-Offline search and named preferences work without a generative model. Conversational generation needs a configured Ollama installation. Local learning updates references and preferences. The hub can schedule 20 guide jobs with up to four simultaneous readers. Automatic web learning starts disabled in a new hub profile.
+Offline search and named preferences work without a generative model. Conversational generation needs a configured Ollama installation. Local learning updates references and preferences. The hub can schedule 15 guide jobs with up to four simultaneous readers. Automatic web learning starts disabled in a new hub profile.
 
 ## Production dashboard
 
@@ -28,3 +28,5 @@ The suite includes original sample music, a controller model and five preview me
 The repository license applies to original project code. Bundled runtime components retain their own license notices. Third-party applications and their model packs are obtained separately.
 
 [Add a command, customize or clean up](nova-ai/docs/EXTENDING.md) · [Import Markdown and research notes](nova-ai/docs/MARKDOWN.md)
+
+In Learning controls, open **Study Markdown** to check recall, watch file edits and run a local team. **Shared notes** shows related topics across the selected notebook. See the [study template](nova-ai/docs/MARKDOWN.md).

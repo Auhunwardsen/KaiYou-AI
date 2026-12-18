@@ -36,7 +36,7 @@ def test_indexes_only_changed_guides_and_keeps_index_after_restart(guides, monke
         path.write_text("KaiYou guide needles", encoding="utf-8")
     (suite / "personal.md").write_text("private scope marker", encoding="utf-8")
     worker = GuideWorkers(suite, svc)
-    worker.limit = 20
+    worker.limit = 15
     worker.cycle()
     assert len(updates) == len(paths)
     assert len(svc.store.keyword_search_chunks("needles")) == len(paths)
@@ -73,7 +73,7 @@ def test_pause_waits_for_changed_work_and_respects_polite_policy(guides, monkeyp
     worker.cycle()
     assert len(updates) == 1
     with pytest.raises(ValueError):
-        worker.limit = 21
+        worker.limit = 16
 
 
 def test_jobs_are_real_and_thread_count_is_bounded(guides, monkeypatch):

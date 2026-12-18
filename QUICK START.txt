@@ -11,7 +11,9 @@ KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
    Wait for "Core libraries loaded". If any original files are missing,
    extract again in a fresh folder. Project progress changes as you work.
 
-3. Open KaiYou Hub.bat. Choose Existing KaiYou profile to use Live.
+3. Run Create desktop shortcut.bat for a KaiYou 1.3 icon. Keep the suite
+   in this location or recreate the shortcut after moving it.
+   Open KaiYou Hub.bat. Choose Existing KaiYou profile to use Live.
    A second person can type a new name and press Open KaiYou.
    Keep one hub per profile. If the hub is already open, switch to it.
    Press F6 to switch focus. Use arrow keys in navigation and Enter to open.
@@ -32,7 +34,7 @@ KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
    Leave web learning off for offline use. If enabled, set Bandwidth %
    and press Enter. A detected game caps active downloads at 3% of the
    configured speed or your lower target. Idle checks can defer new jobs.
-   Local indexing supports 20 scheduled tasks and four parallel readers.
+   Local indexing supports 15 scheduled tasks and four parallel readers.
 
 6. Open Skin Studio. Select Weapon model. Five original previews work
    offline. Download Workshop models once per new profile for the official
@@ -74,3 +76,13 @@ See START HERE.md for screenshots and KaiYou Project Guide.docx for the tour.
 
 To add your own commands see nova-ai\docs\EXTENDING.md. Try the optional
 Samples\Extensions\bartime.py plugin in a test profile.
+
+STUDY AND SHARED NOTES
+Open Learning controls > Study Markdown. Import Samples\Research notes.md.
+Choose Books, enter the number, then Open book. Choose Study topic or Check.
+Use Review for missed checks. Watch edits enables idle updates for that file.
+Set Local learners in Hub settings. Choose Run team and then Shared notes.
+The same features work in Chat with /learn books, /learn book 1, /learn check,
+/learn answer followed by your response, /learn team and /learn shared.
+For the course template and storage details see nova-ai\docs\MARKDOWN.md.
+

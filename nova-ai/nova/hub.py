@@ -9,6 +9,7 @@ from tkinter import ttk
 
 from nova import learn
 from nova.hub_icons import symbol
+from nova.guide_index import MAX_JOBS
 
 COLORS = {"Amber": "#ff994d", "Mint": "#73ddbe", "Blue": "#8bc7ff", "Lilac": "#c2a6ff"}
 OPTIONS = {
@@ -18,7 +19,7 @@ OPTIONS = {
     "Worker filter": ("All", "In progress", "Needs attention", "Completed"),
     "Sort workers": ("Priority", "Name", "Most recent"),
     "Overview cards": ("Show", "Hide"), "Navigation": ("Auto", "Compact", "Expanded"),
-    "Local learners": tuple(f"{n} slots" for n in (4, 1, 2, 3, *range(5,21))) + ("Paused",),
+    "Local learners": tuple(f"{n} slots" for n in (4, 1, 2, 3, *range(5, MAX_JOBS + 1))) + ("Paused",),
     "Start page": ("Command Center", "Project progress", "Workspace", "Knowledge", "Learning controls", "Activity"),
     "Compact labels": ("Icons", "Icons and abbreviations"),
 }
@@ -52,6 +53,10 @@ class Hub:
         self.prefs = DEFAULTS.copy()
         try:
             saved = json.loads(self.svc.store.kv_get("hub_layout", "{}"))
+            old_limit = str(saved.get("Local learners", "")).split(" ")[0]
+            if old_limit.isdecimal() and int(old_limit) > MAX_JOBS:
+                saved["Local learners"] = f"{MAX_JOBS} slots"
+                self.svc.store.kv_set("hub_layout", json.dumps(saved))
             self.prefs.update({k: v for k, v in saved.items() if k in OPTIONS and v in OPTIONS[k]})
         except (AttributeError, TypeError, ValueError):
             pass
@@ -220,7 +225,7 @@ class Hub:
     def settings(self, page):
         title = tk.Label(page, text="Hub settings", bg=BG, fg=TEXT, font=("Segoe UI", 20, "bold"))
         title.pack(anchor="w", padx=26, pady=(22, 2))
-        self.feedback = tk.Label(page, bg=BG, fg=DIM, text="Up to 20 local jobs. A maximum of four read files at once.", font=("Segoe UI", 10))
+        self.feedback = tk.Label(page, bg=BG, fg=DIM, text=f"Up to {MAX_JOBS} local jobs. A maximum of four work at once.", font=("Segoe UI", 10))
         self.feedback.pack(anchor="w", padx=28, pady=(0, 14))
         panel = tk.Frame(page, bg=RAIL, padx=20, pady=14)
         panel.pack(fill="x", padx=26)

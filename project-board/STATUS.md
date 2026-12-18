@@ -2,7 +2,7 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**29 of 29 completed** · 0 running · 0 blocked · 0 queued
+**35 of 35 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,6 +10,13 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Schedule up to 15 local jobs | Knowledge | Hub and study batches share a gate with at most 15 slots and four concurrent workers. Production board rejects a sixteenth running entry. | 2026-12-18T18:57:50Z |
+| Blackhole and HexBin integrity | KaiYou | 9 engine files identical to recovery. Live SQLite checks passed, Blackhole verified 8 blocks and 8 files. HexBin parsed one empty web archive. | 2026-12-18T18:57:50Z |
+| Desktop access | KaiYou | Verified the desktop shortcut target and icon. Recreate it after moving the suite. | 2026-12-18T18:57:18Z |
+| Topic review and saved knowledge checks | KaiYou | Verified Markdown outline, answer checks, review, unchanged scores, edit refresh, unwatch, restart and deletion. | 2026-12-18T18:54:27Z |
+| Parallel study and shared notes | KaiYou | Verified parallel term extraction, cross-topic links, shared reports across sessions, pause and cache invalidation. | 2026-12-18T18:54:27Z |
+| Markdown study panel | Sol | Added a resizable, nonmodal Study Markdown window in Learning controls. It includes file/folder import, paged book/topic lists, numeric selection, Check, Answer, Review, file watching, Run team and Shared notes. Tested minimum sizing and all command routes, and exercised real import, study and watch commands on a synthetic notebook in an isolated profile. | 2026-12-18T18:53:49Z |
+| Markdown study outlines | Sol | Markdown headings produce offline study topics with excerpt points and source-backed recall cards. Four focused tests passed. | 2026-12-18T18:51:49Z |
 | Save 1.3 to GitHub | Release | Pushed KaiYou 1.3 to github.com/Auhunwardsen/KaiYou-AI on codex/kaiyou-1.3. Source checkpoint fa40c62. Main unchanged. | 2026-12-18T18:49:07Z |
 | Large Markdown ingestion | KaiYou | Tested 5.7 MB Markdown, end-of-file recall after restart, replacement, malformed input and scoped removal. | 2026-12-18T18:47:12Z |
 | Local Markdown research | Sol | Local research searches indexed Markdown, returns cited passages, and uses no web or model calls. Four focused tests passed. | 2026-12-18T18:46:43Z |
@@ -31,7 +38,6 @@ Updated on each board command. Reopen this preview if your editor caches it.
 | Skin Studio and Valve Workshop models | Skin Studio | 35 official models cached on Live. Real AK-47 loaded. Five standalone previews and six materials and patterns. | 2026-12-18T18:28:36Z |
 | Live learning speed and gaming cap | KaiYou | Simulated game cap, lower manual target, recovery and audio protection passed. | 2026-12-18T18:28:36Z |
 | Learn preferences from prompts | Sol | Tested profile isolation, updating, recall and removal of named preferences. | 2026-12-18T18:28:36Z |
-| Schedule up to 20 local learning jobs | Knowledge | Tested 20 admitted jobs with four concurrent readers and serialized writes. | 2026-12-18T18:09:25Z |
 | Separate sibling profiles and learning databases | Local storage | Verified profile isolation, migration, concurrent writers and restart persistence. | 2026-12-18T18:09:25Z |
 | Unify the native suite and project monitor | Desktop | Hub integration test opened chat, project progress, editor, Skin Studio and embedded FL Companion. | 2026-12-18T18:09:24Z |
 | Verify CUDA video and automatic NVENC selection | KaiYou · Media tools | The RTX 3080 rendered a 90-frame CUDA resize and NVENC encode. KaiYou /video compress also selected NVENC and both results decoded in full. Evidence in AI_HANDOFF/GPU_VIDEO.md. | 2026-12-18T18:05:00Z |

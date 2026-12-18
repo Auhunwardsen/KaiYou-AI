@@ -27,7 +27,7 @@ Unqualified Python filenames in the table live under nova-ai/nova. The classic l
 
 The shared board records project work. Profile records are independent. Live uses %LOCALAPPDATA%\KaiYou\Live. Named profiles live in %LOCALAPPDATA%\KaiYou\Profiles. The data folder contains nova.db for chats, knowledge, settings and named preferences, learn.sqlite for behavior, config.json for configuration, workers for activity reports and workshop for the Valve cache. The profile also contains FL Companion data. Keep databases local and close the hub before copying them.
 
-Teach a preference with /teach tone = brief. Use /preferences to review or /forget preference tone to remove it. Removing a preference leaves its original chat transcript. The hub checks approved guide files around once per minute and reindexes changes when resources permit. Twenty job slots admit batches with four simultaneous readers. They do not represent twenty independent model sessions. Use /usage and /tune to review activity. /update previews supported updates. A portable ZIP is upgraded by extracting a new verified release. Learned text does not grant permission to execute code.
+Teach a preference with /teach tone = brief. Use /preferences to review or /forget preference tone to remove it. Removing a preference leaves its original chat transcript. The hub checks approved guide files around once per minute and reindexes changes when resources permit. Fifteen job slots admit batches with four simultaneous readers. They do not represent fifteen independent model sessions. Use /usage and /tune to review activity. /update previews supported updates. A portable ZIP is upgraded by extracting a new verified release. Learned text does not grant permission to execute code.
 
 ## Passing a task between agents
 
@@ -53,3 +53,17 @@ Select a file or folder in Knowledge. The Markdown importer reads UTF-8 text in 
 The searchable index contains a copy of the text. Keep the profile private. Removing a source clears indexed passages but does not erase original files, earlier conversations, or backup copies. Automatic guide indexing, optional web reference downloads, and user imports are separate paths. The optional Blackhole reference store uses memory.hxm. The web learner uses monthly HexBin files and an inbox. Neither is a replacement for your original documents.
 
 See [Markdown](../nova-ai/docs/MARKDOWN.md) for the worked example and [extension guide](../nova-ai/docs/EXTENDING.md) for a tested plugin and cleanup workflow.
+
+## Study workflow
+
+In Learning controls open Study Markdown. Import Samples/Research notes.md. Choose Books, enter a book number and open it. Select a numbered topic, then use Check and Review. Watch edits enables idle refresh for that file. Set Local learners in Hub settings, then use Run team and Shared notes. The two-pass local analysis creates a shared keyword index before connecting topics. Cached reports live in the profile database and are invalidated when the document changes. Each team uses up to 15 scheduled jobs and at most four concurrent workers. A separate guide queue handles bundled documentation. See [Markdown study](../nova-ai/docs/MARKDOWN.md).
+
+## Storage integrity and capacity in 1.3
+
+Run the read-only check from the Windows Portable folder with the hub idle. It checks existing SQLite stores, verifies Blackhole block hashes and reconstructed files, and parses each existing monthly HexBin archive within the same limits used for downloads.
+
+    .\runtime\python.exe -I -B nova-ai\dev\check_storage.py
+
+This targets the Live profile by default. Set NOVA_HOME to the absolute path of a named profile to check it. Zero web archives is normal when web learning has never saved a page. The audit never downloads data. A failed check is a reason to preserve a copy before repair. Keep the complete profile backup, including blackhole/memory.hxm, blackhole/web-YYYYMM.hxb, data/nova.db, data/learn.sqlite, settings, inbox and locally added plugins.
+
+Local learning and study share a batch gate within each hub. Each batch has at most 15 jobs and at most four simultaneous workers. A legacy setting above 15 is lowered on launch. The production board independently accepts 15 running reports and keeps queued tasks and history. Changing a display filter does not start more workers. The limit does not control unrelated processes or external model services.

@@ -286,6 +286,10 @@ class LearningDashboard:
         local.pack(fill="x")
         self._btn(row, "Open folder", self.open_inbox).pack(side="left", padx=(0, 8))
         self._btn(row, "Absorb files", lambda: self._job("Absorbing", lambda: absorb.cycle(force=True)), True).pack(side="left")
+        study_button = self._btn(row, "Study Markdown…", self._open_study)
+        study_button.configure(takefocus=True, highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
+        study_button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
+        study_button.pack(side="left", padx=(8, 0))
         self.ctrl_lbl = self._label(self.controls, "", fg=MUTED, wraplength=620, justify="left")
         self.ctrl_lbl.pack(fill="x", pady=10)
         self.act = tk.Text(history, bg=PANEL, fg=TEXT, relief="flat", font=("Segoe UI", 10), height=6,
@@ -341,22 +345,28 @@ class LearningDashboard:
             self.q.put(("search", token, "\n".join(lines)))
         threading.Thread(target=work, daemon=True).start()
 
-    def _choose_markdown(self, folder=False):
+    def _open_study(self):
+        if not hasattr(self, "study_panel"):
+            self.study_panel = MarkdownStudyPanel(self)
+        self.study_panel.win.deiconify()
+        self.study_panel.win.lift()
+        self.study_panel.books.focus_set()
+
+    def _choose_markdown(self, folder=False, parent=None):
         if self._markdown_importing:
             return
+        parent = parent or self.win
         if folder:
-            path = filedialog.askdirectory(parent=self.win, title="Import Markdown folder", mustexist=True)
+            path = filedialog.askdirectory(parent=parent, title="Import Markdown folder", mustexist=True)
             paths = [path] if path else []
         else:
-            paths = list(filedialog.askopenfilenames(parent=self.win, title="Import Markdown files",
+            paths = list(filedialog.askopenfilenames(parent=parent, title="Import Markdown files",
                                                     filetypes=[("Markdown files", ("*.md", "*.markdown"))]))
         if not paths:
             return
         self._markdown_importing = True
-        for button in self.import_buttons:
-            button.configure(state="disabled")
         self._markdown_status = "Importing Markdown into local knowledge…"
-        self._show_text(self._knowledge_body)
+        self._update_import_controls()
 
         def work():
             try:
@@ -367,6 +377,14 @@ class LearningDashboard:
             self.q.put(("markdown", report))
 
         threading.Thread(target=work, daemon=True).start()
+
+    def _update_import_controls(self):
+        state = "disabled" if self._markdown_importing else "normal"
+        for button in self.import_buttons:
+            button.configure(state=state)
+        if hasattr(self, "study_panel"):
+            self.study_panel.show_import_status()
+        self._show_text(self._knowledge_body)
 
     # ------------------------------------------------------------ actions
     def _job(self, label, fn):
@@ -494,13 +512,12 @@ class LearningDashboard:
                 elif msg[0] == "markdown":
                     self._markdown_importing = False
                     self._markdown_status = msg[1]
-                    for button in self.import_buttons:
-                        button.configure(state="normal")
+                    self._update_import_controls()
                     self.refresh(heavy=True)
                     if self.query.get().strip():
                         self._search()
-                    else:
-                        self._show_text(self._knowledge_body)
+                elif msg[0] == "study":
+                    msg[1].finish(msg[2])
                 elif msg[0] == "job":
                     self.busy = False
                     res = msg[2]
@@ -635,3 +652,141 @@ class LearningDashboard:
     def close(self):
         LearningDashboard._open = None
         self.win.destroy()
+
+
+class MarkdownStudyPanel:
+    def __init__(self, dashboard):
+        self.dashboard = dashboard
+        self.busy = False
+        self.actions = []
+        self.win = tk.Toplevel(dashboard.win, bg=BG)
+        self.win.title("Study Markdown")
+        self.win.geometry("680x480")
+        self.win.minsize(555, 375)
+        self.win.protocol("WM_DELETE_WINDOW", self.win.withdraw)
+        self.win.bind("<Escape>", lambda event: (self.win.withdraw(), "break")[1])
+
+        imports = tk.Frame(self.win, bg=BG)
+        imports.pack(fill="x", padx=14, pady=(12, 0))
+        self.import_buttons = tuple(
+            self.button(imports, label, lambda f=folder: dashboard._choose_markdown(folder=f, parent=self.win))
+            for label, folder in (("Import files…", False), ("Import folder…", True))
+        )
+        self.actions.append(self.button(imports, "Run team", lambda: self.submit("team")))
+        self.actions.append(self.button(imports, "Shared notes", lambda: self.submit("shared")))
+        self.import_status = dashboard._label(self.win, "", fg=MUTED, justify="left", wraplength=510)
+        self.show_import_status()
+
+        browser = tk.Frame(self.win, bg=BG)
+        browser.pack(fill="x", padx=14, pady=(8, 0))
+        self.books = self.button(browser, "Books", lambda: self.submit_page("books"))
+        self.actions.append(self.books)
+        self.actions.append(self.button(browser, "Topics", lambda: self.submit_page("topics")))
+        dashboard._label(browser, "Number").pack(side="left", padx=(4, 4))
+        self.number = self.entry(browser, width=5)
+        self.number.pack(side="left", padx=(0, 8), ipady=3)
+        self.actions.append(self.button(browser, "Open book", lambda: self.submit_number("book")))
+        self.actions.append(self.button(browser, "Study topic", lambda: self.submit_number("topic")))
+
+        review = tk.Frame(self.win, bg=BG)
+        review.pack(fill="x", padx=14, pady=(6, 8))
+        self.actions.append(self.button(review, "Review", lambda: self.submit_page("review")))
+        for label, command in (("Check", "check"), ("Watch edits", "watch"), ("Stop watching", "unwatch")):
+            self.actions.append(self.button(review, label, lambda arg=command: self.submit(arg)))
+        dashboard._label(review, "List page").pack(side="left", padx=(4, 4))
+        self.page = self.entry(review, width=4)
+        self.page.pack(side="left", ipady=3)
+
+        answer = tk.Frame(self.win, bg=BG)
+        answer.pack(fill="x", side="bottom", padx=14, pady=(8, 12))
+        dashboard._label(answer, "Your answer").pack(side="left", padx=(0, 8))
+        self.answer = self.entry(answer)
+        self.answer.pack(side="left", fill="x", expand=True, padx=(0, 8), ipady=4)
+        self.answer.bind("<Return>", lambda event: (self.submit_answer(), "break")[1])
+        self.actions.append(self.button(answer, "Answer", self.submit_answer))
+
+        output = tk.Frame(self.win, bg=PANEL)
+        output.pack(fill="both", expand=True, padx=14)
+        scroll = ttk.Scrollbar(output)
+        scroll.pack(side="right", fill="y")
+        self.output = tk.Text(output, bg=PANEL, fg=TEXT, padx=12, pady=10, wrap="word", relief="flat",
+                              font=("Segoe UI", 11), yscrollcommand=scroll.set, takefocus=True,
+                              highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
+        self.output.pack(fill="both", expand=True)
+        scroll.configure(command=self.output.yview)
+        self.display("Choose Books to find imported Markdown. Enter a book number and choose Open book.")
+
+    def button(self, parent, label, action):
+        button = self.dashboard._btn(parent, label, action)
+        button.configure(takefocus=True, highlightthickness=1, highlightbackground=BG, highlightcolor=TEXT)
+        button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
+        button.pack(side="left", padx=(0, 6))
+        return button
+
+    def entry(self, parent, **options):
+        return tk.Entry(parent, bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat",
+                        font=("Segoe UI", 11), highlightthickness=1, highlightbackground=PANEL,
+                        highlightcolor=TEXT, **options)
+
+    def show_import_status(self):
+        dashboard = self.dashboard
+        for button in self.import_buttons:
+            button.configure(state="disabled" if dashboard._markdown_importing else "normal")
+        summary = dashboard._markdown_status.splitlines()
+        if summary:
+            self.import_status.configure(text=summary[0][:220])
+            self.import_status.pack(fill="x", padx=14, pady=(4, 0), after=self.import_buttons[0].master)
+
+    def submit_number(self, command):
+        value = self.number.get().strip().lstrip("0")
+        if not value.isascii() or not value.isdecimal() or len(value) > 7:
+            self.display("Enter a positive book or topic number from the list.")
+            self.number.focus_set()
+            return
+        self.submit(f"{command} {value}")
+
+    def submit_page(self, command):
+        value = self.page.get().strip()
+        if not value:
+            self.submit(command)
+        elif value.isascii() and value.isdecimal() and value.strip("0") and len(value) <= 7:
+            self.submit(f"{command} {value.lstrip('0')}")
+        else:
+            self.display("Enter a positive list page number or leave it blank for page one.")
+            self.page.focus_set()
+
+    def submit_answer(self):
+        answer = self.answer.get().strip()
+        if answer and not self.busy:
+            self.submit(f"answer {answer}")
+            self.answer.delete(0, "end")
+
+    def submit(self, args):
+        if self.busy:
+            return
+        self.busy = True
+        for button in self.actions:
+            button.configure(state="disabled")
+        self.display("Working…")
+
+        def work():
+            try:
+                from nova.study import run
+                result = run(self.dashboard.svc.store, args, "panel")
+            except Exception as exc:
+                result = f"Study unavailable: {exc}"
+            self.dashboard.q.put(("study", self, result))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def finish(self, result):
+        self.busy = False
+        for button in self.actions:
+            button.configure(state="normal")
+        self.display(result)
+
+    def display(self, text):
+        self.output.configure(state="normal")
+        self.output.delete("1.0", "end")
+        self.output.insert("1.0", text)
+        self.output.configure(state="disabled")
