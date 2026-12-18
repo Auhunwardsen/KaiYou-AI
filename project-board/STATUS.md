@@ -2,20 +2,15 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**28 of 29 completed** · 1 running · 0 blocked · 0 queued
+**29 of 29 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
-
-## Running
-
-| Task | Owner | Latest report | Updated UTC |
-| --- | --- | --- | --- |
-| Save 1.3 to GitHub | Release | Staging clean sources and guide for a new 1.3 branch. Personal profile data remains outside Git. | 2026-12-18T18:47:13Z |
 
 ## Done
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Save 1.3 to GitHub | Release | Pushed KaiYou 1.3 to github.com/Auhunwardsen/KaiYou-AI on codex/kaiyou-1.3. Source checkpoint fa40c62. Main unchanged. | 2026-12-18T18:49:07Z |
 | Large Markdown ingestion | KaiYou | Tested 5.7 MB Markdown, end-of-file recall after restart, replacement, malformed input and scoped removal. | 2026-12-18T18:47:12Z |
 | Local Markdown research | Sol | Local research searches indexed Markdown, returns cited passages, and uses no web or model calls. Four focused tests passed. | 2026-12-18T18:46:43Z |
 | Knowledge Markdown import controls | Sol | Knowledge now includes native multi-file and folder pickers. Markdown imports run in a single background job, report in Knowledge, and refresh the local index overview and current search. Isolated UI test covered both pickers, cancellation, duplicate-job prevention, reports, and refreshed results. | 2026-12-18T18:46:11Z |
