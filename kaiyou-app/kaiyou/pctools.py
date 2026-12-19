@@ -829,7 +829,9 @@ def cmd_clean(args: str = "") -> dict:
             rows.append([label, _short(p), f"{len(files):,}", _human(total), f"**{_human(osz)}**"])
         text = ("### Clean preview\n" + _table(["Where", "Folder", "Files", "Total", "Reclaimable"], rows)
                 + f"\n\n**{_human(reclaim)}** in {any_old:,} files older than 24 h can go. "
-                  "Newer and in-use files are left alone. Nothing has been deleted yet.")
+                  "Newer and in-use files are left alone. Nothing has been deleted yet. "
+                  "Deleted temp files cannot be restored (programs recreate what they need); "
+                  "/changes will list what was cleared.")
         bc = _browser_caches()
         if bc:
             bdl = time.monotonic() + 3.0
@@ -865,6 +867,14 @@ def cmd_clean(args: str = "") -> dict:
         freed_all += freed
         skipped_all += skipped
         rows.append([label, f"{deleted:,}", _human(freed), f"{skipped:,}"])
+        if deleted:
+            try:
+                from kaiyou import journal
+                journal.record("clean", f"Cleared {deleted:,} old temp file(s) from {label} ({_human(freed)}); "
+                               "cannot be undone, they rebuild themselves",
+                               {"type": "cleared", "what": label, "bytes": freed})
+            except Exception:
+                pass
     return _res("### Cleaned\n" + _table(["Where", "Deleted", "Freed", "Skipped (in use)"], rows)
                 + f"\n\nFreed **{_human(freed_all)}** in total."
                 + (" Skipped files are in use; a restart releases most of them." if skipped_all else ""))

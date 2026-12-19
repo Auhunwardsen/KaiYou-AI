@@ -7,6 +7,7 @@ Undo kinds understood by revert():
   {"type": "moves", "pairs": [[new_path, original_path], ...]}         # moved files go back
   {"type": "command", "cmd": [..]}                                      # e.g. powercfg /setactive <old guid>
   {"type": "appx", "names": [...]}                                      # informational: reinstall from Store
+  {"type": "cleared", "what": str, "bytes": int}                        # caches/temp files that rebuild: cannot be undone
 Stored as JSON lines in ~/KaiYou/data/changes.jsonl (KAIYOU_HOME override).
 """
 import json
@@ -112,6 +113,8 @@ def _revert_one(e):
                 shutil.move(target, dest)
                 moved += 1
         return f"restored {back} file(s)" + (f", set aside {moved} new file(s)" if moved else "") + "; restart KaiYou"
+    if t == "cleared":
+        return "cannot be undone (these files rebuild themselves); nothing to restore"
     if t == "appx":
         return "reinstall from the Microsoft Store: " + ", ".join(u.get("names", []))
     return "nothing to undo"
