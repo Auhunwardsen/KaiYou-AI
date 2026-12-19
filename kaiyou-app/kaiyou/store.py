@@ -239,6 +239,35 @@ class VecIndex:
 
 
 # ---------------------------------------------------------------- store
+TRUST_LEVELS = ("you", "file", "learned", "web")  # strongest first
+WEB_MARK = "UNTRUSTED WEB REFERENCE"
+
+
+def trust_level(entry):
+    """How far to trust a retrieved item or file chunk: you, file, learned or web.
+
+    Derived only from stored data: an item's meta source, a chunk's path (web inbox folder) and its web marker.
+    """
+    if "path" in entry:  # file chunk
+        path = str(entry.get("path") or "").replace("\\", "/").lower()
+        if str(entry.get("text") or "").startswith(WEB_MARK) or "/inbox/web/" in path:
+            return "web"
+        return "file"
+    meta = entry.get("meta") or {}
+    source = str(meta.get("source") or "").lower()
+    if source == "web" or meta.get("web"):
+        return "web"
+    if source in ("decompile", "file", "absorb"):
+        return "file"
+    if source == "user" and not meta.get("auto"):
+        return "you"
+    return "learned"  # unknown origin, for example a saved answer: never presented as the user's own words
+
+
+def trust_rank(entry):
+    return TRUST_LEVELS.index(trust_level(entry))
+
+
 def _migrate_v2(db):
     """Version 2: confidence + normalised text on items (fading, exact duplicate detection, corrections)."""
     cols = {r[1] for r in db.execute("PRAGMA table_info(items)")}
