@@ -316,10 +316,10 @@
     {
       "id": "rebuild-candidate-zips",
       "status": "done",
-      "detail": "Rebuilt from f2e57e7 (self-repair retries, gaming-first, keep_alive 10m); headless 419 passed",
+      "detail": "Rebuilt from 95f5a21; portable runtime verified by running the suite",
       "title": "Rebuild candidate ZIPs and verify with real Ollama",
       "owner": "Release",
-      "updated": "2026-12-19T00:26:19Z"
+      "updated": "2026-12-19T04:45:43Z"
     },
     {
       "id": "gaming-first",
@@ -328,6 +328,14 @@
       "title": "Gaming-first background work",
       "owner": "Claude",
       "updated": "2026-12-19T00:26:28Z"
+    },
+    {
+      "id": "universal-cleanup",
+      "status": "done",
+      "detail": "Any-vendor GPU load, cross-OS audio apps, /gpu for AMD/Intel/Apple; portable 50.7 to 42.0 MB with pytest; 95f5a21",
+      "title": "Universal hardware and smaller package",
+      "owner": "Claude",
+      "updated": "2026-12-19T04:45:43Z"
     }
   ]
 }

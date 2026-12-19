@@ -2,7 +2,7 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**41 of 41 completed** · 0 running · 0 blocked · 0 queued
+**42 of 42 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,8 +10,9 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Rebuild candidate ZIPs and verify with real Ollama | Release | Rebuilt from 95f5a21; portable runtime verified by running the suite | 2026-12-19T04:45:43Z |
+| Universal hardware and smaller package | Claude | Any-vendor GPU load, cross-OS audio apps, /gpu for AMD/Intel/Apple; portable 50.7 to 42.0 MB with pytest; 95f5a21 | 2026-12-19T04:45:43Z |
 | Gaming-first background work | Claude | Borderless fullscreen detection, self-repair stops on game start, keep_alive 10m (0a16835) | 2026-12-19T00:26:28Z |
-| Rebuild candidate ZIPs and verify with real Ollama | Release | Rebuilt from f2e57e7 (self-repair retries, gaming-first, keep_alive 10m); headless 419 passed | 2026-12-19T00:26:19Z |
 | Local agent model, inner prompt and tool calling | KaiYou - Learning | Added /model setup (qwen3.5:9b, 32K agent variant on 10 GB cards; shared with OpenCode/AnythingLLM), /prompt with user Core and self-updating Self notes plus history and revert, read-only Ollama tool calling and VRAM release when games or FL Studio need the GPU. Full suite 407 passed. Real Ollama not installed, so the integration remains unverified. | 2026-12-18T21:49:29Z |
 | Test and fix the 1.3 candidate | Release | Full suite was not run on the candidate. Fixed a broken test file, two stale tests, a Windows config save PermissionError, a polite cache that ignored its options and order-dependent timing. Result: 407 passed, 4 skipped. | 2026-12-18T21:49:29Z |
 | Optimize 3D preview and Blender handoff | KaiYou · Skin Studio | 3D preview now reuses cached float RGB texture arrays, skips fully offscreen faces, drops stale pose frames, and adapts resolution for dense meshes. Blender discovery accepts KAIYOU_BLENDER_PATH. Candidate packaged; tests deliberately not run, runtime performance unmeasured. | 2026-12-18T20:20:18Z |
