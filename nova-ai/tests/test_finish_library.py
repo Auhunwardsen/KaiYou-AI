@@ -66,3 +66,41 @@ def test_unknown_preset_does_not_change_the_project(tmp_path):
         finish_library.apply_preset(doc, tmp_path, "missing")
     assert doc["layers"] == original
     assert list(tmp_path.iterdir()) == []
+
+
+def test_field_runs_the_formula_once_over_the_grid_and_matches_the_per_pixel_loop(monkeypatch):
+    import random
+    from nova import skins
+    if skins.np is None:
+        import pytest
+        pytest.skip("numpy not installed")
+    calls = []
+
+    def formula(x, y, n, m):
+        calls.append(1)
+        return .5 + .45 * m.sin(20 * x + 7 * y + 4 * n)
+
+    fast = finish_library._field(256, 3, formula)
+    assert len(calls) == 1  # the fast path really ran: one call for all 65 536 pixels
+    calls.clear()
+    monkeypatch.setattr(skins, "np", None)
+    slow = finish_library._field(256, 3, formula)
+    assert len(calls) == 256 * 256  # the old per-pixel loop
+    assert fast.tobytes() == slow.tobytes()
+    monkeypatch.undo()
+    for preset in ("aurora-fold", "copper-fault", "glacier-contours", "thermal-bloom", "verdigris-tide"):
+        a = finish_library._pattern(preset, 192, 9, random.Random(1))
+        monkeypatch.setattr(skins, "np", None)
+        b = finish_library._pattern(preset, 192, 9, random.Random(1))
+        monkeypatch.undo()
+        assert a.tobytes() == b.tobytes(), preset
+
+
+def test_field_falls_back_when_the_formula_cannot_take_arrays():
+    import math
+
+    def scalar_only(x, y, n, m):
+        return .5 + .4 * math.sin(10 * x + 3 * n)  # math.sin refuses arrays
+
+    img = finish_library._field(64, 1, scalar_only)
+    assert img.size == (64, 64) and img.getextrema()[0] != img.getextrema()[1]
