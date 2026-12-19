@@ -151,6 +151,12 @@ Crop to the mask, generate at the model's size, blend back (inpainting and upsca
 6. Update the changelog, `KAIYOU_SELF.md`, this file and the task ledger.
 7. Mark it **built (mocked)** or **built (verified on hardware X)**, never just "built".
 
+### Development helpers and UI (added 2026-12-19)
+
+- Small, well-tested tasks can go to a local model through `dev/local_worker.py`, with every diff reviewed.
+  Development only. Results and model options: `dev/LOCAL_MODELS.md`.
+- UI work follows `AI_HANDOFF/UI_RULES.md`. The shortcut helper and splitters can start now; the menu bar waits for T-06.
+
 ### 5. AI-core gaps (what KaiYou's AI itself is missing)
 
 Ranked. Each is **planned**, not built. Mark it built only after a real-model check.

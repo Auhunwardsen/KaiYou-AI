@@ -24,7 +24,9 @@ for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", root/"
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
 GENERATED = ("nova-ai/tests/screens/", "nova-ai/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
-PORTABLE_SKIP = {"Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
+PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/worker_monitor.py",
+                 "dev/test_worker_monitor.py", "dev/Worker Monitor.bat",  # development helper, not part of the app
+                 "Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
 # Screenshots are documentation only: in the source handoff, not in the portable app download.
 folders = ("AI_HANDOFF", "nova-ai", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")
 for folder in folders if portable else folders + ("Screenshots",):

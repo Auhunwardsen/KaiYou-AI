@@ -113,13 +113,13 @@ def _migrate(db: sqlite3.Connection) -> None:
 def _open_checked(path: Path) -> sqlite3.Connection:
     """Open the database; if it is damaged keep the bad file next to it and start a fresh one.
     These are only usage counts, so a fresh start costs little - but it must never crash the app."""
+    db = sqlite3.connect(path, timeout=2, check_same_thread=False)
     try:
-        db = sqlite3.connect(path, timeout=2, check_same_thread=False)
         if db.execute("PRAGMA quick_check").fetchone()[0] == "ok":
             return db
-        db.close()
     except sqlite3.DatabaseError:
         pass
+    db.close()  # always: Windows cannot rename a file that is still open
     bad = path.with_name(f"{path.name}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}")
     for suffix in ("-wal", "-shm"):
         with suppress(OSError):

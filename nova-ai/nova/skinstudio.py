@@ -1732,9 +1732,11 @@ class SkinStudio:
             tile.paste((32, 34, 39), (0, 0, 8, 8))
             tile.paste((32, 34, 39), (8, 8, 16, 16))
             img = Image.new("RGB", (W, H))
+            row = Image.new("RGB", (W, 16))
+            for xx in range(0, W, 16):
+                row.paste(tile, (xx, 0))
             for yy in range(0, H, 16):
-                for xx in range(0, W, 16):
-                    img.paste(tile, (xx, yy))
+                img.paste(row, (0, yy))
             self._check = img
         return self._check.crop((0, 0, w, h))
 

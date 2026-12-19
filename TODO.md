@@ -39,9 +39,9 @@ Measured hot spots first, then smaller ones.
       Batch the drawing (one `ImageDraw.line` call per chunk of segments) or rasterize with numpy.
 - [ ] `nova/finish_library.py` `_field`: a Python loop over every pixel of a 384x384 field (147k iterations).
       Vectorize with numpy (meshgrid + the same formula), Pillow fallback unchanged.
-- [ ] `nova/skins.py` `composite`: `alpha.point(lambda ...)` per layer with opacity < 1. Use a precomputed
+- [x] `nova/skins.py` `composite`: `alpha.point(lambda ...)` per layer with opacity < 1. Use a precomputed
       256-entry lookup table (`alpha.point(table)`), which is the C path in Pillow.
-- [ ] `nova/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
+- [x] `nova/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
       Build one 32 px tile and expand it with `Image.resize(..., NEAREST)` or numpy `tile` (O(1) Python calls).
 - [ ] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
       validate it. Cache the member list keyed by the archive's size and mtime.
@@ -57,6 +57,16 @@ Measured hot spots first, then smaller ones.
       flag or the archive path in its own indexed column.
       Done: `zip_members` side table kept by triggers (62 ms -> 0.004 ms at 1M files); the ZIP version check is a
       range scan on the UNIQUE(name) index (57 ms -> 0.002 ms for a new ZIP).
+
+## Desktop UI and polish
+
+Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
+
+- [ ] Shared shortcut helper (Cmd on macOS, Ctrl elsewhere), shortcuts in tooltips, platform dialog button order.
+- [ ] Draggable splitters, saved pane widths, and pull a window back when its monitor is gone.
+- [ ] Top menu bar built from the capability registry (T-06).
+- [ ] Light theme, and follow the system theme.
+- [ ] Collapsible right-hand panel, then a tray icon.
 
 ## Lighter impact while gaming or making music
 

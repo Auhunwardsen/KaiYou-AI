@@ -1053,7 +1053,8 @@ def _composite(doc, size=None, target="color", islands=None, folder=None, cache=
         if m is not None:
             alpha = ImageChops.multiply(alpha, m)
         if op < 1.0:
-            alpha = alpha.point(lambda v, k=op: int(v * k + 0.5))
+            table = [int(v * op + 0.5) for v in range(256)]
+            alpha = alpha.point(table)
         rgb = content.convert("RGB")
         mode = layer.get("blend", "normal")
         if mode != "normal":

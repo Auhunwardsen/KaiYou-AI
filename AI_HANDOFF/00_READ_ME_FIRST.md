@@ -32,6 +32,7 @@ Full list with reasons: `03_RULES_AND_DECISIONS.md`.
 | `LOCAL_AGENT.md` | Model setup (qwen3.5, 32K context), inner prompt, tool calling, latest performance pass |
 | `01_ARCHITECTURE.md` | Layers, how a command runs, module map, with diagrams |
 | `02_STATUS_AND_TODO.md` | Done, untested, not done, and ideas |
+| `UI_RULES.md` | Desktop layout and polish rules, what exists, what is missing, build order |
 | `03_RULES_AND_DECISIONS.md` | Standing rules, safety choices, things deliberately declined |
 | `04_MODULE_REFERENCE.md` | Every Python module: purpose and size |
 | `05_HOW_TO_WORK_ON_IT.md` | Test setup, command contract, how to add a feature, pitfalls |

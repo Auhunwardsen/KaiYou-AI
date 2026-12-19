@@ -212,7 +212,7 @@ class LLM:
         try:
             return int(text)
         except ValueError:
-            return text or "30m"
+            return text or "10m"
 
     def _options(self, extra=None) -> dict:
         opts = {"num_ctx": int(self.cfg.get("num_ctx"))}

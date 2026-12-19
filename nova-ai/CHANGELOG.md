@@ -1,5 +1,11 @@
 # KaiYou changelog
 
+## Unreleased
+
+- Windows: a damaged learning database is now set aside and replaced. Before, the file was still open, Windows refused the rename and learning silently stopped recording.
+- The default keep-alive is 10 minutes (was still 30 on new profiles), so VRAM is free sooner for games.
+- Skin Studio: layer opacity uses a lookup table and the canvas checkerboard builds one row and repeats it. The result is pixel-identical.
+
 ## 1.5.1 (Dec 19, 2026): stability and reliability pass
 
 - New profiles keep background web learning off until explicitly enabled. Existing saved choices are preserved.

@@ -10,6 +10,8 @@
 - No emojis anywhere in the apps. Custom icons, good models, easy naming.
 - Improve legibility, quality, readability and naming of both apps.
 - Customization and settings everywhere.
+- Follow the desktop UI rules in `UI_RULES.md` for every window.
+- Local coding models are development helpers only. They never run with KaiYou (`dev/LOCAL_MODELS.md`).
 - Hardware flexibility: AMD, Intel, NVIDIA, CPU only. The user may swap parts.
 - Use sub-agents; if agents are idle, they should help higher-quality agents.
 - The AI must not interfere with normal PC use (polite gating: pause for fullscreen, audio apps, CPU over 40%, battery).

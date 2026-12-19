@@ -29,7 +29,7 @@ DEFAULTS = {
     "lite_model": "qwen3.5:4b",
     "lite": False,
     "embed_model": "nomic-embed-text",
-    "keep_alive": "30m",             # /model setup sets -1; KaiYou frees VRAM itself for games / FL Studio
+    "keep_alive": "10m",             # gaming first: VRAM is free soon after use, and at once for games / FL Studio
     "num_ctx": 8192,                 # /model setup raises it to fit the GPU; same value on every request, so Ollama never reloads the model
     "watch_folders": [],
     "port": 8765,

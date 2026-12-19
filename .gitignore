@@ -25,6 +25,9 @@ kaiyou_edit_*/
 *.ckpt
 SHA256SUMS.txt
 
+# development worker status, history and diffs
+dev/.worker/
+
 # written by the tests on every run
 nova-ai/tests/screens/
 nova-ai/tests/fixtures/

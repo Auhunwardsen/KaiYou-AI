@@ -9,6 +9,10 @@ This folder is the durable replacement for the supplied handoff ZIP. The reposit
 3. Run the regression suite from `nova-ai/` with `python -m pytest -q`. The Windows setup script installs the desktop runtime libraries; use an isolated Python environment on other platforms.
 4. Record test evidence and environment in [BASELINE.md](BASELINE.md), and update the ledger when task status changes.
 
+## Local model helper
+
+`local_worker.py` drafts small changes with a local model and `Worker Monitor.bat` shows its progress. Development only; see [LOCAL_MODELS.md](LOCAL_MODELS.md).
+
 ## Working rules
 
 - Keep changes on `development`; do not treat the handoff's reported agent ownership or completion as verified.

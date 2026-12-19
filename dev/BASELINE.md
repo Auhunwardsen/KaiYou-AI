@@ -20,6 +20,12 @@
 
 Tests ran in a disposable virtual environment with pytest and the desktop runtime packages (`numpy`, Pillow, `mido`, `requests`, `psutil`). No project dependency manifest was changed. The 11 skips are reported by pytest; platform-specific behavior and real-device integrations remain outside this headless Linux run.
 
+## Windows headless run (2026-12-19)
+
+- Windows 11, bundled Python, `KAIYOU_HEADLESS_TESTS=1`, `nova-ai/tests` plus `project-board`.
+- `development` at 8a813ad: 1 failed, 651 passed, 17 skipped. The failure was a real Windows bug in `nova/learn.py` (damaged database not replaced).
+- After the fix: 652 passed, 17 skipped. Window tests are skipped in headless mode, so the GUI was not checked in this run.
+
 ## Agent-runtime scaffold check
 
 The structure-only additions passed **3 focused tests** (`tests/test_agent_runtime_contracts.py`). The full application suite was not rerun because the scaffold is not wired into chat, jobs, or application execution.
