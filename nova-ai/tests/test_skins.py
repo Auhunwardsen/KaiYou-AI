@@ -40,7 +40,7 @@ f 5/5/1 6/6/1 7/7/1
 
 
 def px(img):
-    """Pixel tuples (getdata() is deprecated in Pillow 13)."""
+    """Convert image to a flat list of pixel values."""
     b, n = img.tobytes(), len(img.getbands())
     if n == 1:
         return list(b)
@@ -421,7 +421,7 @@ class SkinEngineTests(unittest.TestCase):
         self.assertEqual(img.getpixel((0, 0)), (20, 21, 25))
         cached_texture = S.np.asarray(tex, dtype=S.np.float32)
         cached = S.render_3d(m3, cached_texture, yaw=0.0, pitch=0.0, w=120, h=90)
-        self.assertEqual(list(cached.getdata()), list(img.getdata()))
+        self.assertEqual(cached.tobytes(), img.tobytes())
 
 
 # -------------------------------------------------------------------- window smoke test (Tk + xvfb)
