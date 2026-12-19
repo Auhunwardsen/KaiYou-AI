@@ -549,7 +549,7 @@ def chrome_check(args, confirm):
             lines.append("- **'Continue running background apps when closed' is ON** - turn off (Settings > System) "
                          "so the browser uses 0 RAM when you close it.")
         if ls.get("hardware_acceleration_mode", {}).get("enabled") is False:
-            lines.append("- **Hardware acceleration is OFF** - turn it on (Settings > System) so your RTX 3080 does the "
+            lines.append("- **Hardware acceleration is OFF** - turn it on (Settings > System) so your GPU does the "
                          "video/page drawing instead of the CPU.")
         try:
             with open(os.path.join(root, "Default", "Preferences"), encoding="utf-8") as f:

@@ -24,3 +24,7 @@ kaiyou_edit_*/
 *.pt
 *.ckpt
 SHA256SUMS.txt
+
+# written by the tests on every run
+nova-ai/tests/screens/
+nova-ai/tests/fixtures/

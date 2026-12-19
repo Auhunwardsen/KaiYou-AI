@@ -1169,7 +1169,7 @@ def _pil_op(src, out, action, p, mods):
         if W * H * p["n"] ** 2 > 150e6:
             raise ValueError("Result would be over 150 megapixels - too big.")
         im = im.resize((W * p["n"], H * p["n"]), Image.LANCZOS)
-        note = "Lanczos resampling (sharp, not AI - for AI upscaling try Real-ESRGAN, it runs well on an RTX 3080)"
+        note = "Lanczos resampling (sharp, not AI - for AI upscaling try Real-ESRGAN, it runs well on any recent GPU)"
     elif action == "watermark":
         had_alpha = "A" in im.mode
         im = im.convert("RGBA")

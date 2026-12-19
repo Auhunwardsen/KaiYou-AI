@@ -194,8 +194,12 @@ def _command_file(name):
 
 
 # ------------------------------------------------------------------ testing version
-def _ignore(_dir, names):
-    return [n for n in names if n in ("__pycache__", ".pytest_cache") or n.endswith((".pyc", ".pyo"))]
+def _ignore(path, names):
+    """Skip caches, output the tests write again on every run, and big example media no test reads:
+    each testing version stays a few MB."""
+    tests_dir = os.path.basename(path) == "tests"
+    return [n for n in names if n in ("__pycache__", ".pytest_cache") or n.endswith((".pyc", ".pyo", ".wav", ".glb", ".mp3"))
+            or (tests_dir and n in ("screens", "fixtures"))]
 
 
 def stage_dir(attempt_id):
@@ -270,6 +274,8 @@ Rules:
 - No emojis. Keep the existing code style.
 - Each edit replaces an exact snippet: "old" must be copied exactly from the code shown (including indentation)
   and must appear exactly once in that file. To create a new test file use "old": "" and a new tests/ path.
+- New behaviour needs a test in tests/ that checks it. A chat command is called as fn(args, ctx) where args is
+  the whole text after the command name as one string (for "/bpm 120" args is "120").
 - If you are not confident the change is correct, return no edits.
 {lessons}
 Code:
@@ -292,10 +298,41 @@ def _lessons(store, limit=5):
     return "\nLessons from earlier self-repair attempts:\n" + "\n".join(f"- {r[0][:240]}" for r in rows) + "\n"
 
 
-def ask_patch(llm, task, code, store=None):
+def _streamed(stream, messages, stop_check, every=3.0):
+    """Collect a streamed JSON answer. A watcher polls stop_check(); when a game, fullscreen app or audio app
+    starts it cancels the stream (checked on every token, thinking included), Ollama aborts and frees the GPU."""
+    cancel, why = threading.Event(), []
+
+    def watch():
+        while not cancel.wait(every):
+            reason = stop_check()
+            if reason:
+                why.append(reason)
+                cancel.set()
+
+    watcher = threading.Thread(target=watch, name="selfrepair-watch", daemon=True)
+    watcher.start()
+    try:
+        return "".join(p for p in stream(messages, options={"temperature": 0.1}, format="json", cancel=cancel)
+                       if isinstance(p, str))
+    except Exception:
+        if why:
+            raise _Stopped(why[0]) from None
+        raise
+    finally:
+        if not cancel.is_set():
+            cancel.set()
+        watcher.join(timeout=every + 1)
+
+
+def ask_patch(llm, task, code, store=None, stop_check=None):
     prompt = PATCH_PROMPT.format(task=task, protected=", ".join(PROTECTED), lessons=_lessons(store), code=code)
-    raw = llm.chat([{"role": "user", "content": prompt}], format="json", options={"temperature": 0.1},
-                   timeout=900)
+    messages = [{"role": "user", "content": prompt}]
+    stream = getattr(llm, "chat_stream", None)
+    if stop_check is not None and callable(stream):
+        raw = _streamed(stream, messages, stop_check)
+    else:
+        raw = llm.chat(messages, format="json", options={"temperature": 0.1}, timeout=900)
     try:
         data = json.loads(raw)
     except (ValueError, TypeError):
@@ -383,17 +420,27 @@ def _check_busy():
 
 
 def _kill_tree(proc):
-    try:
-        import psutil
-        parent = psutil.Process(proc.pid)
-        for child in parent.children(recursive=True):
-            child.kill()
-        parent.kill()
-    except Exception:
+    """Kill the test process and everything it started (a leftover child would keep the pipe open)."""
+    if sys.platform == "win32":
         try:
-            proc.kill()
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=15,
+                           creationflags=NO_WINDOW)
         except Exception:
             pass
+    try:
+        import psutil
+        children = psutil.Process(proc.pid).children(recursive=True)
+    except Exception:
+        children = []
+    for child in children:
+        try:
+            child.kill()
+        except Exception:
+            pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
 
 
 def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
@@ -404,7 +451,8 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
         alt = os.path.join(os.path.dirname(python), "python.exe")
         python = alt if os.path.exists(alt) else python
     home = tempfile.mkdtemp(prefix="kaiyou_selftest_")
-    env = dict(os.environ, NOVA_HOME=home, PYTHONDONTWRITEBYTECODE="1", KAIYOU_HEADLESS_TESTS="1")  # never open windows
+    env = dict(os.environ, NOVA_HOME=home, PYTHONDONTWRITEBYTECODE="1", KAIYOU_HEADLESS_TESTS="1",
+               PYTHONUTF8="1")  # never open windows
     if not _has_pytest(python) or not os.path.isdir(os.path.join(app_dir, "tests")):
         cmd = [python, "-c", "import sys; sys.path.insert(0, '.'); import nova.commands, nova.service; print('import ok')"]
         mode = "import check (pytest not available)"
@@ -413,7 +461,8 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
         mode = "test suite"
     try:
         proc = subprocess.Popen(cmd, cwd=app_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW | BELOW_NORMAL)
+                                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW | BELOW_NORMAL,
+                                preexec_fn=None if IS_WIN else (lambda: os.nice(10)))  # low priority on every OS
         deadline = time.time() + timeout
         while True:
             try:
@@ -423,7 +472,10 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
                 why = stop_check() if stop_check else None
                 if why or time.time() > deadline:
                     _kill_tree(proc)
-                    proc.communicate()
+                    try:
+                        proc.communicate(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        pass
                     if why:
                         return {"ran": mode, "ok": False, "failed": ["stopped"], "summary": "stopped: " + why}
                     return {"ran": mode, "ok": False, "failed": ["timeout"], "summary": f"{mode} timed out"}
@@ -502,7 +554,8 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
         stage = make_stage(attempt_id)
         code = "\n\n".join(x for x in (_excerpt(stage, rel, line) for rel, line in files) if x)[:30000]
         _state["step"] = "writing a change"
-        summary, edits = ask_patch(ctx.llm, task, code or "(no code located)", getattr(ctx, "store", None))
+        summary, edits = ask_patch(ctx.llm, task, code or "(no code located)", getattr(ctx, "store", None),
+                                   stop_check=_user_busy)
         changed, problems = apply_edits(stage, edits)
         base_hashes = {rel: _sha(os.path.join(APP_ROOT, rel)) for rel in changed}
         _update(attempt_id, summary=summary, files=changed, problems=problems, base_hashes=base_hashes)
@@ -519,6 +572,13 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
             if "stopped" in result.get("failed", []):
                 raise _Stopped(result["summary"][len("stopped: "):])
             ok, verdict = judge(base, result)
+            fixed = set(base.get("failed") or []) - set(result.get("failed") or [])
+            if ok and kind == "build" and not fixed and not any(rel.startswith("tests/") for rel in changed):
+                # passing old tests proves nothing about new code: a build must bring its own test
+                # (unless it made an already failing test pass, which is evidence enough)
+                ok, verdict = False, "no test was added for the new behaviour"
+                problems = problems + ["no test added: add or update a file in tests/ that checks the new behaviour "
+                                       "(call the new code the way a user would, e.g. with the full argument string)"]
             _update(attempt_id, tests={k: v for k, v in result.items() if k != "detail"}, retries=rounds)
             if ok or rounds >= MAX_RETRIES or not (result.get("detail") or problems):
                 break
@@ -527,12 +587,13 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
             touched = sorted(set(changed) | {rel for rel, _ in files})
             code = "\n\n".join(x for x in (_excerpt(stage, rel) for rel in touched) if x)[:30000]
             rejected = ("\nThese edits were rejected and are NOT applied: " + "; ".join(problems[:5])) if problems else ""
-            retry_task = (f"{task}\n\nYour previous change is partly applied in the code below, but tests failed:\n"
+            retry_task = (f"{task}\n\nYour previous change is partly applied in the code below, but it is not done yet:\n"
                           f"{result.get('detail') or result.get('summary')}{rejected}\n"
                           "Copy each old snippet exactly from the code shown. Fix the code (or a wrong test) so all tests pass.")
             problems = []
             _check_busy()
-            more_summary, edits = ask_patch(ctx.llm, retry_task, code, getattr(ctx, "store", None))
+            more_summary, edits = ask_patch(ctx.llm, retry_task, code, getattr(ctx, "store", None),
+                                            stop_check=_user_busy)
             more, more_problems = apply_edits(stage, edits)
             if not more:
                 verdict += "; retry produced no usable edits"
@@ -580,6 +641,7 @@ def _finish(ctx, attempt_id, state, verdict, summary):
 def _stopped(ctx, attempt_id, why):
     """Put the work back so it is tried again later, free the GPU, and keep no lesson (nothing was learned)."""
     _update(attempt_id, state="stopped", verdict=f"stopped because {why}; will try again later", finished=time.time())
+    shutil.rmtree(os.path.join(root(), attempt_id), ignore_errors=True)  # nothing to review: free the disk
     rec = get(attempt_id) or {}
     with _INDEX_LOCK:
         data = load_index()
@@ -827,7 +889,7 @@ def queue_goal(goal):
 def prune():
     """Keep the newest MAX_KEEP testing versions; applied attempts keep their backups for /revert."""
     data = load_index()
-    old = [a for a in data["attempts"] if a["state"] in ("failed", "discarded")][:-MAX_KEEP]
+    old = [a for a in data["attempts"] if a["state"] in ("failed", "discarded", "stopped")][:-MAX_KEEP]
     for a in old:
         shutil.rmtree(os.path.join(root(), a["id"]), ignore_errors=True)
     keep_ids = {a["id"] for a in old}

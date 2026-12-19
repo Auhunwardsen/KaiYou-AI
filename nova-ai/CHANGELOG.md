@@ -9,6 +9,17 @@
 - Borderless-windowed games are now detected, not only exclusive fullscreen.
 - If a game, fullscreen video or FL Studio starts during a self-build, KaiYou stops it at once (including its test run), frees the GPU and tries again later.
 - Keep-alive is now 10 minutes instead of forever, so Ollama frees VRAM soon after use even when KaiYou is closed.
+- A model answer in progress is stopped too, not only the tests.
+
+**Works the same on any PC**
+- GPU load is read for AMD, Intel and NVIDIA (Windows' own GPU counters, nvidia-smi, or Linux sysfs), so "GPU busy" pauses work on every card.
+- FL Studio, Ableton, Logic, Reaper, Bitwig and other audio apps are detected on Windows, macOS and Linux.
+- `/gpu` and `/pc` show any vendor's GPU, not only NVIDIA. Texts no longer assume a specific graphics card.
+
+**Smaller and cleaner**
+- The portable download drops unused Python parts (IDE, installers, demos, C test modules) and large example media, and now includes pytest so self-repair can test its changes on every PC.
+- Output the tests write again on every run is no longer stored or shipped. Self-build testing copies are a few MB.
+- A self-build must now bring a test for what it adds; otherwise it retries and is not offered.
 
 **Local agent, inner prompt, tools**
 - `/model setup`: picks a tool-calling model for your GPU (qwen3.5:9b with a 32K context on 10 GB cards) and saves one shared `-agent` variant for KaiYou, OpenCode and AnythingLLM. `/model keepalive yes` and `/model opencode yes` are revertible. New-install defaults are qwen3.5:9b and qwen3.5:4b.

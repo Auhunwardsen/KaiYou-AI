@@ -205,3 +205,54 @@ def test_run_tests_killed_when_user_busy(tmp_path):
     (tmp_path / "tests" / "test_slow.py").write_text("import time\n\ndef test_slow():\n    time.sleep(60)\n", encoding="utf-8")
     result = selfrepair.run_tests(str(tmp_path), stop_check=lambda: "game.exe is fullscreen")
     assert result["failed"] == ["stopped"] and "game.exe" in result["summary"]
+
+
+def test_streamed_answer_is_cancelled_when_a_game_starts():
+    import threading
+    import time as _t
+    from nova.llm import Cancelled
+
+    def stream(messages, options=None, format=None, cancel=None):
+        assert format == "json"
+        for _ in range(200):  # like thinking tokens: no text, but the cancel flag is checked each one
+            if cancel.is_set():
+                raise Cancelled()
+            _t.sleep(0.02)
+        yield "{}"
+    with pytest.raises(selfrepair._Stopped):
+        selfrepair._streamed(stream, [], lambda: "game.exe is fullscreen", every=0.05)
+    assert selfrepair._streamed(lambda m, **k: iter(['{"a"', ": 1}"]), [], lambda: None, every=0.05) == '{"a": 1}'
+    assert not [t for t in threading.enumerate() if t.name == "selfrepair-watch"]
+
+
+def test_stopped_attempt_leaves_no_testing_copy(app, monkeypatch):
+    calls = {"n": 0}
+
+    def busy():
+        calls["n"] += 1
+        return "fl64.exe is open (audio)" if calls["n"] > 1 else None
+    monkeypatch.setattr(selfrepair, "_user_busy", busy)
+    selfrepair.queue_goal("make half correct")
+    selfrepair.run_cycle(ctx_with(FakeLLM([FIX])))
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "stopped"
+    assert not os.path.exists(os.path.join(selfrepair.root(), rec["id"]))
+
+
+def test_build_without_a_test_is_not_ready_and_retries(app):
+    (app / "nova" / "mathx.py").write_text("def half(x):\n    return x / 2\n", encoding="utf-8")  # baseline passes
+    feature = {"summary": "add double", "edits": [
+        {"file": "nova/mathx.py", "old": "return x / 2\n", "new": "return x / 2\n\n\ndef double(x):\n    return x * 2\n"}]}
+    with_test = {"summary": "test double", "edits": [
+        {"file": "tests/test_double.py", "old": "", "new": "from nova.mathx import double\n\n\ndef test_double():\n    assert double(3) == 6\n"}]}
+    llm = FakeLLM([feature, with_test])
+    selfrepair.queue_goal("add double")
+    selfrepair.run_cycle(ctx_with(llm))
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "ready" and rec["retries"] == 1, rec
+    assert "no test added" in llm.prompts[1]
+
+    selfrepair.queue_goal("add double again")
+    selfrepair.run_cycle(ctx_with(FakeLLM([feature])))
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "failed" and "no test" in rec["verdict"]

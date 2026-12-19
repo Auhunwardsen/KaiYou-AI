@@ -2,8 +2,8 @@
 KaiYou Editor - a lightweight native video / photo / audio editor window.
 
 Open a file -> scrub with a frame preview + filmstrip -> set In/Out -> one-click actions.
-All processing goes through powertools (the tested /video, /photo, /audiofx engine: ffmpeg, NVENC on the
-RTX 3080 when it works, automatic CPU fallback). Originals are never overwritten - results are saved next to
+All processing goes through powertools (the tested /video, /photo, /audiofx engine: ffmpeg, the GPU encoder
+you have (NVENC, AMF or Quick Sync) when it works, automatic CPU fallback). Originals are never overwritten - results are saved next to
 the source with a suffix. Previews are small PNGs made by ffmpeg in a temp folder; nothing heavy stays in RAM.
 Open with /editor, the Editor icon, or Ctrl+E.
 """

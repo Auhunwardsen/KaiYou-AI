@@ -6,8 +6,8 @@
     CPU scheduling, disk I/O and memory priority. Only worker threads use it; the window stays snappy.
   * ok_to_work(): False while a game/video is fullscreen or Windows is in "busy"/presentation mode
     (SHQueryUserNotificationState, plus a borderless-fullscreen window check), while FL Studio or another audio app is open (no risk of audio crackles),
-    while the CPU is busy (> 40% over a short sample), while another program keeps the GPU busy (> 70%, read
-    from nvidia-smi when present), or while on battery.
+    while the CPU is busy (> 40% over a short sample), while another program keeps the GPU busy (> 70%, any vendor:
+    nvidia-smi, Windows GPU Engine counters or Linux sysfs), or while on battery.
   * Every reason is reported so the Activity tab can say why KaiYou is waiting.
 """
 import ctypes
@@ -26,6 +26,16 @@ QUNS = {1: "not present", 2: "busy (fullscreen app)", 3: "fullscreen game (Direc
 BUSY_STATES = {1, 2, 3, 4, 6}
 AUDIO_APPS = {"fl64.exe", "fl.exe", "ableton live 12 suite.exe", "ableton live 11 suite.exe", "reaper.exe",
               "studio one.exe", "cubase13.exe", "bitwig studio.exe", "obs64.exe"}
+# Matched on any OS by process name without ".exe" (versions and editions vary, so these are prefixes).
+AUDIO_PREFIXES = ("fl64", "fl studio", "ableton live", "reaper", "studio one", "cubase", "nuendo", "bitwig",
+                  "logic pro", "garageband", "pro tools", "ardour", "lmms", "obs64")
+AUDIO_EXACT = {"fl", "obs", "reason"}  # short names: exact match only
+
+
+def is_audio_app(name):
+    stem = (name or "").lower()
+    stem = stem[:-4] if stem.endswith(".exe") else stem
+    return stem in AUDIO_EXACT or stem.startswith(AUDIO_PREFIXES)
 CPU_BUSY = 40.0
 GPU_BUSY = 70.0  # another program is using the GPU this much (a game window, a render): leave it alone
 _cache = {"t": 0.0, "val": (True, "ok")}
@@ -114,10 +124,9 @@ def on_battery():
 
 
 def running_audio_app():
-    """Name of an open audio/DAW program, or None. Uses psutil when installed (no subprocess); otherwise tasklist.
-    Cached for 10 seconds so frequent callers (per-draft checks, dashboard) do not spawn a process each time."""
-    if not IS_WIN:
-        return None
+    """Name of an open audio/DAW/streaming program, or None, on Windows, macOS and Linux. Uses psutil when
+    installed (no subprocess); otherwise tasklist on Windows. Cached for 10 seconds so frequent callers
+    (per-draft checks, dashboard) do not spawn a process each time."""
     now = time.time()
     if now - _audio_cache["t"] < 10:
         return _audio_cache["val"]
@@ -125,50 +134,116 @@ def running_audio_app():
     try:
         import psutil
         for p in psutil.process_iter(["name"]):
-            name = (p.info.get("name") or "").lower()
-            if name in AUDIO_APPS:
-                found = name
+            name = p.info.get("name") or ""
+            if is_audio_app(name):
+                found = name.lower()
                 break
     except ImportError:
-        try:
-            out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=8,
-                                 creationflags=NO_WINDOW).stdout
-            for line in out.splitlines():
-                name = line.split('","')[0].strip('"').lower()
-                if name in AUDIO_APPS:
-                    found = name
-                    break
-        except Exception:
-            pass
+        if IS_WIN:
+            try:
+                out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=8,
+                                     creationflags=NO_WINDOW).stdout
+                for line in out.splitlines():
+                    name = line.split('","')[0].strip('"')
+                    if is_audio_app(name):
+                        found = name.lower()
+                        break
+            except Exception:
+                pass
     except Exception:
         pass
     _audio_cache.update(t=now, val=found)
     return found
 
 
+class _PDH_FMT(ctypes.Structure):
+    _fields_ = [("CStatus", ctypes.c_ulong), ("doubleValue", ctypes.c_double)]
+
+
+class _PDH_ITEM(ctypes.Structure):
+    _fields_ = [("szName", ctypes.c_wchar_p), ("FmtValue", _PDH_FMT)]
+
+
+def _nvidia_percent():
+    import shutil
+    exe = shutil.which("nvidia-smi")
+    if not exe:
+        return None
+    out = subprocess.run([exe, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                         capture_output=True, text=True, timeout=4, creationflags=NO_WINDOW).stdout
+    vals = [float(x) for x in out.split() if x.replace(".", "", 1).isdigit()]
+    return max(vals) if vals else None
+
+
+def _windows_3d_percent(sample=0.5):
+    """Busiest GPU's 3D engine load from Windows' own 'GPU Engine' counters (what Task Manager shows).
+    Works for AMD, Intel, NVIDIA and any other WDDM driver; no subprocess."""
+    pdh = ctypes.windll.pdh
+    q, c = ctypes.c_void_p(), ctypes.c_void_p()
+    if pdh.PdhOpenQueryW(None, None, ctypes.byref(q)):
+        return None
+    try:
+        if pdh.PdhAddEnglishCounterW(q, r"\GPU Engine(*engtype_3D)\Utilization Percentage", None, ctypes.byref(c)):
+            return None
+        pdh.PdhCollectQueryData(q)
+        time.sleep(sample)
+        if pdh.PdhCollectQueryData(q):
+            return None
+        size, count = ctypes.c_ulong(0), ctypes.c_ulong(0)
+        st = pdh.PdhGetFormattedCounterArrayW(c, 0x200, ctypes.byref(size), ctypes.byref(count), None) & 0xFFFFFFFF
+        if st != 0x800007D2 or not size.value:  # PDH_MORE_DATA tells the buffer size
+            return 0.0 if st == 0 else None
+        buf = ctypes.create_string_buffer(size.value)
+        if pdh.PdhGetFormattedCounterArrayW(c, 0x200, ctypes.byref(size), ctypes.byref(count), buf):
+            return None
+        items = ctypes.cast(buf, ctypes.POINTER(_PDH_ITEM))
+        per_gpu = {}
+        for i in range(count.value):
+            luid = (items[i].szName or "").split("_phys_")[0]
+            per_gpu[luid] = per_gpu.get(luid, 0.0) + max(0.0, items[i].FmtValue.doubleValue)
+        return min(100.0, max(per_gpu.values())) if per_gpu else 0.0
+    finally:
+        pdh.PdhCloseQuery(q)
+
+
+def _linux_sysfs_percent():
+    """AMD and Intel (and others) on Linux expose gpu_busy_percent in sysfs."""
+    import glob
+    vals = []
+    for path in glob.glob("/sys/class/drm/card*/device/gpu_busy_percent"):
+        try:
+            with open(path) as f:
+                vals.append(float(f.read().strip()))
+        except (OSError, ValueError):
+            pass
+    return max(vals) if vals else None
+
+
 def gpu_percent(cache_seconds=20):
-    """GPU utilisation 0-100 from nvidia-smi when it exists (optional; None when it cannot be read). Cached."""
+    """Busiest GPU's load 0-100 for any vendor, or None when it cannot be read. NVIDIA through nvidia-smi,
+    otherwise Windows' GPU Engine counters (AMD, Intel, any) or Linux sysfs. Cached."""
     now = time.time()
     if now - _gpu_cache["t"] < cache_seconds:
         return _gpu_cache["val"]
     val = None
-    try:
-        import shutil
-        exe = shutil.which("nvidia-smi")
-        if exe:
-            out = subprocess.run([exe, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
-                                 capture_output=True, text=True, timeout=4, creationflags=NO_WINDOW).stdout
-            vals = [float(x) for x in out.split() if x.replace(".", "", 1).isdigit()]
-            if vals:
-                val = max(vals)
-    except Exception:
-        val = None
+    for probe in (_nvidia_percent, _windows_3d_percent if IS_WIN else None,
+                  _linux_sysfs_percent if sys.platform.startswith("linux") else None):
+        if probe is None:
+            continue
+        try:
+            val = probe()
+        except Exception:
+            val = None
+        if val is not None:
+            break
     _gpu_cache.update(t=now, val=val)
     return val
 
-
 SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow"}
 WS_CAPTION = 0x00C00000
+WS_MAXIMIZE = 0x01000000
+WS_POPUP = 0x80000000
+EDGE_SLACK = 2  # px; DPI virtualization can be off by one
 
 
 class _RECT(ctypes.Structure):
@@ -196,7 +271,10 @@ def fullscreen_app():
         u.GetClassNameW(h, cls, 64)
         if cls.value in SHELL_CLASSES:
             return None
-        if u.GetWindowLongW(h, -16) & WS_CAPTION == WS_CAPTION:  # normal or maximized window with a title bar
+        style = u.GetWindowLongW(h, -16) & 0xFFFFFFFF
+        if style & WS_CAPTION == WS_CAPTION:  # normal or maximized window with a title bar
+            return None
+        if style & WS_MAXIMIZE and not style & WS_POPUP:  # maximized app with a custom title bar (Discord, Steam)
             return None
         r, mi = _RECT(), _MONITORINFO()
         mi.cbSize = ctypes.sizeof(_MONITORINFO)
@@ -204,7 +282,8 @@ def fullscreen_app():
         if not u.GetWindowRect(h, ctypes.byref(r)) or not mon or not u.GetMonitorInfoW(ctypes.c_void_p(mon), ctypes.byref(mi)):
             return None
         m = mi.rcMonitor
-        if not (r.l <= m.l and r.t <= m.t and r.r >= m.r and r.b >= m.b):
+        s = EDGE_SLACK
+        if not (r.l <= m.l + s and r.t <= m.t + s and r.r >= m.r - s and r.b >= m.b - s):
             return None
         pid = ctypes.c_ulong(0)
         u.GetWindowThreadProcessId(h, ctypes.byref(pid))

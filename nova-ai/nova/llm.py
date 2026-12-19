@@ -110,7 +110,7 @@ class LLM:
         return name in names or f"{name}:latest" in names
 
     # -- generation ---------------------------------------------------
-    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None, think=None):
+    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None, think=None, format=None):
         """Yield text pieces as Ollama produces them. `cancel` is a threading.Event.
 
         With `tools` (Ollama function schemas) a ToolCalls object may also be yielded.
@@ -126,6 +126,8 @@ class LLM:
             payload["tools"] = tools
         if think is not None:  # thinking models (qwen3.5): False skips the reasoning pass
             payload["think"] = bool(think)
+        if format:
+            payload["format"] = format
         resp = self._open("/api/chat", payload, timeout=600)
         with self._lock:
             self._active.add(resp)

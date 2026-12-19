@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
+import re
 import sys
 
 root = Path(__file__).resolve().parent
@@ -16,12 +17,35 @@ files = {}
 for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
     if not path.name.startswith("~"):
         files[path.name] = path
-for folder in ("AI_HANDOFF", "nova-ai", "fl-companion", "Screenshots", "Craft Patches", "Samples", "project-board"):
+# Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
+GENERATED = ("nova-ai/tests/screens/", "nova-ai/tests/fixtures/")
+# Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
+PORTABLE_SKIP = {"Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
+# Screenshots are documentation only: in the source handoff, not in the portable app download.
+folders = ("AI_HANDOFF", "nova-ai", "fl-companion", "Craft Patches", "Samples", "project-board")
+for folder in folders if portable else folders + ("Screenshots",):
     for path in (root / folder).rglob("*"):
         if any(p.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp")) or p in {"__pycache__", "venv", "node_modules"} for p in path.relative_to(root).parts):
             continue
+        rel = path.relative_to(root).as_posix()
+        if rel.startswith(GENERATED) or (portable and rel in PORTABLE_SKIP):
+            continue
         if path.is_file() and path.suffix.lower() not in {".pyc", ".log", ".sqlite", ".db", ".jsonl", ".lock"}:
-            files[path.relative_to(root).as_posix()] = path
+            files[rel] = path
+if portable:  # only the screenshots the bundled README / START HERE actually show
+    from urllib.parse import unquote
+    shown = {unquote(m) for doc in ("README.md", "START HERE.md")
+             for m in re.findall(r"\]\((Screenshots/[^)]+)\)", (root / doc).read_text(encoding="utf-8"))}
+    for rel in sorted(shown):
+        if (root / rel).is_file():
+            files[rel] = root / rel
+# Standard-library parts KaiYou never uses (IDE, installers, demos, C test modules, Tix): smaller download.
+STDLIB_SKIP = {"ensurepip", "idlelib", "venv", "pydoc_data", "lib2to3", "turtledemo", "msilib", "test",
+               "turtle.py", "tix8.4.3", "nmake"}
+# Third-party packages: app needs + pytest (self-repair tests its own changes in a testing version).
+SITE_KEEP = {"numpy", "numpy.libs", "PIL", "pillow", "psutil", "pip", "requests", "urllib3", "certifi",
+             "charset_normalizer", "idna", "mido", "packaging",
+             "pytest", "_pytest", "pluggy", "iniconfig", "colorama", "pygments", "py.py"}
 if portable:
     runtime = root.parent / "test-runtime" / "python"
     if not (runtime/"pythonw.exe").is_file():
@@ -35,8 +59,10 @@ if portable:
                 continue
         elif item.parts[0] not in {"DLLs","Lib","tcl"}:
             continue
+        elif item.parts[1] in STDLIB_SKIP or (item.parts[0] == "DLLs" and item.name.startswith("_test")):
+            continue
         if item.parts[:2]==("Lib","site-packages"):
-            if not item.parts[2].split("-")[0] in {"numpy","numpy.libs","PIL","pillow","psutil","pip","requests","urllib3","certifi","charset_normalizer","idna","mido","packaging"}:
+            if item.parts[2].split("-")[0] not in SITE_KEEP:
                 continue
         files["runtime/"+item.as_posix()] = path
 prefix = "KaiYou/" if portable else "KaiYou_Suite_Full/"

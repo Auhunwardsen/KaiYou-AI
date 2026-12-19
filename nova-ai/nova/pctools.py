@@ -470,7 +470,8 @@ def cmd_pc(args: str = "") -> dict:
             tail += f" · {g['power']:.0f} W"
         rows.append(["**GPU**", tail])
     if not gpus:
-        rows.append(["**GPU**", "no NVIDIA GPU found (nvidia-smi missing)"])
+        for line in _generic_gpu_lines():
+            rows.append(["**GPU**", line])
     for root, total, used, free in drives:
         pct = used / total * 100 if total else 0
         rows.append([f"**{root}**", f"{_bar(pct)} {_human(free)} free of {_human(total)}"])
@@ -539,10 +540,36 @@ def cmd_top(args: str = "") -> dict:
 # --------------------------------------------------------------------------- #
 # /gpu
 # --------------------------------------------------------------------------- #
+def _generic_gpu_lines() -> list[str]:
+    """Any vendor (AMD, Intel, Apple, NVIDIA without nvidia-smi): name and VRAM from hwprofile, load from the OS."""
+    try:
+        from . import hwprofile, polite
+        gpus = hwprofile.detect().get("gpus") or []
+        load = polite.gpu_percent()
+    except Exception:
+        return ["not detected"]
+    if not gpus:
+        return ["no GPU detected (CPU only)"]
+    out = []
+    for g in sorted(gpus, key=lambda g: (bool(g.get("integrated")), -(g.get("vram_gb") or 0))):  # discrete first
+        tail = g.get("name") or "GPU"
+        if g.get("vram_gb"):
+            tail += f" · {g['vram_gb']:g} GB" + (" shared" if g.get("integrated") else "")
+        out.append(tail)
+    if load is not None:
+        out.append(f"busiest GPU {_bar(load)} {load:.0f}%")
+    return out
+
+
 def cmd_gpu(args: str = "") -> dict:
     exe = _nvsmi()
-    if not exe:
-        return _res("No NVIDIA GPU tools found (`nvidia-smi` missing). Install or update the NVIDIA driver.")
+    if not exe:  # AMD, Intel, Apple or a missing NVIDIA tool: still report what every OS can tell us
+        lines = _generic_gpu_lines()
+        lm = _ollama_loaded()
+        extra = ("\n\nKaiYou's model is loaded: " + ", ".join(str(m.get("name")) for m in lm) + ". `/unload` frees it."
+                 if lm else "")
+        return _res("### GPU\n" + "\n".join(f"- {x}" for x in lines) +
+                    "\n\n_Temperatures, clocks and per-app VRAM need the vendor tool (nvidia-smi for NVIDIA)._" + extra)
     fields = ("name,driver_version,utilization.gpu,memory.used,memory.total,temperature.gpu,"
               "power.draw,power.limit,fan.speed,clocks.gr,clocks.mem,pstate")
     rows = _nv_query(fields)
