@@ -191,7 +191,11 @@ class AgentSupervisor:
                     for t in self._ready_locked():
                         self._waiting.pop(t.task_id, None)
                         self._start_locked(t)
-                self._cv.wait(self.poll)
+                # With nothing queued or running, sleep until submit() or shutdown() wakes this thread.
+                self._cv.wait(self.poll if self._live or self._queued_locked() else None)
+
+    def _queued_locked(self):
+        return any(r["status"] == TaskStatus.QUEUED.value for r in self.store.tasks.values())
 
     def _ready_locked(self, all_ready=False):
         running = [tid for tid in self._live]
@@ -240,6 +244,9 @@ class AgentSupervisor:
                 svc.cancel.set()
                 self._finish_locked(tid, TaskStatus.FAILED,
                                     f"timed out after {svc.task.budget.timeout_seconds:g} seconds")
+                for cid, rec in list(self.store.tasks.items()):
+                    if rec["parent"] == tid:
+                        self._cancel_tree_locked(cid, f"cancelled: parent {tid} timed out")
                 any_change = True
         if any_change:
             self.store.flush()

@@ -156,7 +156,7 @@ class TaskStore:
         if len(self.plans) <= KEEP_PLANS:
             return
         done = [pid for pid, p in sorted(self.plans.items(), key=lambda kv: kv[1]["created"])
-                if all(self.tasks[t]["status"] in [s.value for s in TERMINAL] for t in p["tasks"])]
+                if p["tasks"] and all(self.tasks[t]["status"] in [s.value for s in TERMINAL] for t in p["tasks"])]
         for pid in done[:len(self.plans) - KEEP_PLANS]:
             for t in self.plans[pid]["tasks"]:
                 self.tasks.pop(t, None)

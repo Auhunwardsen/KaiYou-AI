@@ -482,3 +482,41 @@ def test_repeated_runs_have_no_race(make, tmp_path):
         sup = make(store_path=str(tmp_path / f"r{i}.json"))
         sup.submit(plan(*[task(f"x{j}", [f"x{j-1}"] if j else []) for j in range(6)], pid=f"r{i}"))
         assert sup.wait(f"r{i}", 5)
+
+
+def test_scheduler_sleeps_when_there_is_no_work(make):
+    sup = make()
+    sup.submit(plan(task("a")))
+    assert sup.wait("p1", 3)
+    looks = []
+    real = sup._reap_locked
+    sup._reap_locked = lambda: (looks.append(1), real())[1]
+    time.sleep(0.2)  # the test supervisor polls every 0.01 s, so a busy loop would look about 20 times
+    assert len(looks) <= 2
+    sup.submit(plan(task("b"), pid="p2"))
+    assert sup.wait("p2", 3) and sup.snapshot("b").status is TaskStatus.COMPLETED
+
+
+def test_children_stop_when_their_parent_times_out(make):
+    release = threading.Event()
+
+    def work(t, svc):
+        if t.task_id == "a":
+            svc.spawn_child(task("kid"))
+        release.wait(3)
+    sup = make(work)
+    sup.submit(plan(task("a", budget=TaskBudget(timeout_seconds=0.2))))
+    assert sup.wait("p1", 3)
+    release.set()
+    assert sup.snapshot("a").status is TaskStatus.FAILED
+    kid = sup.snapshot("kid")
+    assert kid.status is TaskStatus.CANCELLED and "parent a timed out" in kid.result.summary
+
+
+def test_pruning_never_drops_a_plan_that_is_being_added(tmp_path, monkeypatch):
+    monkeypatch.setattr("nova.agent_runtime.state.KEEP_PLANS", 1)
+    store = TaskStore(str(tmp_path / "t.json"))
+    store.add_plan("p1", "x", 1)
+    store.add_task("p1", validate_plan(plan(task("a")))[0][0])
+    store.add_plan("p2", "x", 1)
+    assert set(store.plans) == {"p1", "p2"}
