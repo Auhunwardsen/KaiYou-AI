@@ -21,6 +21,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 
 from nova import config
@@ -33,6 +34,7 @@ FOCUS_PER_CYCLE = 8           # pages per cycle while a focus is active
 FOCUS_EVERY = 10 * 60         # cycle every 10 min while focused (still polite + budget-capped)
 PER_CYCLE = 4                 # pages per idle cycle (each is small)
 REFRESH_DAYS = 7              # re-check a page at most weekly (conditional GET)
+NETWORK_RETRY = 30 * 60
 EVERY = 60 * 60               # one cycle per hour while idle
 _lock = threading.Lock()
 
@@ -110,6 +112,9 @@ def set_focus(topic, minutes):
     st = _load_state()
     st["focus"] = {"topic": topic.strip(), "until": time.time() + minutes * 60, "started": time.time(),
                    "minutes": minutes, "titles": [], "searched": False}
+    cached = st["pages"].get(WIKI_SEARCH + urllib.parse.quote(topic.strip()), {})
+    if cached.get("titles") is not None and cached.get("checked", 0) > time.time() - REFRESH_DAYS * 86400:
+        st["focus"].update(titles=cached["titles"], searched=True)
     _save_state(st)
     _last[0] = 0.0  # start right away on the next idle tick
     return st["focus"]
@@ -127,7 +132,11 @@ def _focus_plan(st):
         return None
     if not f.get("searched"):
         return [("Focus", WIKI_SEARCH + urllib.parse.quote(f["topic"]), f"search: {f['topic']}")]
-    titles = [f["topic"]] + f.get("titles", [])
+    titles = {}
+    for title in [*f.get("titles", []), f["topic"]]:
+        key = title.replace(" ", "_")
+        titles.setdefault(key.casefold(), key)
+    titles = list(titles.values())
     return [("Focus", wiki_url(t), t.replace("_", " ")) for t in titles]
 
 
@@ -190,6 +199,40 @@ def _write_inbox(label, url, raw):
     return path
 
 
+def _next_check(rec):
+    # Older builds recorded a failed handshake as a completed page check.
+    if "retry_at" not in rec and "certificate_verify_failed" in rec.get("error", "").lower():
+        return 0
+    if "HTTP Error 429" in rec.get("error", "") and rec.get("retry_at") == rec.get("failed", 0) + REFRESH_DAYS * 86400:
+        return rec["failed"] + NETWORK_RETRY
+    if rec.get("error", "").endswith("daily budget"):
+        return 0  # HexBin checks the current cap on each reservation.
+    return rec.get("retry_at", rec.get("checked", 0) + REFRESH_DAYS * 86400)
+
+
+def _latest_problem(st, items):
+    records = [st["pages"].get(url, {}) for _, url, _ in items]
+    latest = max((rec for rec in records if rec.get("error")
+                  and not (rec["error"].endswith("daily budget") and
+                           (rec.get("retry_at", 0) <= time.time() or
+                            rec.get("budget_mb") != _cfg().get("web_budget_mb_day")))),
+                 key=lambda rec: rec.get("failed", rec.get("checked", 0)), default={})
+    return _failure_reason(latest["error"]) if latest else ""
+
+
+def _failure_reason(error):
+    detail = error.lower()
+    if "certificate has expired" in detail or "certificate expired" in detail:
+        return "A TLS certificate has expired in the verification chain"
+    if "certificate_verify_failed" in detail or "certificate verify failed" in detail:
+        return "The website's TLS certificate could not be verified"
+    if "http error 429" in detail:
+        return "Source rate limit reached. KaiYou will retry automatically."
+    if "daily budget" in detail:
+        return "The daily web learning budget has been reached"
+    return error.partition(": ")[2] or error
+
+
 def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
     """Fetch up to `limit` due pages through the user's bandwidth-capped Learner. Returns a list of results."""
     from nova import polite
@@ -209,20 +252,30 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
         items = plan(cfg, st)
         now = time.time()
         focused = focus_info(st)
-        due = [it for it in items if now - st["pages"].get(it[1], {}).get("checked", 0) > REFRESH_DAYS * 86400]
-        due.sort(key=lambda it: st["pages"].get(it[1], {}).get("checked", 0))
+        if st.get("cooldown", 0) > now:
+            return [("waiting", "Source rate limit. Waiting before retrying.")]
+        due = [it for it in items if now >= _next_check(st["pages"].get(it[1], {}))
+               or (it[2].startswith("search: ") and not st["pages"].get(it[1], {}).get("error"))]
+        due.sort(key=lambda it: _next_check(st["pages"].get(it[1], {})))
         due = due[:FOCUS_PER_CYCLE if focused else limit]
         if not due:
+            problem = _latest_problem(st, items)
+            if problem:
+                return [("waiting", f"Waiting to retry. {problem}")]
             return [("idle", "everything is fresh")]
         mem = _memory(hexbin)
         learner = bandwidth.live_learner(hexbin, mem, [u for _, u, _ in due], cfg, opener)
         results = []
         for sub, url, label in due:
+            if results and opener is None and hexbin is not None:
+                # Space out article requests, including when the connection is fast.
+                time.sleep(1.0)
             rec = st["pages"].setdefault(url, {"sub": sub, "label": label})
             try:
                 res = learner.fetch(url)
-                rec["checked"] = time.time()
                 if res == "unchanged":
+                    if label.startswith("search: "):
+                        st["focus"].update(searched=True, titles=rec.get("titles", []))
                     results.append((sub, f"{label}: unchanged"))
                 elif label.startswith("search: "):
                     raw = mem.get(res)
@@ -235,25 +288,44 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
                     f["titles"] = [t for t in titles if t][:10]
                     f["searched"] = True
                     st["focus"] = f
-                    rec.update(learned=time.time(), bytes=len(raw))
+                    rec.update(titles=f["titles"], bytes=len(raw))
+                    rec.pop("learned", None)
                     results.append((sub, f"found {len(f['titles'])} related pages for {f.get('topic')}"))
                 else:
                     raw = mem.get(res)
                     path = _write_inbox(label, url, raw)
+                    if not path:
+                        raise ValueError("No readable reference text")
                     rec.update(learned=time.time(), digest=res, bytes=len(raw), file=path)
                     results.append((sub, f"learned {label} ({len(raw) / 1000:.1f} KB)"))
+                rec["checked"] = time.time()
+                for key in ("error", "failed", "retry_at"):
+                    rec.pop(key, None)
             except bandwidth.Paused as e:
                 results.append((sub, str(e)))
                 break
             except Exception as e:
-                import urllib.error as _ue
-                http_err = isinstance(e, _ue.HTTPError)
-                offline = isinstance(e, (_ue.URLError, OSError, TimeoutError)) and not http_err
-                # Page problem (404, wrong type...): try again next week. Network problem: retry in ~30 min.
-                rec["checked"] = time.time() - (REFRESH_DAYS * 86400 - 1800 if offline else 0)
-                rec["error"] = f"{type(e).__name__}: {e}"[:200]
-                results.append((sub, f"{label}: skipped ({type(e).__name__})"))
-                if "budget" in str(e):
+                offline = isinstance(e, (urllib.error.URLError, OSError)) and not isinstance(e, urllib.error.HTTPError)
+                # Page problems retry next week, network problems in 30 minutes, and budget resets at UTC midnight.
+                failed = time.time()
+                budget = str(e) == "daily budget"
+                retry_at = failed + (NETWORK_RETRY if offline else REFRESH_DAYS * 86400)
+                limited = isinstance(e, urllib.error.HTTPError) and e.code == 429
+                if limited:
+                    from email.utils import parsedate_to_datetime
+                    delay = (e.headers or {}).get("Retry-After", "")
+                    try:
+                        seconds = int(delay) if delay.isdigit() else parsedate_to_datetime(delay).timestamp() - failed
+                    except (ValueError, TypeError, OverflowError, AttributeError):
+                        seconds = NETWORK_RETRY
+                    st["cooldown"] = retry_at = failed + max(60, seconds)
+                if budget:
+                    rec["budget_mb"] = cfg.get("web_budget_mb_day")
+                    retry_at = (int(failed // 86400) + 1) * 86400
+                error = f"{type(e).__name__}: {e}"[:200]
+                rec.update(error=error, failed=failed, retry_at=retry_at)
+                results.append((sub, f"Failed to fetch {label}. {_failure_reason(error)}"))
+                if budget or limited:
                     break
         st["log"] = st.get("log", []) + [{"t": time.time(), "sub": s, "msg": m} for s, m in results]
         _save_state(st)
@@ -299,6 +371,10 @@ def _today_bytes():
         return 0
 
 
+def _learned(rec):
+    return rec.get("learned") and not rec.get("label", "").startswith("search: ")
+
+
 def snapshot():
     """Structured data for the Learning Dashboard window."""
     cfg = _cfg()
@@ -310,12 +386,13 @@ def snapshot():
         rec = st["pages"].get(url, {})
         d = subs.setdefault(sub, {"total": 0, "learned": 0, "last": 0})
         d["total"] += 1
-        if rec.get("learned"):
+        if _learned(rec):
             d["learned"] += 1
             d["last"] = max(d["last"], rec["learned"])
     recent = sorted(((p.get("learned"), p.get("sub"), p.get("label"), p.get("bytes", 0))
-                     for p in st["pages"].values() if p.get("learned")), reverse=True)[:25]
+                     for p in st["pages"].values() if _learned(p)), reverse=True)[:25]
     return {"on": bool(cfg.get("web_learning")), "focus": f, "subyous": subs, "recent": recent,
+            "problem": _latest_problem(st, plan(cfg, st)),
             **bandwidth.policy(cfg), "actual_mbps": bandwidth.measured(), "today_mb": _today_bytes() / 1e6,
             "cap_mb": int(cfg.get("web_budget_mb_day") or 60), "log": st.get("log", [])[-30:]}
 
@@ -324,7 +401,7 @@ def status_text():
     cfg = _cfg()
     st = _load_state()
     rate = bandwidth.policy(cfg)
-    learned = [p for p in st["pages"].values() if p.get("learned")]
+    learned = [p for p in st["pages"].values() if _learned(p)]
     f = focus_info(st)
     lines = ["## KaiYou web learning",
              (f"- **Focus: {f['topic']}** - {max(0, (f['until'] - time.time()) / 60):.0f} min left" if f else
@@ -337,6 +414,8 @@ def status_text():
              f"{_today_bytes() / 1e6:.1f} MB)",
              f"- Learned so far: **{len(learned)}** pages, {sum(p.get('bytes', 0) for p in learned) / 1000:.0f} KB",
              "- Safety: HTTPS only, approved list only, no redirects, text only, saved as untrusted reference"]
+    if problem := _latest_problem(st, plan(cfg, st)):
+        lines.append(f"- Latest source issue: {problem}")
     return "\n".join(lines)
 
 
@@ -352,7 +431,7 @@ def subyous_text():
         if sub not in by and sub != "You":
             continue
         pages = by.get(sub, [])
-        done = [lbl for u, lbl in pages if st["pages"].get(u, {}).get("learned")]
+        done = [lbl for u, lbl in pages if _learned(st["pages"].get(u, {}))]
         lines.append(f"\n**{sub}** - {len(done)}/{len(pages)} learned" +
                      (": " + ", ".join(done[:8]) if done else "") +
                      ("\n  (picks topics from what KaiYou learns about you, once a day)" if sub == "You" else ""))
@@ -423,10 +502,13 @@ def on_idle(ctx=None):
     _last[0] = time.time()
     pick_you_topics(ctx)
     res = learn_cycle()
-    learned = [m for s, m in res if m.startswith("learned")]
-    if learned and ctx is not None:
+    if any(msg.startswith("found ") for _, msg in res):
+        # A short focus can expire before the next ten-minute interval.
+        _last[0] = 0.0
+    activity = [m for _, m in res if m.startswith(("learned", "found ", "Failed to fetch "))]
+    if activity and ctx is not None:
         try:
-            ctx.brain.log_activity("subYous", "; ".join(learned)[:200])
+            ctx.brain.log_activity("subYous", "; ".join(activity)[:200])
         except Exception:
             pass
     return None  # learning isn't an alert; it shows in the Activity feed

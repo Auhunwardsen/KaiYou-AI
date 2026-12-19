@@ -1,8 +1,10 @@
 """Live rate policy for HexBin. The vendored engine keeps its URL checks and daily reservations."""
 from collections import deque
 import os
+import ssl
 import threading
 import time
+from urllib.error import URLError
 from nova import config, polite
 
 GAME_CAP = 3.0
@@ -50,6 +52,31 @@ def measured():
 
 class Paused(Exception):
     pass
+
+
+def _web_transport(hexbin, default):
+    """Use the bundled public CA roots for Wikipedia on Windows.
+
+    Keep the engine's transport for custom sources, including local trust roots.
+    """
+    if os.name != "nt":
+        return default
+    from urllib import request, parse
+    try:
+        import certifi
+        context = ssl.create_default_context(cafile=certifi.where())
+    except (ImportError, OSError):
+        return default
+    wiki = request.build_opener(request.ProxyHandler({}), hexbin.NoRedirect(),
+                                request.HTTPSHandler(context=context))
+
+    class Transport:
+        def open(self, req, **kwargs):
+            parts = parse.urlsplit(req.full_url)
+            target = wiki if parts.scheme == "https" and parts.hostname == "en.wikipedia.org" else default
+            return target.open(req, **kwargs)
+
+    return Transport()
 
 
 def live_learner(hexbin, mem, urls, cfg, opener=None):
@@ -102,11 +129,27 @@ def live_learner(hexbin, mem, urls, cfg, opener=None):
 
     class Meter:
         def open(self, request, **kwargs):
-            return Response(transport.open(request, **kwargs))
+            reservation_day = mem.settings.get("day")
+            try:
+                response = transport.open(request, **kwargs)
+            except (URLError, ssl.SSLCertVerificationError) as error:
+                reason = error.reason if isinstance(error, URLError) else error
+                if isinstance(reason, ssl.SSLCertVerificationError):
+                    # Certificate verification fails before the HTTPS request is sent.
+                    settings = mem.settings
+                    reserved = hexbin.MAX + 1
+                    if settings.get("day") == reservation_day and settings.get("used", 0) >= reserved:
+                        try:
+                            mem.commit(mem.docs, mem.refs, dict(settings, used=settings["used"] - reserved))
+                        except OSError:
+                            # Keep the original network error for the caller's retry policy.
+                            pass
+                raise
+            return Response(response)
 
     caps = policy(cfg)
     learner = LiveLearner(mem, urls, mbps=caps["link"]*caps["effective"],
                      daily_bytes=int(cfg.get("web_budget_mb_day") or 60)*1_000_000)
-    transport = opener if opener is not None else learner.opener
+    transport = opener if opener is not None else _web_transport(hexbin, learner.opener)
     learner.opener = Meter()
     return learner

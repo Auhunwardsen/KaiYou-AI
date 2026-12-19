@@ -440,6 +440,14 @@
       "title": "Hub file drops, tray and saved panes",
       "owner": "Codex",
       "updated": "2026-12-19T20:40:24Z"
+    },
+    {
+      "id": "learning-live",
+      "status": "done",
+      "detail": "17 articles indexed, 4 automatically. Local model cited a scheduled article. 4 other requests rate-limited. Suite 870 passed, 23 skipped. Final 14 checks passed.",
+      "title": "Repair and verify Live self-learning",
+      "owner": "Codex",
+      "updated": "2026-12-19T21:03:15Z"
     }
   ]
 }

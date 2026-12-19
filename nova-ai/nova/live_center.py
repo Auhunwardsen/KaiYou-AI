@@ -151,8 +151,12 @@ def main():
     svc = NovaService(start_workers=False)
     if svc.store.kv_get("hub_initialized") != "yes":
         svc.store.kv_set("hub_initialized", "yes")
-    from nova import webmind, study
-    svc.brain.idle_hooks = [lambda: study.refresh_watched(svc), lambda: webmind.on_idle() if config.Config().get("web_learning") else None]
+    from nova import webmind, study, web_index
+    svc.brain.idle_hooks = [
+        lambda: study.refresh_watched(svc),
+        lambda: webmind.on_idle(svc) if config.Config().get("web_learning") else None,
+        lambda: web_index.refresh(svc),
+    ]
     svc.brain.start()
     jobs = svc.guide_workers = GuideWorkers(suite, svc)
     winplace.dpi_aware()

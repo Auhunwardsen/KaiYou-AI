@@ -329,6 +329,9 @@ def _run_builtin(mod, name, args, ctx):
         res = mod.run(name, args, store=ctx.store)
     else:
         res = mod.run(name, args)
+        if name == "learnweb" and args.strip() == "now" and mod.__name__ == "nova.webmind":
+            from . import web_index
+            web_index.refresh(ctx)
     if res is None:
         return
     if isinstance(res, str):

@@ -51,6 +51,30 @@ def _ago(ts):
     return time.strftime("%b %d", time.localtime(ts))
 
 
+def _saved_web_pages(web):
+    return [row for row in web.get("recent", [])
+            if not (row[1] == "Focus" and (row[2] or "").startswith("search: "))]
+
+
+def _web_status(web, ready):
+    if "error" in web or not web:
+        return "Web learning status unavailable. Refresh to try again.", "BAD"
+    if problem := web.get("problem"):
+        saved = _saved_web_pages(web)
+        if saved and "rate limit" in problem.lower():
+            return f"Last saved {_ago(saved[0][0])}. {problem}", "MUTED"
+        return f"Web learning issue — {problem}", "BAD"
+    if web.get("actual_mbps", 0) > 0:
+        return "Web learning is receiving data.", "ACCENT"
+    if not web["on"]:
+        return "Automatic web learning is paused. Use Learn now to run a check.", "MUTED"
+    if not ready:
+        return "Web learning is waiting for the PC to be free.", "MUTED"
+    if recent := _saved_web_pages(web):
+        return f"Web learning last saved a page {_ago(recent[0][0])}.", "MUTED"
+    return "Web learning is waiting for its first saved page. Use Learn now to check.", "MUTED"
+
+
 class LearningDashboard:
     _open = None  # one window at a time
 
@@ -223,6 +247,9 @@ class LearningDashboard:
             detail = self._label(card, "", 9, self.colors["MUTED"])
             detail.pack(fill="x", padx=15, pady=(0, 12))
             self.metrics.append((value, detail))
+        self.web_overview = self._label(self.center, "Checking web learning status…", justify="left",
+                                        wraplength=self.px(530))
+        self.web_overview.pack(fill="x", pady=(0, 12))
         block, body = self._card(self.center, "Worker status")
         self.worker_panel = block
         block.pack(fill="both", expand=True)
@@ -301,13 +328,16 @@ class LearningDashboard:
         self.focus_bar.pack(fill="x")
         controls, cb = self._card(self.controls, "Web learning")
         controls.pack(fill="x", pady=12)
+        self.web_control_status = self._label(cb, "Checking web learning status…", justify="left",
+                                              wraplength=self.px(530))
+        self.web_control_status.pack(fill="x", pady=(0, 8))
         self.pill_budget = self._label(cb, "", fg=self.colors["MUTED"])
         self.pill_budget.pack(fill="x", pady=(0, 8))
         row = tk.Frame(cb, bg=self.colors["PANEL"])
         row.pack(fill="x")
         self.pause_btn = self._btn(row, "Pause web learning", self.toggle_web)
         self.pause_btn.pack(side="left")
-        self._btn(row, "Learn now", lambda: self._job("Learning", lambda: webmind.learn_cycle(force=True))).pack(side="left", padx=8)
+        self._btn(row, "Learn now", lambda: self._job("Learning", self._learn_now)).pack(side="left", padx=8)
         self._label(row, "Bandwidth %", fg=self.colors["MUTED"]).pack(side="left", padx=6)
         self.share = ttk.Spinbox(row, style="Dash.TSpinbox", from_=0.1, to=10, increment=0.1, width=5, command=self.set_share)
         self.share.pack(side="left")
@@ -440,6 +470,14 @@ class LearningDashboard:
             self.q.put(("job", label, res))
         threading.Thread(target=work, daemon=True).start()
 
+    def _learn_now(self):
+        from nova import web_index
+        results = webmind.learn_cycle(force=True)
+        if any(msg.startswith("found ") for _, msg in results):
+            results = webmind.learn_cycle(force=True) + results
+        web_index.refresh(self.svc)
+        return results
+
     def start_focus(self):
         topic = self.topic.get().strip()
         if not topic or topic.startswith("e.g."):
@@ -447,7 +485,7 @@ class LearningDashboard:
             return
         minutes = dict(DURATIONS).get(self.dur.get(), 120)
         webmind.set_focus(topic, minutes)
-        self._job("Starting focus", lambda: webmind.learn_cycle(force=True))
+        self._job("Starting focus", self._learn_now)
 
     def stop_focus(self):
         webmind.stop_focus()
@@ -563,7 +601,14 @@ class LearningDashboard:
                         txt = absorb._summarize(res).replace("\n", "  ")[:220]
                     else:
                         txt = str(res)[:200]
-                    self.ctrl_lbl.configure(text=f"{msg[1]} done: {txt}", fg=self.colors["MUTED"])
+                    label = msg[1]
+                    if isinstance(res, str):
+                        result, color = f"{label} failed — {txt}", "BAD"
+                    elif isinstance(res, list):
+                        result, color = txt or "No web pages were processed.", "MUTED"
+                    else:
+                        result, color = f"{label} done: {txt}", "MUTED"
+                    self.ctrl_lbl.configure(text=result, fg=self.colors[color])
                     self.refresh(heavy=True)
         except queue.Empty:
             pass
@@ -603,7 +648,10 @@ class LearningDashboard:
         for (value, detail), (title, subtitle) in zip(self.metrics, metrics):
             value.configure(text=title)
             detail.configure(text=subtitle)
-        if "error" not in web:
+        web_text, web_color = _web_status(web, ok)
+        for label in (self.web_overview, self.web_control_status):
+            label.configure(text=web_text, fg=self.colors[web_color])
+        if web and "error" not in web:
             self.pill_budget.configure(text=f"Web budget {web['today_mb']:.0f}/{web['cap_mb']} MB reserved today · {web['mbps']:.2f} Mbps")
             self.pause_btn.configure(text="Pause web learning" if web["on"] else "Resume web learning")
             # Tk's native combobox popup has no matching Python widget.
@@ -630,7 +678,7 @@ class LearningDashboard:
                     s = subs[name]
                     self.subs.insert("", "end", values=(name, f"{s['learned']}/{s['total']}", _ago(s["last"])))
             self.recent.delete(*self.recent.get_children())
-            rows = [(t, f"Web - {sub}: {label} ({b / 1000:.1f} KB)") for t, sub, label, b in web.get("recent", [])]
+            rows = [(t, f"Web - {sub}: {label} ({b / 1000:.1f} KB)") for t, sub, label, b in _saved_web_pages(web)]
             if heavy:
                 rows += [(stamp, os.path.basename(path)) for path, _, stamp in (self._sources or [])[:12]]
                 rows += [(m.get("created", 0), f"Memory: {m.get('text', '')[:80]}") for m in d.get("memories", [])]
@@ -698,7 +746,7 @@ class LearningDashboard:
             self.act.insert("end", f"{src:<10} ", "src")
             self.act.insert("end", f"{str(text).replace('**', '').replace('`', '')}\n")
         if not merged:
-            self.act.insert("end", "Nothing yet - KaiYou learns while you're idle. Try 'Learn from web now'.", "muted")
+            self.act.insert("end", "No activity yet. Open Learning controls and select Learn now to check web sources.", "muted")
         self.act.configure(state="disabled")
 
     def close(self):

@@ -2,7 +2,7 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**55 of 55 completed** · 0 running · 0 blocked · 0 queued
+**56 of 56 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,6 +10,7 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Repair and verify Live self-learning | Codex | 17 articles indexed, 4 automatically. Local model cited a scheduled article. 4 other requests rate-limited. Suite 870 passed, 23 skipped. Final 14 checks passed. | 2026-12-19T21:03:15Z |
 | Windows verification | Codex | 852 passed and 22 skipped in isolated suite. 25 focused tests passed after integration. Windows Hub relaunched into Project Monitor. | 2026-12-19T20:41:58Z |
 | Native command menu | Codex | Windows Hub menu opened Project Monitor directly. Dynamic menu rebuilt twice with stable counts. | 2026-12-19T20:40:24Z |
 | Hub file drops, tray and saved panes | Codex | Windows tray registration, both drop handlers and pane save verified. Physical file drops and notifications require manual validation. | 2026-12-19T20:40:24Z |
