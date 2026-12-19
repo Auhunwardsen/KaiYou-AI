@@ -95,7 +95,7 @@ These are development helpers, separate from the AI inside the app.
 | Who | Does | Does not |
 | --- | --- | --- |
 | Lead (a strong model) | Plans, reviews every diff, runs the full tests, merges, pushes | Hand over design decisions |
-| Helpers (at most 5, small models) | One clear task each, own branch and folder, own tests | Merge, push or touch another helper's files |
+| Helpers (at most 5, small models) | One clear task each, own `work-*` branch and folder, own tests; push after every step | Merge into `development` or touch another helper's files |
 | Local open-source team | Small overnight tasks on `local-model` | Large or design work; anything unreviewed |
 
 A task for a helper states the goal, the files it may change, the check that proves it and what to report. Details:
