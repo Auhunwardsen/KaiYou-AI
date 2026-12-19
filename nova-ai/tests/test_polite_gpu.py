@@ -9,7 +9,7 @@ def test_gpu_busy_pauses_work(monkeypatch):
         monkeypatch.setattr(polite, "_notification_state", lambda: 5)
         monkeypatch.setattr(polite, "on_battery", lambda: False)
         monkeypatch.setattr(polite, "running_audio_app", lambda: None)
-        monkeypatch.setattr(polite, "cpu_percent", lambda *a, **k: 5.0)
+        monkeypatch.setattr(polite, "cpu_percent_recent", lambda *a, **k: 5.0)
         monkeypatch.setattr(polite, "gpu_percent", lambda *a, **k: 95.0)
         ok, why = polite.ok_to_work(cache_seconds=0)
         assert not ok and "GPU busy" in why
