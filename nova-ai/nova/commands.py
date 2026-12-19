@@ -373,6 +373,11 @@ def _run_builtin(mod, name, args, ctx):
 
 
 # ================================================================ Chat
+@command("sources", "/sources", "Show file names and memory IDs supplied for the last chat answer", "Chat")
+def cmd_sources(args, ctx):
+    return ctx.brain.answer_sources(ctx.conv_id)
+
+
 @command("help", "/help [command | words]", "Show all commands, grouped, or find one by plain words", "Chat")
 def cmd_help(args, ctx):
     cmds = list_commands(ctx.plugins)

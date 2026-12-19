@@ -148,23 +148,39 @@ TOOLS = {
 }
 
 
+def valid_arguments(schema, args):
+    """Check the flat string arguments advertised by the read-only tools."""
+    params = schema["function"].get("parameters", {})
+    return (isinstance(args, dict)
+            and args.keys() <= params.get("properties", {}).keys()
+            and args.keys() >= set(params.get("required", ()))
+            and all(isinstance(value, str) and value.strip() for value in args.values()))
+
+
 def parse_call(call):
-    """(name, arguments dict) from an Ollama tool call; arguments may arrive as a JSON string."""
-    fn = (call or {}).get("function") or {}
-    args = fn.get("arguments") or {}
+    """Return (name, arguments), clearing the name on invalid input to prevent dispatch."""
+    fn = call.get("function") if isinstance(call, dict) else None
+    if not isinstance(fn, dict) or not isinstance(fn.get("name"), str):
+        return "", {}
+    args = fn.get("arguments", {})
     if isinstance(args, str):
         try:
             args = json.loads(args)
-        except ValueError:
-            args = {}
-    return str(fn.get("name") or ""), args if isinstance(args, dict) else {}
+        except (ValueError, RecursionError):
+            return "", {}
+    if not isinstance(args, dict):
+        return "", {}
+    return fn["name"], args
 
 
 def run_tool(brain, name, args):
     """Run one tool and return clipped, wrapped text. Never raises (except Cancelled from commands)."""
-    fn = TOOLS.get(name)
+    fn = TOOLS.get(name) if isinstance(name, str) else None
     if fn is None:
-        return wrap_result(name or "unknown", "Unknown tool. Available: " + ", ".join(TOOLS))
+        return wrap_result("unknown", "Unknown tool. Available: " + ", ".join(TOOLS))
+    schema = next((s for s in SCHEMAS if s["function"]["name"] == name), None)
+    if schema is None or not valid_arguments(schema, args):
+        return wrap_result(name, "Refused: invalid tool arguments.")
     try:
         out = fn(brain, args)
     except Exception as e:  # a tool failure must not break the chat

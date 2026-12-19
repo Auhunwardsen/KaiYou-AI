@@ -73,6 +73,12 @@ class GenWorker:
         return out
 
     # -- operations ---------------------------------------------------
+    def op_skin_preview(self, p):
+        if not hasattr(self, "_skin_preview"):
+            from nova.skinstudio import _PreviewRenderer
+            self._skin_preview = _PreviewRenderer()
+        return self._skin_preview.render(p)
+
     def op_ping(self, p):
         return {"pid": os.getpid(), "loaded": self.loaded()}
 

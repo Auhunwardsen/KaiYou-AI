@@ -63,5 +63,5 @@ working copy (not in Git) for what they did. Lines marked "Manager" or "Second o
 
 ## What is next
 
-`dev/task_ledger.json` has the order (T-06, one shared command list, is next), `TODO.md` the backlog,
+`dev/task_ledger.json` has the task order and current resume_task, `TODO.md` the backlog,
 `NEXT_STEPS.md` the plan. Update them when a task is done, with evidence.

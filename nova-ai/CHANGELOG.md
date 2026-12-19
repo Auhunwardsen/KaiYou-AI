@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added /sources for the previous answer. A real local model returned the synthetic reference code and the command reported its file name without exposing the path. Malformed tool calls are refused. The agent executor validates a batch before invoking any tool.
+- Skin Studio isolates 2D and 3D previews with startup fallback. On one 512 px synthetic document, a first frame took 12.06 ms locally and 276.05 ms in an isolated process. Median of six warm frames was 1.93 ms locally and 4.09 ms isolated. Pixels matched. This adds crash containment at a startup cost. Set NOVA_GEN_WORKER=inprocess to select local rendering.
+- Editor retries failed FFmpeg frame output once with one thread and preserves the previous result. A silent 320x180 FFmpeg frame survived a missing-input check.
+
 - Automated cover tests leave Explorer closed. Timer tests verify the expiry message without playing sound or raising the window. The test harness intercepts shell file opens, browser launches, Windows sound and widget bells.
 - CI now includes installation checks, malformed command routing, Linux virtual-display tests, focused Windows coverage and downloadable reports.
 

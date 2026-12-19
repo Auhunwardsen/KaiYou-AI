@@ -14,6 +14,8 @@ Start with [QUICK START.txt](QUICK%20START.txt). KaiYou works for anyone on any 
 
    For a second opinion, try `/team run research,testing | How should I test an export?` then `/team status`. Objectives and reviews are saved locally. Use `/team cancel <id>` to cancel a plan.
 
+   After a normal chat reply, use `/sources` to inspect the file names and saved memory IDs supplied for that reply. These are references, not proof of individual claims. The list lasts for this session and covers the latest answer in each of up to 64 conversations.
+
 3. Default data lives under %LOCALAPPDATA%/KaiYou/Live. Named profiles live under %LOCALAPPDATA%/KaiYou/Profiles. Profiles have no seat limit and share Windows account permissions. Close a profile before backing it up. Sync dated backups only.
 4. Check self-learning in **Learning controls**. Enable web learning and use **Learn now** for a manual batch. **Start focus** searches for a topic and fetches articles. An idle Hub checks after about two quiet minutes, normally fetching up to four due pages per hour or eight per ten minutes during focus. Games, audio work and battery use can delay checks. Search matches alone do not count as learned pages.
 

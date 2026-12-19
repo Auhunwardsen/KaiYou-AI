@@ -275,6 +275,108 @@ class Slider(tk.Canvas):
         return self.value
 
 
+class _PreviewRenderer:
+    """Owned by one preview worker. Never holds Tk objects."""
+
+    def __init__(self):
+        self.cache = self.scene = None
+        self.islands = {}
+
+    def render(self, req):
+        if "scene" in req:
+            if req["scene"] is not None:
+                self.scene = req["scene"]
+            if self.scene is None:
+                return None  # worker restarted and needs the scene again
+            mesh, texture, maps = self.scene
+            started = time.perf_counter()
+            frame = sk.render_3d(mesh, texture, req["yaw"], req["pitch"], req["w"], req["h"],
+                                 bg=(20, 21, 25), maps=maps, pearl_scale=req["pearl_scale"], cull=req["dragging"])
+            return frame, (time.perf_counter() - started) * 1000.0
+
+        if self.cache is None:
+            try:
+                self.cache = sk.RenderCache(disk=diskcache.default())
+            except Exception:
+                self.cache = sk.RenderCache()
+        cache, islands = self.cache, self.islands
+        messages = []
+        t0 = time.time()
+        size, doc, mesh, folder = req["size"], req["doc"], req["mesh"], req["folder"]
+        isl = None
+        if mesh is not None:
+            key = (req["revision"], size)
+            if key not in islands:
+                if len(islands) > 2:
+                    islands.clear()
+                islands[key] = sk.islands_mask(mesh, size, size)
+            isl = islands[key]
+        view, color = req["view"], None
+        if view == "color":
+            img = color = sk.composite(doc, size, "color", isl, folder, cache)
+            if req["wear"] > 0:
+                mat = sk.composite(doc, size, "material", isl, folder, cache) if doc.get("style") == "gunsmith" else None
+                flat = Image.new("RGB", img.size, (0, 0, 0))
+                flat.paste(img.convert("RGB"), mask=img.getchannel("A"))
+                img = sk.wear_preview(flat, req["wear"], doc, isl, mat, folder).convert("RGBA")
+        elif view == "normal":
+            h = sk.composite(doc, size, "height", isl, folder, cache)
+            img = sk.normal_from_height(h, float(doc.get("normal_strength", 2.0)) * size / 1024.0,
+                                        bool(doc.get("normal_flip_g"))).convert("RGBA")
+        elif view == "slots":
+            color = sk.composite(doc, size, "color", isl, folder, cache)
+            flat = Image.new("RGB", color.size, (0, 0, 0))
+            flat.paste(color.convert("RGB"), mask=color.getchannel("A"))
+            pal = doc.get("palette", sk.DEFAULT_PALETTE)
+            img = sk.slot_preview(sk.quantize_slots(flat, pal), pal).convert("RGBA")
+        else:
+            img = sk.composite(doc, size, view, isl, folder, cache).convert("RGBA")
+        messages.append(("render", req["id"], img, isl, color, time.time() - t0, req["fast"]))
+        if not req["fast"] and sk.np is not None:  # material preview for the 3D view (small, cheap)
+            try:
+                messages.append(("maps", req["id"], sk.surface_maps(doc, 256, folder, cache)))
+            except Exception as e:
+                messages.append(("status", f"3D material preview error: {e}"))
+        return messages
+
+
+class _PreviewClient:
+    """Keep UI polling independent of IPC. Never replay a crashed render in the app."""
+
+    def __init__(self, messages):
+        self.messages = messages
+        self.client = self.scene = None
+        self.local = _PreviewRenderer()
+        self.local_only = False
+
+    def request(self, req):
+        from nova import genclient
+        if self.client is None and not self.local_only and genclient.worker_mode() == "process":
+            try:
+                self.client = genclient.WorkerClient(hang_seconds=60)
+                self.client.start()
+            except Exception:
+                self.close()
+                self.messages.put(("status", "Preview worker unavailable. Using local previews."))
+                self.local_only = True
+        if self.client is None:
+            return self.local.render(req)
+        scene = req.get("scene")
+        if scene and self.scene and all(a is b for a, b in zip(scene, self.scene)):
+            result = self.client.request("skin_preview", dict(req, scene=None))
+            if result is not None:
+                return result
+        self.scene = None
+        result = self.client.request("skin_preview", req)
+        self.scene = scene
+        return result
+
+    def close(self):
+        if self.client is not None:
+            self.client.stop()
+            self.client = None
+
+
 class SkinStudio:
     _open = None
 
@@ -1641,14 +1743,13 @@ class SkinStudio:
     def _kick(self, fast=False):
         self._render_job = None
         self._req_id += 1
-        self._req = {"id": self._req_id, "doc": json.loads(json.dumps(self.doc)), "folder": self.folder,
+        self._req = {"id": self._req_id, "revision": self._mesh_revision, "doc": json.loads(json.dumps(self.doc)), "folder": self.folder,
                      "view": self.view_key(), "wear": float(self.wear_var.get()), "mesh": self.mesh,
                      "size": self.preview_size(fast), "fast": fast}
         self._ev.set()
 
     def _worker(self):
-        cache = sk.RenderCache(disk=diskcache.default())
-        islands = {}
+        preview = _PreviewClient(self.q)
         while self._alive:
             self._ev.wait(0.5)
             if not self._alive:
@@ -1661,43 +1762,13 @@ class SkinStudio:
                 continue
             self._busy = True
             try:
-                t0 = time.time()
-                size, doc, mesh, folder = req["size"], req["doc"], req["mesh"], req["folder"]
-                isl = None
-                if mesh is not None:
-                    key = (id(mesh), size)
-                    if key not in islands:
-                        if len(islands) > 2:
-                            islands.clear()
-                        islands[key] = sk.islands_mask(mesh, size, size)
-                    isl = islands[key]
-                view, color = req["view"], None
-                if view == "color":
-                    img = color = sk.composite(doc, size, "color", isl, folder, cache)
-                    if req["wear"] > 0:
-                        mat = sk.composite(doc, size, "material", isl, folder, cache) if doc.get("style") == "gunsmith" else None
-                        flat = Image.new("RGB", img.size, (0, 0, 0))
-                        flat.paste(img.convert("RGB"), mask=img.getchannel("A"))
-                        img = sk.wear_preview(flat, req["wear"], doc, isl, mat, folder).convert("RGBA")
-                elif view == "normal":
-                    h = sk.composite(doc, size, "height", isl, folder, cache)
-                    img = sk.normal_from_height(h, float(doc.get("normal_strength", 2.0)) * size / 1024.0,
-                                                bool(doc.get("normal_flip_g"))).convert("RGBA")
-                elif view == "slots":
-                    color = sk.composite(doc, size, "color", isl, folder, cache)
-                    flat = Image.new("RGB", color.size, (0, 0, 0))
-                    flat.paste(color.convert("RGB"), mask=color.getchannel("A"))
-                    pal = doc.get("palette", sk.DEFAULT_PALETTE)
-                    img = sk.slot_preview(sk.quantize_slots(flat, pal), pal).convert("RGBA")
-                else:
-                    img = sk.composite(doc, size, view, isl, folder, cache).convert("RGBA")
-                self.q.put(("render", req["id"], img, isl, color, time.time() - t0, req["fast"]))
-                if not req["fast"] and sk.np is not None:  # material preview for the 3D view (small, cheap)
-                    self.q.put(("maps", req["id"], sk.surface_maps(doc, 256, folder, cache)))
+                for message in preview.request(req):
+                    self.q.put(message)
             except Exception as e:
                 self.q.put(("status", f"Render error: {e}"))
             finally:
                 self._busy = False
+        preview.close()
 
     def idle(self):
         return (self._render_job is None and self._settle_job is None and self._req is None and not self._busy
@@ -1960,6 +2031,7 @@ class SkinStudio:
         self._ev3.set()
 
     def _worker3d(self):
+        preview = _PreviewClient(self.q)
         small_key, small, small_array = None, None, None
         while self._alive:
             self._ev3.wait(0.5)
@@ -1988,14 +2060,15 @@ class SkinStudio:
                     small_array = tex_array
                 if tex is None:
                     tex_array = sk.np.asarray(tex_rgb, dtype=sk.np.float32)
-                started = time.perf_counter()
-                frame = sk.render_3d(m3, tex_array, yaw, pitch, w, h, bg=(20, 21, 25), maps=maps,
-                                     pearl_scale=pearl_scale, cull=dragging)
+                frame, elapsed = preview.request(dict(scene=(m3, tex_array, maps), yaw=yaw, pitch=pitch,
+                                                      w=w, h=h, pearl_scale=pearl_scale, dragging=dragging))
                 if dragging:
-                    self._drag_scale = sk.drag_scale_after(self._drag_scale, (time.perf_counter() - started) * 1000.0)
+                    self._drag_scale = sk.drag_scale_after(self._drag_scale, elapsed)
                 self.q.put(("3d", revision, render_id, frame))
             except Exception as e:
                 self.q.put(("status", f"3D preview error: {e}"))
+
+        preview.close()
 
     def _on_3d(self, img):
         self.frame3d_count += 1

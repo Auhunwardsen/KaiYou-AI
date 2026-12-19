@@ -35,20 +35,29 @@ class LLMAgentExecutor:
         user = f"Objective: {task.objective}" + (f"\n\nResults of earlier tasks:\n{notes}" if notes else "")
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         tools = self._tools_for(task)
+        offered = {schema["function"]["name"]: schema for schema in tools}
         kwargs = {"model": self.model_name} if self.model_name else {}
         while True:
             reply = svc.chat(messages, tools=tools or None, **kwargs)
             if isinstance(reply, str):
                 reply = {"content": reply}
-            calls = reply.get("tool_calls") or []
+            if not isinstance(reply, dict):
+                return AgentResult(task.task_id, TaskOutcome.FAILED, "Invalid model response.")
+            calls = reply.get("tool_calls", [])
+            if calls is not None and not isinstance(calls, list):
+                return AgentResult(task.task_id, TaskOutcome.FAILED, "Invalid tool call list.")
             if not calls:
                 content = str(reply.get("content") or "").strip()
                 if not content:
                     return AgentResult(task.task_id, TaskOutcome.FAILED, "The model returned no answer.")
                 return AgentResult(task.task_id, TaskOutcome.COMPLETED, content)
+            parsed = [agent_tools.parse_call(call) for call in calls]
+            for name, args in parsed:
+                if name not in offered or not agent_tools.valid_arguments(offered[name], args):
+                    reason = "Unknown, unpermitted or malformed tool call."
+                    return AgentResult(task.task_id, TaskOutcome.BLOCKED, reason, escalation_reason=reason)
             messages.append({"role": "assistant", "content": reply.get("content") or "", "tool_calls": calls})
-            for call in calls:
-                name, args = agent_tools.parse_call(call)
+            for name, args in parsed:
                 try:
                     out = svc.call_capability(name, args)
                 except CapabilityBlocked as e:

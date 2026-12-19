@@ -532,6 +532,8 @@ class QuickEditor:
     # ------------------------------------------------------------ previews (ffmpeg -> small PNGs)
     def _ff(self, args, timeout=30):
         exe = pt._find_tool("ffmpeg")
+        if not exe:
+            raise FileNotFoundError("ffmpeg")
         return subprocess.run([exe, "-nostdin", "-v", "error", "-y"] + args, capture_output=True, timeout=timeout,
                               creationflags=NO_WINDOW)
 
@@ -555,17 +557,34 @@ class QuickEditor:
             hit = dc.get_path("editor", key)
             if hit:
                 return hit
-        out = os.path.join(self.tmp, name)
-        if self.kind == "photo":
-            self._ff(["-i", self.src, "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease", "-frames:v", "1", out])
-        else:
-            self._ff(["-ss", tb.time_str(self._snap(t)), "-i", self.src, "-frames:v", "1", "-vf",
-                      f"scale={w}:{h}:force_original_aspect_ratio=decrease", out])
-        if not os.path.exists(out):
+        args = [] if self.kind == "photo" else ["-ss", tb.time_str(self._snap(t))]
+        args += ["-i", self.src, "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease"]
+        out = self._render_png(args, name)
+        if not out:
             return None
         if key:
             return dc.put_file("editor", key, out) or out
         return out
+
+    def _render_png(self, args, name):
+        """Publish only a fresh FFmpeg result. Retry a failed child once with one thread."""
+        out = os.path.join(self.tmp, name)
+        try:
+            with tempfile.TemporaryDirectory(dir=self.tmp) as stage:
+                for attempt in range(2):
+                    if self._closed:
+                        break
+                    candidate = os.path.join(stage, f"{attempt}.png")
+                    before = ["-threads", "1", "-filter_threads", "1", "-filter_complex_threads", "1"] if attempt else []
+                    after = ["-threads", "1"] if attempt else []
+                    result = self._ff(before + args + after + ["-frames:v", "1", candidate])
+                    if getattr(result, 'returncode', 0) == 0 and os.path.isfile(candidate) and os.path.getsize(candidate):
+                        os.replace(candidate, out)
+                        return out
+        except (OSError, subprocess.SubprocessError):
+            # Missing tool, timeout or session closed during rendering. Keep the last good frame.
+            pass
+        return None
 
     def _preview_size(self, draft=False):
         w = max(320, self.preview.winfo_width() - 8)
@@ -597,15 +616,20 @@ class QuickEditor:
             paths = []
             for i in range(STRIP):
                 t = self.dur * (i + 0.5) / STRIP
-                paths.append((t, self._frame_png(t, 120, 68, f"strip_{i}.png")))
+                if self._closed:
+                    break
+                try:
+                    path = self._frame_png(t, 120, 68, f"strip_{i}.png")
+                except Exception:
+                    path = None
+                paths.append((t, path))
             self.q.put(("strip", paths))
         threading.Thread(target=work, daemon=True).start()
 
     def _wave_async(self):
         def work():
-            out = os.path.join(self.tmp, "wave.png")
-            self._ff(["-i", self.src, "-filter_complex", f"showwavespic=s=1200x68:colors={self.colors['ACCENT']}", "-frames:v", "1", out])
-            self.q.put(("wave", out if os.path.exists(out) else None))
+            args = ["-i", self.src, "-filter_complex", f"showwavespic=s=1200x68:colors={self.colors['ACCENT']}"]
+            self.q.put(("wave", self._render_png(args, "wave.png")))
         threading.Thread(target=work, daemon=True).start()
 
     def _draw_strip(self):
@@ -775,12 +799,18 @@ class QuickEditor:
                     W = max(1, self.strip.winfo_width())
                     for i, (t, p) in enumerate(msg[1]):
                         if p:
-                            img = tk.PhotoImage(file=p)
+                            try:
+                                img = tk.PhotoImage(file=p)
+                            except tk.TclError:
+                                continue
                             self._imgs[f"s{i}"] = img
                             self.strip.create_image(W * i / STRIP + W / STRIP / 2, 37, image=img)
                     self._draw_strip()
                 elif kind == "wave" and msg[1]:
-                    img = tk.PhotoImage(file=msg[1])
+                    try:
+                        img = tk.PhotoImage(file=msg[1])
+                    except tk.TclError:
+                        continue
                     self._imgs["wave"] = img
                     self.strip.delete("all")
                     self.strip.create_image(0, 0, image=img, anchor="nw")

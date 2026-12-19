@@ -2,7 +2,7 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**66 of 66 completed** · 0 running · 0 blocked · 0 queued
+**72 of 72 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,6 +10,12 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Final verification and main promotion | Codex | Main fast-forwarded to 0be8c2d. Astra integration suite 202 passed, 4 skipped. Check GitHub Actions for exact commit delivery status. | 2026-12-19T23:13:50Z |
+| Editor preview recovery | Astra 1 | Verified FFmpeg 320x180 render and preservation of the last frame on input failure. | 2026-12-19T23:11:51Z |
+| Skin Studio preview isolation | Astra 2 | Tested 2D/3D process restarts. Synthetic 512px frames identical, isolated first frame 276ms vs local 12ms. | 2026-12-19T23:11:51Z |
+| Show reference sources for chat replies | Astra 4 | Conversation-local /sources command, 35 targeted tests passed. | 2026-12-19T23:11:51Z |
+| Model tool argument validation | Astra 5 | Malformed requests rejected before supervisor dispatch. 74 targeted checks passed. | 2026-12-19T23:11:51Z |
+| Verify remaining features | Astra 3 | Open items reconciled with code and recorded in AI_HANDOFF/REMAINING.md. | 2026-12-19T23:09:49Z |
 | Stop test exports opening Explorer | Codex | Silent Windows tests passed including Cold Nights folder suppression and timer alert mock. 180 passed, one skipped in GUI-first order. | 2026-12-19T23:08:32Z |
 | Verify published CI pipeline | Codex | Verified three Linux versions on 77e0c24. Extended workflow adds Windows coverage, preflight and reports. Check Actions for run status. | 2026-12-19T23:08:32Z |
 | Windows regression checks and handoff | Codex | Windows 939 passed, 6 skipped. New jobs panel and queue 28 passed. Installer validated, GitHub CI tracked on the development branch. | 2026-12-19T23:00:41Z |

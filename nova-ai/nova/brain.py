@@ -155,6 +155,7 @@ class Brain:
         self.cfg, self.store, self.llm = cfg, store, llm
         self._qcache = OrderedDict()       # query text -> embedding (small LRU)
         self._embed_fail_until = 0.0
+        self._answer_sources = OrderedDict()
         self._busy = 0                     # chats in progress
         self._last_activity = time.time()  # app start counts as activity: no heavy idle work at launch
         self._act_lock = threading.Lock()
@@ -414,7 +415,29 @@ class Brain:
             out.append({"role": m["role"], "content": _clip(m["content"], limit)})
         return out
 
-    def build_messages(self, conv_id, text, exclude_mid=None, extra_context="", source=""):
+    @staticmethod
+    def _file_sources(chunks):
+        names = []
+        for chunk in chunks:
+            name = chunk["path"].replace("\\", "/").rsplit("/", 1)[-1]
+            name = re.sub(r"[^\w .()-]", "_", name[:100])
+            if name and name not in names:
+                names.append(name)
+            if len(names) == 4:
+                break
+        return ["Untrusted file reference: " + name for name in names]
+
+    def answer_sources(self, conv_id):
+        with self._act_lock:
+            lines = self._answer_sources.get(conv_id)
+        if lines is None:
+            return "No recent answer recorded in this chat this session."
+        if not lines:
+            return "No file passages or memory IDs recorded for the last answer."
+        return ("Files and memories supplied for the last answer in this chat. "
+                "Individual claims may come from elsewhere.\n\n- " + "\n- ".join(lines))
+
+    def build_messages(self, conv_id, text, exclude_mid=None, extra_context="", source="", *, sources=None):
         query = text
         hist = self.history(conv_id, exclude_mid) if conv_id else []
         if len(text) < 40:  # short follow-ups ("and for 808s?") — add the previous user turn
@@ -431,13 +454,18 @@ class Brain:
         msgs += hist
         msgs.append({"role": "user", "content": text})
         used = [m["id"] for m in ctx["memories"]]
+        if sources is not None:
+            sources.extend(self._file_sources(ctx["knowledge"]))
+            if used:
+                sources.append("Saved memory IDs (unverified): " + ", ".join(f"#{i}" for i in used[:8]))
         return msgs, used
 
     def respond(self, conv_id, text, exclude_mid=None, cancel=None):
         """Stream an answer (generator of text pieces)."""
         self._begin()
         try:
-            msgs, used = self.build_messages(conv_id, text, exclude_mid)
+            sources = []
+            msgs, used = self.build_messages(conv_id, text, exclude_mid, sources=sources)
             streamed = False
             try:
                 for piece in self._stream_answer(msgs, cancel):
@@ -450,13 +478,26 @@ class Brain:
                     raise
                 from . import brief
                 pinned = brief.sources(self.store, conv_id)
-                answer = (brief.excerpts(brief.passages(self.store, pinned, text))
-                          if pinned else self.offline_answer(text))
+                sources.clear()
+                if pinned:
+                    rows = brief.passages(self.store, pinned, text)[:3]
+                    answer = brief.excerpts(rows)
+                    sources.extend(self._file_sources(rows))
+                else:
+                    answer = self.offline_answer(text, sources=sources)
                 if not answer:
                     raise
                 yield f"{error}\n\n{answer}"
             else:
                 self.store.touch_items(used)
+                if not streamed:
+                    return
+            if conv_id and (cancel is None or not cancel.is_set()):
+                with self._act_lock:
+                    self._answer_sources[conv_id] = tuple(sources)
+                    self._answer_sources.move_to_end(conv_id)
+                    if len(self._answer_sources) > 64:
+                        self._answer_sources.popitem(last=False)
         finally:
             self._end()
 
@@ -520,7 +561,7 @@ class Brain:
         msg = str(error).lower()
         return "tools" in msg and ("support" in msg or "400" in msg)
 
-    def offline_answer(self, question):
+    def offline_answer(self, question, *, sources=None):
         """Look up local sources without a model, or return empty if there is no match."""
         query = " ".join(unicodedata.normalize("NFKC", question).casefold().split())
         saved = [
@@ -545,6 +586,8 @@ class Brain:
             if hit["path"] in seen or 2 * sum(bool(term.search(hit["text"])) for term in terms) < len(terms):
                 continue
             seen.add(hit["path"])
+            if sources is not None:
+                sources.extend(self._file_sources([hit]))
             source = os.path.basename(hit["path"])
             quote = "\n".join(f"> {line}" for line in _clip(hit["text"], 900).splitlines())
             excerpts.append(f"**{source}** (indexed excerpt)\n\n{quote}")

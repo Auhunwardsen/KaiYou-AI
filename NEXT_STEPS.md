@@ -4,7 +4,7 @@
 
 The working branch is development. Check Git status and CI before promotion. The original branch layout and test counts below are historical. No cleanup of old branches is required.
 
-T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel. T-09 is next for render-worker isolation. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See nova-ai/CHANGELOG.md for paired scores and remaining failures.
+T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel. T-09 is in progress. See [remaining work](AI_HANDOFF/REMAINING.md) for integration and hardware checks. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See nova-ai/CHANGELOG.md for paired scores and remaining failures.
 
 Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now. Part 2 is the development plan and the rules to remember.
 
@@ -69,7 +69,7 @@ Order: T-02 first (it tells T-06 and T-07 what to merge), then T-06, T-07, then 
 
 #### Step 2: finish Blueprint Phase A leftovers
 - Built and tested on Windows. Open **View > Generation jobs** for the `/jobs` queue.
-- Move Skin Studio and Editor render workers onto the crash-proof worker.
+- Skin Studio preview isolation and Editor frame recovery are in place. Complete the remaining T-09 tests before expanding the worker to exports.
 - Video proxies and a cache for Create outputs.
 - Remaining `powertools` video commands move from float seconds to the exact timebase.
 - Make Blender runs stoppable.

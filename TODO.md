@@ -6,6 +6,12 @@ them as rough guides; every change must stay universal (any CPU, AMD/Intel/NVIDI
 
 Last checked against the code: 2026-12-19.
 
+## Integration checkpoint
+
+- [x] Add on-demand /team review plans, a generation jobs panel and /sources for chat context.
+- [x] Keep timer and cover tests quiet. Check command inputs, package integrity, Windows behavior and Linux GUI tests in CI.
+- [ ] Complete T-09 preview isolation and fault testing. See [remaining work](AI_HANDOFF/REMAINING.md).
+
 ## Skin Studio
 
 - [ ] **Pattern seed preview.** CS2 shifts, rotates and scales Hydrographic / Spray-Paint / Anodized patterns per
