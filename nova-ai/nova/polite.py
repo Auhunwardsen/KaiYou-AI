@@ -254,6 +254,9 @@ class _MONITORINFO(ctypes.Structure):
     _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", _RECT), ("rcWork", _RECT), ("dwFlags", ctypes.c_ulong)]
 
 
+SHELL_PROGRAMS = {"explorer.exe", "shellexperiencehost.exe", "startmenuexperiencehost.exe", "searchhost.exe"}
+
+
 def fullscreen_app():
     """Name of the program whose borderless window fills its whole monitor (most games, fullscreen video), or None.
     Catches borderless-windowed games that Windows' own fullscreen state misses. Cheap: no subprocess."""
@@ -291,9 +294,10 @@ def fullscreen_app():
             return None
         try:
             import psutil
-            return psutil.Process(pid.value).name()
+            name = psutil.Process(pid.value).name()
         except Exception:
             return "a fullscreen app"
+        return None if name.lower() in SHELL_PROGRAMS else name  # Task View and similar Windows overlays
     except Exception:
         return None
 

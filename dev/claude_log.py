@@ -78,6 +78,7 @@ class Session:
         self.active, self.started, self.ended, self.last = False, None, None, None
         self.steps, self.open, self.background, self.names = [], {}, {}, {}
         self.tokens, self.context = {}, 0
+        self.asked = []  # (time, text) of the owner's last messages
 
     def read(self):
         """Take in new lines. True when anything changed."""
@@ -116,6 +117,10 @@ class Session:
             self._finish(when)
         elif kind == "user":
             self._user(e, when)
+        elif kind == "attachment":  # a message typed while Claude was working
+            extra = e.get("attachment") or {}
+            if extra.get("type") == "queued_command" and (extra.get("origin") or {}).get("kind") == "human":
+                self._asked(extra.get("prompt"), when)
         elif kind == "assistant":
             self._assistant(e, when)
         if when and kind in ("user", "assistant", "system"):
@@ -159,7 +164,12 @@ class Session:
             self._begin(when)
             self.said = ""
         if text and (e.get("origin") or {"kind": "human"}).get("kind") == "human" and not text.startswith("<"):
-            self.request = text
+            self._asked(text, when)
+
+    def _asked(self, text, when):
+        if isinstance(text, str) and text.strip():
+            self.request = text.strip()
+            self.asked = (self.asked + [(when, self.request)])[-6:]
 
     def _assistant(self, e, when):
         message = e.get("message") or {}

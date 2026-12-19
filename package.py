@@ -25,7 +25,9 @@ for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] i
 GENERATED = ("nova-ai/tests/screens/", "nova-ai/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
 PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py",
-                 "dev/claude_monitor.py", "dev/test_claude_monitor.py", "dev/Claude Monitor.bat",  # development helper, not part of the app
+                 "dev/claude_monitor.py", "dev/test_claude_monitor.py", "dev/Claude Monitor.bat", "dev/run_assignments.py",
+                 "dev/test_run_assignments.py", "dev/assignments.json", "dev/opencode/opencode.jsonc", "dev/OpenCode.bat", "dev/LOCAL_WORK.md", "dev/LIVE_HANDOFF.md", "dev/handoff.py",
+                 "dev/work_log.py", "dev/local_monitor.py", "dev/test_local_monitor.py", "dev/Local Monitor.bat",  # development helper, not part of the app
                  "Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
 # Screenshots are documentation only: in the source handoff, not in the portable app download.
 folders = ("AI_HANDOFF", "nova-ai", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")

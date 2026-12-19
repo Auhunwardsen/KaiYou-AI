@@ -6,7 +6,27 @@ with KaiYou, are not added to its model list (`model_setup.TIERS`) and the worke
 The split: a local model drafts one small change, tests judge it, and a stronger model or a person reviews the
 short diff. The reviewer saves the tokens of writing the code, not the review.
 
-## How to use it
+## The local team (OpenCode)
+
+OpenCode 2.6.4 (`npm install -g @opencode/cli`, MIT) runs a lead, finder, coder, tester, checker, reviewer and handoff manager from
+`dev/opencode/opencode.jsonc`. Only Ollama on this PC is allowed, with no terminal or web access. Set up on a new PC:
+
+    git worktree add -b local-model ../KaiYou-AI-local
+    copy dev\opencode\opencode.jsonc ..\KaiYou-AI-local
+    echo /opencode.jsonc>> (the repository's .git/info/exclude)
+
+`run_assignments.py` gives the team one task at a time, runs the tests with a hidden check, commits what passes and
+undoes the rest. It stops at 16 helpers per run and refuses changed or deleted test lines. The handoff manager, not
+counted in the 16, then updates `LOCAL_WORK.md` and `LIVE_HANDOFF.md`. Daily use is in [README.md](README.md).
+
+Helpers take turns. Measured on the RTX 3080 10 GB with the 9B: one at a time 52 tokens/s in total, two at once 47,
+three 36 because the model no longer fits. OpenCode must run with thinking off (`reasoning_effort: none`) and with a
+length limit: without one, a single reply ran to 22,000 tokens.
+
+`qwen3.8:27b` (17 GB) writes 6.8 tokens/s on the same card against 90 for the 9B, and reads 484 against 3,329. So it only
+gives one short second opinion per task.
+
+## Single drafts without OpenCode
 
     python dev/local_worker.py --task "..." --file nova/skins.py:1056 --tests tests/test_skins.py --check my_check.py
 
@@ -63,7 +83,7 @@ Sizes are from ollama.com library pages on 2026-12-19. "Fits" is worked out from
 | `gemma4:26b-a4b-it-qat` | 16 GB | Mixture of experts (MoE), part in RAM |
 | `qwen3-coder:30b` | 19 GB | MoE, part in RAM |
 | `qwen3.6:35b-a3b` | 23 GB | MoE, part in RAM; tried, not worth it here (see above) |
-| `qwen3.8:27b` | 18 GB | Dense: about half would run on the CPU, so expect it to be slow. Better suited to 24 GB cards |
+| `qwen3.8:27b` | 18 GB | Dense: runs partly on the CPU, 6.8 tokens/s. Used for the second opinion only |
 | `muse-glimmer:30b` | 18 GB | Dense, same problem |
 
 DeepSeek V4 Pro, MiMo-V2.6-Pro, MiniMax M3.1 Flash and Kimi K3.1 Pro were on the owner's list. At hundreds of

@@ -42,6 +42,21 @@ On the owner's PC `python` is `../../test-runtime/python/python.exe`. New behavi
 - Use the repo's configured no-reply identity; never put another email in a commit.
 - After changing files listed in `SHA256SUMS.txt`, update their hashes; `python verify.py` must pass.
 
+## Handoff between AIs
+
+Any AI can run out of tokens without warning, so keep this in sync. On the owner's PC:
+
+1. Start by running `python dev/handoff.py` and reading `dev/LIVE_HANDOFF.md`: who is doing what, the state of both
+   working copies, what is next and the latest notes.
+2. Before a long step and when you stop, run `python dev/handoff.py --note "<you>: done ..., not finished ..., next ..."`.
+3. Never discard uncommitted work you find. It belongs to whoever was interrupted.
+
+## Local team
+
+Local open-source agents do small tasks on the branch `local-model`. Read `dev/LOCAL_WORK.md` in the owner's main
+working copy (not in Git) for what they did. Lines marked "Manager" or "Second opinion" are unchecked. After reviewing one, record it:
+`python dev/work_log.py --review <task> "<decision>"`.
+
 ## What is next
 
 `dev/task_ledger.json` has the order (T-06, one shared command list, is next), `TODO.md` the backlog,

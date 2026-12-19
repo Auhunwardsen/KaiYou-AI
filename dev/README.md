@@ -18,9 +18,27 @@ It follows the most recent session on this PC by reading Claude's own log, so it
 That log format is internal to Claude Code (checked with 2.1.353); if an update changes it, `claude_log.py` needs
 adjusting. Commands are never shown, only their descriptions. Not part of the app or the portable download.
 
+## Local team: keep going without Claude
+
+Open `Local Monitor.bat`. It only shows the local open-source agents and lets you give them work:
+
+- **Type a task and press Start.** One small change per task works best: name the screen or feature, what is wrong and
+  what should happen instead. The team edits its own copy of the project, and all tests must pass.
+- **Continue list** runs the prepared assignments that have not passed yet. **Stop local model** stops safely.
+- **Take over** is for when Claude is out of tokens: the handoff manager picks up to three small items from `TODO.md`
+  and the team does them. It cannot do the large jobs, such as T-06 or the new interface.
+- **Chat** opens OpenCode to ask questions about the code. Close it before starting a task.
+- **Last change** opens the last diff. **Work log** opens `LOCAL_WORK.md`: what the local team did. **Handoff** opens
+  `LIVE_HANDOFF.md`: where everything stands, for the next AI. It is rebuilt every two minutes while this window is open.
+
+Changes that pass are saved on the branch `local-model`, and the next task builds on them. They do not reach
+`development` until a person or a stronger AI has reviewed them. It stops when a game or music program opens; press
+Continue list afterwards.
+
 ## Local model helper
 
-`local_worker.py` drafts small changes with a local model. Development only; see [LOCAL_MODELS.md](LOCAL_MODELS.md).
+`run_assignments.py` lets OpenCode with a local model work through `assignments.json`; `local_worker.py` drafts one
+small change without OpenCode. Development only; see [LOCAL_MODELS.md](LOCAL_MODELS.md).
 
 ## Working rules
 

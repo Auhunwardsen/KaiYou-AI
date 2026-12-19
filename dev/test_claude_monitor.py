@@ -190,3 +190,15 @@ def test_window(tmp_path, monkeypatch):
     assert mon._on_screen("430x310+99999+0") == "" and mon._on_screen("junk") == ""
     mon.close()
     assert ws.read("monitor2.json", {})["geometry"]
+
+
+def test_messages_sent_while_working_count_as_requests(tmp_path):
+    log = tmp_path / "s.jsonl"
+    queued = {"type": "attachment", "timestamp": at(2), "attachment": {
+        "type": "queued_command", "prompt": "Also do this", "origin": {"kind": "human"}}}
+    notice = {"type": "attachment", "timestamp": at(3), "attachment": {
+        "type": "queued_command", "prompt": "<task-notification>", "origin": {"kind": "task-notification"}}}
+    add(log, ask(0, "Build it"), said(1, call("a", "Run tests")), queued, notice)
+    s = cl.Session(str(log))
+    s.read()
+    assert s.request == "Also do this" and [t for _, t in s.asked] == ["Build it", "Also do this"]

@@ -1,0 +1,104 @@
+// OpenCode settings for the local development helper. Copy to the root of its own worktree (see dev/LOCAL_MODELS.md).
+// Only Ollama on this computer is allowed, so source code never leaves it.
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "ollama/qwen3.5-9b-agent:latest",
+  "default_agent": "lead",
+  // Thinking off: this model otherwise spends minutes on it before its first step. The length limit
+  // ends a reply that repeats itself (seen once: 22,000 tokens).
+  "providers": {
+    "ollama": {
+      "models": {
+        "qwen3.5-9b-agent:latest": {
+          "limit": { "context": 32768, "output": 4096 },
+          "body": { "reasoning_effort": "none", "temperature": 0.6, "presence_penalty": 1.0, "max_tokens": 4096 }
+        },
+        // Larger and slower (about 7 tokens a second on a 10 GB card): only for one short review per task.
+        "qwen3.8:27b": {
+          "limit": { "context": 16384, "output": 700 },
+          "body": { "reasoning_effort": "none", "max_tokens": 700 }
+        }
+      }
+    }
+  },
+  "policies": [
+    { "action": "provider.use", "resource": "*", "effect": "deny" },
+    { "action": "provider.use", "resource": "ollama", "effect": "allow" },
+    { "action": "websearch.use", "resource": "*", "effect": "deny" },
+    { "action": "integration.connect", "resource": "*", "effect": "deny" },
+    { "action": "experimental.server.pair", "resource": "*", "effect": "deny" }
+  ],
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "deny" },
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "glob", "resource": "*", "effect": "allow" },
+    { "action": "grep", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "deny" }
+  ],
+  // The lead plans and hands out work; the others do it. They share one loaded model, and none may start more agents.
+  // dev/run_assignments.py stops a run after 16 helpers, not counting the handoff manager. No agent has a terminal: the runner runs the tests.
+  "agents": {
+    "lead": {
+      "description": "Splits a task and hands the parts to helpers",
+      "mode": "primary",
+      "steps": 40,
+      "system": "You lead a small team working on a Python project. You cannot edit files; your helpers can. Use the subagent tool. Helpers know nothing about the task, so give each one the full instructions, exact file paths and function names. Work in this order: 1. Start finder to locate the code. 2. With its report, start coder for the app change and, if a test is wanted, tester for the test, both at once. They must never work in the same file. Only coder can edit files in nova-ai/nova. Only tester can edit files in nova-ai/tests; never ask coder to change a test. Copy the exact wording of the task into their instructions. 3. When both have reported, start checker once. 4. Read the changed code yourself before you believe the checker: it is often wrong. Only if you can see the mistake yourself, start coder or tester once more with the exact fix. Then stop: the real tests run after you finish, and you get their errors. Never start more than 6 helpers. After starting helpers, end your message; their reports arrive by themselves. There is no wait tool. Finish with a one-sentence summary. Never say tests were run; nobody here can run commands.",
+      "permissions": [
+        { "action": "subagent", "resource": "finder", "effect": "allow" },
+        { "action": "subagent", "resource": "coder", "effect": "allow" },
+        { "action": "subagent", "resource": "tester", "effect": "allow" },
+        { "action": "subagent", "resource": "checker", "effect": "allow" }
+      ]
+    },
+    "finder": {
+      "description": "Finds code and reports files, line numbers and exact lines. Never edits",
+      "mode": "subagent",
+      "steps": 12,
+      "system": "You find code in a Python project. Use grep, then read only the lines around the match. Report the file, line numbers, the exact current code, its imports and who calls it. Quote only code you have read."
+    },
+    "coder": {
+      "description": "Makes one small change in nova-ai/nova. Cannot change tests",
+      "mode": "subagent",
+      "steps": 20,
+      "system": "You make one small code change in a Python project. Read the function first. Make the smallest correct edit with the edit tool and leave every other line as it is, including comments. Read your edit once to check names, imports and indentation. Check that every function you call exists. Finish with one sentence.",
+      "permissions": [
+        { "action": "edit", "resource": "nova-ai/nova/*.py", "effect": "allow" },
+        { "action": "edit", "resource": "nova-ai/nova/engines/*", "effect": "deny" }
+      ]
+    },
+    "tester": {
+      "description": "Adds or changes one test in nova-ai/tests. Cannot change the app",
+      "mode": "subagent",
+      "steps": 20,
+      "system": "You write one short pytest test in an existing test file. Read the file first and follow its style. Add the test at the end. Never change or delete existing tests or fixtures. Never create a new file. Use monkeypatch and tmp_path. Check that the expected values match the described behaviour. Finish with one sentence.",
+      "permissions": [
+        { "action": "edit", "resource": "nova-ai/tests/*.py", "effect": "allow" }
+      ]
+    },
+    // Started by the runner when the tests passed. A different, larger model than the one that wrote the change.
+    "reviewer": {
+      "description": "Second opinion on a change that passed its tests",
+      "mode": "primary",
+      "model": "ollama/qwen3.8:27b",
+      "steps": 4,
+      "system": "You review a small Python change that passed its tests. You get the task and the diff. Look for: instructions not followed, edits outside the task, changed or deleted comments and tests, wrong behaviour on other systems, tests that prove nothing. For each real problem quote the exact line and say why in one sentence. If there are none, answer 'No problems found'. At most 120 words, plain sentences.",
+      "permissions": [ { "action": "*", "resource": "*", "effect": "deny" } ]
+    },
+    // The handoff manager. Started by the runner, never by the lead, and not counted as a helper. It describes every
+    // finished task (dev/LOCAL_WORK.md), sums up where things stand (dev/LIVE_HANDOFF.md) and, when the owner presses
+    // "Take over", picks the next small tasks. The facts in both files come from the runner, not from this model.
+    "manager": {
+      "description": "Keeps the handoff up to date and picks the next small tasks",
+      "mode": "primary",
+      "steps": 2,
+      "system": "You are the handoff manager of a software project. Others stop without warning, so your words must let the next one carry on. Do exactly what the message asks and use only the facts in it. Write plain sentences. Do not use tools, headings, lists or code blocks. Do not say a change is correct, reviewed or merged.",
+      "permissions": [ { "action": "*", "resource": "*", "effect": "deny" } ]
+    },
+    "checker": {
+      "description": "Reads a finished change and reports mistakes. Never edits",
+      "mode": "subagent",
+      "steps": 10,
+      "system": "You review one small Python change. Read the changed code and its callers. For every mistake, quote the exact wrong line from the file and say why it is wrong. If you cannot quote it, do not report it. Say 'No problems found' when there are none."
+    }
+  }
+}

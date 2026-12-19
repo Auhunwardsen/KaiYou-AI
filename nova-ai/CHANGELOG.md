@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Updates, plugins and Craft apps share one strict ZIP unpacker and https-only downloader. Archives with unsafe paths or links are refused before anything is written, the updater has an unpacked size limit, and a failed download leaves no partial file.
+- Windows overlays such as Task View no longer count as a fullscreen app, so they no longer pause background work.
 - Windows: a damaged learning database is now set aside and replaced. Before, the file was still open, Windows refused the rename and learning silently stopped recording.
 - The default keep-alive is 10 minutes (was still 30 on new profiles), so VRAM is free sooner for games.
 - Skin Studio: layer opacity uses a lookup table and the canvas checkerboard builds one row and repeats it. The result is pixel-identical.

@@ -23,7 +23,7 @@ BG, PANEL, LINE, TEXT, DIM = "#16171a", "#1f2125", "#2c2e33", "#e8e8ea", "#9a9ca
 GREEN, ORANGE, RED, YELLOW = "#5fbf7f", "#e8833a", "#d9635f", "#d0a850"
 STATE = {"working": ("Working", ORANGE), "thinking": ("Thinking", ORANGE), "waiting": ("Waiting for you", GREEN),
          "quiet": ("Quiet", YELLOW), "finished": ("Finished", GREEN)}
-MARK = {"running": "Now", "done": "Done", "failed": "Error", "stopped": "Stopped"}
+MARK = {"waiting": "Next", "running": "Now", "done": "Done", "failed": "Error", "stopped": "Stopped"}
 READ_EVERY, DRAW_MS = 1.5, 500
 
 
@@ -59,7 +59,7 @@ def agent_row(key, s, now=None):
     state, doing, since = s.status(now)
     if s.agent and state == "waiting":
         state, doing = "finished", "Finished its work"
-    return {"key": key, "name": s.name, "model": claude_log.friendly_model(s.model), "state": state, "doing": doing,
+    return {"key": key, "name": s.name, "model": claude_log.friendly_model(s.model) or ("Agent" if s.agent else ""), "state": state, "doing": doing,
             "since": since if s.active else None, "started": s.started, "ended": None if s.active else s.ended,
             "tokens": sum(s.tokens.values()), "context": s.context, "task": s.request, "said": s.said,
             "count": s.count, "errors": s.errors, "files": list(s.files), "steps": [dict(x) for x in s.steps],
@@ -75,20 +75,24 @@ def local_row(run, now=None):
     doing = run.get("step", "") if state != "finished" else str(run.get("result", ""))
     return {"key": "local", "name": "Local model", "model": claude_log.friendly_model(run.get("model")), "state": state,
             "doing": doing, "since": None, "started": run.get("started"), "ended": run.get("ended"), "tokens": 0,
-            "context": 0, "task": run.get("task", ""), "said": "", "count": 0, "errors": run.get("state") == "failed",
-            "files": [], "steps": [], "background": []}
+            "context": 0, "task": run.get("task", ""), "said": "", "count": len(run.get("steps") or []), "errors": run.get("state") == "failed",
+            "files": [], "steps": list(run.get("steps") or []), "background": []}
 
 
 class Monitor:
+    TITLE, SAVED, NONE, HELPERS = "Claude | Live monitor", "monitor2.json", "No Claude session found", "No helpers right now"
+    WORDS, AGENT_ROWS = STATE, 4
+
     def __init__(self, root, base=None, loaded=loaded_text):
         self.root, self.base, self.loaded = root, base, loaded
         self.news, self.closing, self.job = queue.Queue(), threading.Event(), None
         self.rows, self.loaded_line, self.picked = [], "", "main"
         self.shown = {}  # what each table shows now, so only real changes are drawn
-        root.title("Claude | Live monitor")
+        self.team = None
+        root.title(self.TITLE)
         root.configure(bg=BG)
         root.minsize(460, 400)
-        saved = ws.read("monitor2.json", {})
+        saved = ws.read(self.SAVED, {})
         root.geometry(self._on_screen(str(saved.get("geometry", ""))) or "600x560")
         self.on_top = tk.BooleanVar(root, value=bool(saved.get("on_top")))
         self._pin()
@@ -114,12 +118,12 @@ class Monitor:
 
         head = tk.Frame(body, bg=BG)
         head.pack(fill="x", pady=(0, 8))
-        self.state = label(head, DIM, text="Looking for Claude", font=("TkDefaultFont", 14, "bold"))
+        self.state = label(head, DIM, text="Looking", font=("TkDefaultFont", 14, "bold"))
         self.state.pack(side="left")
         self.summary = label(head, DIM)
         self.summary.pack(side="right")
 
-        self.agents = self._table(body, 4, (("who", 215), ("state", 92), ("doing", 220), ("time", 56)))
+        self.agents = self._table(body, self.AGENT_ROWS, (("who", 215), ("state", 92), ("doing", 220), ("time", 56)))
         self.agents.pack(fill="x")
         self.agents.bind("<<TreeviewSelect>>", self._pick)
 
@@ -183,21 +187,27 @@ class Monitor:
 
     # ---- reading, off the window thread
     def _read_loop(self):
-        team = None
         while not self.closing.is_set():
             try:
-                path = claude_log.newest_log(self.base)
-                if path and (team is None or team.main.path != path):
-                    team = claude_log.Team(path)
-                rows = []
-                if team is not None:
-                    team.read()
-                    rows = [agent_row("main", team.main)] + [agent_row(a.path, a) for a in team.listed()]
-                local = local_row(ws.current())
-                self.news.put((rows + ([local] if local else []), self.loaded()))
-            except OSError:
-                pass  # a log was moved or is locked for a moment: try again
+                self.news.put((self.collect(), self.loaded()))
+            except Exception as error:  # a file was half-written or moved: say so and try again
+                self.news.put((self.rows, f"Could not read the status: {short(error, 80)}"))
             self.closing.wait(READ_EVERY)
+
+    def collect(self):
+        """The rows to show, the main one first. Runs on the reading thread."""
+        path = claude_log.newest_log(self.base)
+        if path and (self.team is None or self.team.main.path != path):
+            self.team = claude_log.Team(path)
+        rows = []
+        if self.team is not None:
+            self.team.read()
+            rows = [agent_row("main", self.team.main)] + [agent_row(a.path, a) for a in self.team.listed()]
+        local = local_row(ws.current())
+        return rows + ([local] if local else [])
+
+    def can_stop(self):
+        return any(r["key"] == "local" and r["state"] == "working" for r in self.rows)
 
     # ---- drawing
     def draw(self):
@@ -205,19 +215,19 @@ class Monitor:
             self.rows, self.loaded_line = self.news.get()
         now, rows = time.time(), self.rows
         self.foot.configure(text=self.loaded_line)
-        if any(r["key"] == "local" and r["state"] == "working" for r in rows):
+        if self.can_stop():
             self.stop.pack(side="right", padx=(0, 8))
         else:
             self.stop.pack_forget()
         if rows and rows[0]["key"] == "main":
-            name, color = STATE[rows[0]["state"]]
+            name, color = self.WORDS[rows[0]["state"]]
             busy = sum(r["state"] in ("working", "thinking") for r in rows)
             self.state.configure(text=name, fg=color)
-            self.summary.configure(text=f"{busy} of {len(rows)} working" if len(rows) > 1 else "No helpers right now")
+            self.summary.configure(text=f"{busy} of {len(rows)} working" if len(rows) > 1 else self.HELPERS)
         elif self.loaded_line:
-            self.state.configure(text="No Claude session found", fg=DIM)
+            self.state.configure(text=self.NONE, fg=DIM)
         self._fill(self.agents, [(r["key"], r["state"], (
-            r["name"] if r["key"] in ("main", "local") else f"{r['model'] or 'Agent'}: {r['name']}", STATE[r["state"]][0],
+            r["name"] if r["key"] in ("main", "local") or not r["model"] else f"{r['model']}: {r['name']}", STATE[r["state"]][0],
             short(r["doing"], 90), clock(self._took(r, now)))) for r in rows])
         if rows:
             picked = next((r for r in rows if r["key"] == self.picked), rows[0])
@@ -294,7 +304,7 @@ class Monitor:
         self.closing.set()
         if self.job is not None:
             self.root.after_cancel(self.job)
-        ws.write("monitor2.json", {"geometry": self.root.geometry(), "on_top": self.on_top.get()})
+        ws.write(self.SAVED, {"geometry": self.root.geometry(), "on_top": self.on_top.get()})
         self.root.destroy()
 
 

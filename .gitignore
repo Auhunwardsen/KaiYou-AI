@@ -27,6 +27,8 @@ SHA256SUMS.txt
 
 # development worker status, history and diffs
 dev/.worker/
+dev/LOCAL_WORK.md
+dev/LIVE_HANDOFF.md
 
 # written by the tests on every run
 nova-ai/tests/screens/
