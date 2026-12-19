@@ -2,14 +2,12 @@
 
 from collections import deque
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
-from contextlib import contextmanager
-import errno
 import os
 from pathlib import Path
 import threading
 import time
 
-from kaiyou import brain, learn, polite
+from kaiyou import brain, learn, owned, polite
 
 
 MAX_JOBS = 15
@@ -19,27 +17,9 @@ MAX_GUIDE_BYTES = 1024 * 1024
 FILE_WORKERS = min(4, max(1, (os.cpu_count() or 1) // 2))
 
 
-@contextmanager
 def _index_lease(database):
     """Only one process per profile scans and updates guide sources at a time."""
-    path = Path(database).with_name("guide-index.lock")
-    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
-    try:
-        try:
-            if os.name == "nt":
-                import msvcrt
-                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-            else:
-                import fcntl
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError as exc:
-            if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
-                raise
-            yield False
-        else:
-            yield True
-    finally:
-        os.close(fd)
+    return owned.lease(Path(database).with_name("guide-index.lock"))
 
 
 def _fingerprint(info):

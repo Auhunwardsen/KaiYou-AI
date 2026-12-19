@@ -27,6 +27,9 @@ class Windows:
         self.enabled = tk.BooleanVar(self.root, hub.svc.store.kv_get("tray_enabled", "0") == "1")
         menu.add_checkbutton(label="Tray icon and minimized reply alerts",
                              variable=self.enabled, command=self.toggle)
+        self.after_close = tk.BooleanVar(self.root, bool(hub.svc.cfg.get("learn_after_close")))
+        menu.add_checkbutton(label="Keep learning after closing (stays in the tray)", variable=self.after_close,
+                             command=lambda: hub.svc.cfg.set("learn_after_close", bool(self.after_close.get())))
         KaiYouWindow._enable_dnd(self)
         if self.enabled.get():
             self.toggle()
@@ -73,7 +76,7 @@ class Windows:
 
 
 class Tray:
-    def __init__(self, hwnd):
+    def __init__(self, hwnd, tip="KaiYou Hub"):
         import ctypes as c
         from ctypes import wintypes as w
 
@@ -94,16 +97,24 @@ class Tray:
         load.argtypes = [w.HINSTANCE, w.LPCWSTR, w.UINT, c.c_int, c.c_int, w.UINT]
         load.restype = w.HICON
         icon = load(None, str(Path(__file__).parent / "assets" / "kaiyou.ico"), 1, 0, 0, 0x50)
-        self.data = IconData(c.sizeof(IconData), hwnd, 1, 7, TRAY_EVENT, icon, "KaiYou Hub")
-        if not icon or not self.send(0, self.data):
+        self.data = IconData(c.sizeof(IconData), hwnd, 1, 7, TRAY_EVENT, icon, tip)
+        if not icon or not self.add():
             if icon:
                 self.destroy(icon)
             raise OSError("Windows could not add the KaiYou icon")
 
-    def notify(self):
+    def add(self):
+        self.data.flags = 7
+        return bool(self.send(0, self.data))
+
+    def set_tip(self, text):
+        if text[:127] != self.data.tip:
+            self.data.flags, self.data.tip = 4, text[:127]
+            self.send(1, self.data)
+
+    def notify(self, title="KaiYou Hub", text="Chat processing finished. Open KaiYou to review."):
         self.data.flags = 16
-        self.data.title = "KaiYou Hub"
-        self.data.info = "Chat processing finished. Open KaiYou to review."
+        self.data.title, self.data.info = title, text
         self.send(1, self.data)
 
     def close(self):

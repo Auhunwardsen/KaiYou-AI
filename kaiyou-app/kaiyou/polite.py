@@ -500,6 +500,21 @@ def user_busy():
     return None
 
 
+def user_needs_pc():
+    """Why background work that already runs must stop now, or None. Unlike ok_to_work() it ignores processor and
+    graphics load, because that work causes some itself."""
+    state = _notification_state()
+    if state in BUSY_STATES:
+        return QUNS.get(state, "busy")
+    full = fullscreen_app()
+    if full:
+        return f"{full} is fullscreen"
+    if on_battery():
+        return "on battery"
+    app = running_audio_app()
+    return f"{app} is open" if app else None
+
+
 def ok_to_work(allow_with_audio=False, cache_seconds=30, check_gpu=True):
     """(ok: bool, reason: str). Cached briefly so callers can ask often for free."""
     now = time.time()

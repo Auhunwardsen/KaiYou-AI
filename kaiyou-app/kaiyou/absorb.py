@@ -131,11 +131,12 @@ def _open():
 
 def cycle(force=False):
     """One absorb cycle in a separate low-priority process, so the engine's memory is returned to Windows
-    as soon as it finishes (KaiYou itself stays small). Falls back to in-process if that fails."""
+    as soon as it finishes (KaiYou itself stays small). Runs in this process only if none can be started. Unless the
+    user asked for it (force), it stops when a game, audio work or battery use begins."""
     import json
     import subprocess
     import tempfile
-    from kaiyou import polite
+    from kaiyou import owned, polite
     if not force:
         ok, why = polite.ok_to_work()
         if not ok:
@@ -153,24 +154,51 @@ def cycle(force=False):
         code = ("import sys, json; sys.path.insert(0, %r); from kaiyou import absorb; "
                 "json.dump(absorb._cycle_inproc(force=True), open(%r, 'w'), default=str)" % (app_root, out))
         flags = (0x08000000 | 0x00004000) if sys.platform == "win32" else 0  # no window + below-normal priority
+        started, why = time.time(), None
         try:
-            subprocess.run([exe, "-c", code], timeout=1800, creationflags=flags, capture_output=True)
-            with open(out, encoding="utf-8") as f:
-                res = json.load(f)
-        except Exception:
-            res = None
+            try:
+                proc = owned.track(subprocess.Popen([exe, "-c", code], creationflags=flags, stdin=subprocess.DEVNULL,
+                                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            except OSError:
+                _state["running"] = False
+                return _cycle_inproc(force=True)
+            while why is None:
+                try:
+                    proc.wait(timeout=3)
+                    break
+                except subprocess.TimeoutExpired:
+                    why = "took too long" if time.time() - started > 1800 else None if force else polite.user_needs_pc()
+            if why:
+                owned.kill_tree(proc)
+            if proc.returncode:
+                _drop_scratch(started)
+            try:
+                with open(out, encoding="utf-8") as f:
+                    res = json.load(f)
+            except ValueError:  # it was stopped, by the line above or because KaiYou is closing
+                res = {"skipped": why or "stopped before it finished"}
         finally:
             try:
                 os.remove(out)
             except OSError:
                 pass
-        if res is None:
-            _state["running"] = False
-            return _cycle_inproc(force=True)
         _state.update(last=time.time(), last_result=res)
         return res
     finally:
         _state["running"] = False
+
+
+def _drop_scratch(since):
+    """Remove the temporary folders a stopped cycle left in the engine folder. Nothing else is touched."""
+    import re
+    import shutil
+    try:
+        for entry in os.scandir(root()):
+            if (re.fullmatch(r"tmp[a-z0-9_]{8}", entry.name) and entry.is_dir(follow_symlinks=False)
+                    and entry.stat().st_ctime >= since - 1):
+                shutil.rmtree(entry.path, ignore_errors=True)
+    except OSError:
+        pass
 
 
 def _cycle_inproc(force=False):

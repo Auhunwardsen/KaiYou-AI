@@ -3,6 +3,8 @@
 Call `track(proc)` for anything that works for KaiYou (model worker, encoder, test run). Do not track programs opened
 for the user, such as FL Studio, a file browser or the Blender window: those stay open.
 """
+from contextlib import contextmanager
+import errno
 import json
 import os
 import subprocess
@@ -117,6 +119,28 @@ def _guard(proc):
                     _watch[0].stdin.flush()
     except Exception:
         pass
+
+
+@contextmanager
+def lease(path):
+    """Yield True if this process got the lock file, False if another holds it. The system frees it on any exit."""
+    fd = os.open(path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno not in (errno.EACCES, errno.EAGAIN, errno.EDEADLK):
+                raise
+            yield False
+        else:
+            yield True
+    finally:
+        os.close(fd)
 
 
 def track(proc):

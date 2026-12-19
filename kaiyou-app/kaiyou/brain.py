@@ -170,6 +170,8 @@ class Brain:
         self.delay = float(os.environ.get("KAIYOU_LEARN_DELAY", LEARN_DELAY))
         self.idle_after = float(os.environ.get("KAIYOU_IDLE_AFTER", IDLE_AFTER))
         self.idle_hooks = []               # callables run in the idle cycle (plugins, maintenance)
+        self.unattended = False            # True in the learner that runs after the Hub closed (learner.py)
+        self.paused = False                # the user paused that learner
         self.activity = deque(maxlen=300)  # {"time","source","text"} newest last
         self._step = None                  # what the background worker is doing right now
         self._last_idle_llm = 0.0
@@ -188,7 +190,7 @@ class Brain:
             self.log_activity("memory", "The memory database was damaged; it was rebuilt and the old file kept as "
                               + os.path.basename(self.store.recovered_from))
         self._wake.set()  # run housekeeping once (re-embed, leftover queue)
-        if self.cfg.get("watch_folders"):
+        if self.cfg.get("watch_folders") and not self.unattended:  # then the idle cycle scans when the PC is free
             self.rescan_folders(self.cfg.get("watch_folders"), delay=20.0)
 
     def shutdown(self):
@@ -747,6 +749,11 @@ class Brain:
             return f"Indexing {os.path.basename(job['path']) or job['path']} {job['files_done']}/{job['files_total']}"
         return self._step
 
+    @property
+    def waiting_for(self):
+        """Why idle learning is waiting, for example a game. None when it is free to work."""
+        return getattr(self, "_last_wait_reason", None)
+
     def _work_loop(self):
         from . import polite
         polite.background_thread(True)  # learning never competes with games or music apps for CPU or disk
@@ -760,6 +767,8 @@ class Brain:
                 self.log_activity("memory", notice)
             if not woke and self.queue_size() and time.time() >= self._retry_at:
                 woke = True  # exchanges that could not be learned earlier (Ollama was down): try again
+            if woke and self.unattended and not self._idle_ok():
+                woke = False  # nobody is waiting for an answer, so games and other work always go first
             if woke:
                 # Debounce: wait until the user has been quiet for `delay` seconds.
                 while not self._stop.is_set():
@@ -787,7 +796,7 @@ class Brain:
 
     # ------------------------------------------------------------ idle learning
     def _idle_ok(self):
-        if self._stop.is_set() or self._idle_for() < self.idle_after:
+        if self._stop.is_set() or self.paused or self._idle_for() < self.idle_after:
             return False
         from . import polite
         ok, why = polite.ok_to_work()

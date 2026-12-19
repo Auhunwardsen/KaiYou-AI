@@ -9,7 +9,7 @@ from tkinter import ttk
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
-from kaiyou import config, owned, winplace
+from kaiyou import config, learner, owned, winplace
 from kaiyou.hub import Hub
 from kaiyou.guide_index import GuideWorkers
 from kaiyou.dashboard import LearningDashboard
@@ -143,15 +143,11 @@ def main():
     if not os.environ.get("KAIYOU_HOME"):
         os.environ["KAIYOU_HOME"] = str(Path(os.getenv("LOCALAPPDATA") or Path.home()) / "KaiYou" / "Live")
     os.environ.setdefault("KAIYOU_FL_HOME", str(Path(config.home()) / "FL Companion"))
+    learner.ask_to_leave()  # two learners on one profile would overwrite each other's queue
     svc = KaiYouService(start_workers=False)
     if svc.store.kv_get("hub_initialized") != "yes":
         svc.store.kv_set("hub_initialized", "yes")
-    from kaiyou import webmind, study, web_index
-    svc.brain.idle_hooks = [
-        lambda: study.refresh_watched(svc),
-        lambda: webmind.on_idle(svc) if config.Config().get("web_learning") else None,
-        lambda: web_index.refresh(svc),
-    ]
+    svc.brain.idle_hooks = learner.idle_steps(svc)
     svc.brain.start()
     jobs = svc.guide_workers = GuideWorkers(suite, svc)
     winplace.dpi_aware()
@@ -194,6 +190,7 @@ def main():
     finally:
         jobs.close()
         svc.shutdown()
+    learner.launch()  # only after a normal close, and only if the user switched it on
 
 
 if __name__ == "__main__":

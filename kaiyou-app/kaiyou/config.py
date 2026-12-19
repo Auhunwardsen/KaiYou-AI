@@ -37,6 +37,7 @@ DEFAULTS = {
     "code_model": "",            # e.g. qwen2.5-coder:7b - used by /build (falls back to model)
     "disabled_modules": [],      # built-in modules switched off by /tune (saves RAM)
     "web_learning": False,        # background web learning (/webmind), polite + bandwidth-capped
+    "learn_after_close": False,  # keep one small learner with a tray icon after the Hub closes (learner.py, Windows)
     "web_budget_mb_day": 60,     # daily download cap for web learning
     "web_share_percent": 1.0,    # web learning may use this % of your measured internet speed
     "link_mbps": 100.0,          # your internet speed (updated by /speedtest); 1% of 100 Mbps = 1 Mbps
@@ -61,7 +62,7 @@ _TYPES = {
     "name": str, "personality": str, "user_name": str, "user_interests": str, "tone": str, "setup_done": bool, "ollama_url": str, "model": str, "lite_model": str,
     "lite": bool, "embed_model": str, "keep_alive": str, "num_ctx": int,
     "watch_folders": list, "port": int, "plugin_index_url": str,
-    "code_model": str, "disabled_modules": list, "web_learning": bool, "web_budget_mb_day": int,
+    "code_model": str, "disabled_modules": list, "web_learning": bool, "learn_after_close": bool, "web_budget_mb_day": int,
     "web_share_percent": float, "link_mbps": float, "web_topics": list, "web_sources": list,
     "gui": dict, "create": dict, "video_encoder": str,
     "agent_tools": bool, "inner_prompt_self": bool, "polite_unload": bool,
