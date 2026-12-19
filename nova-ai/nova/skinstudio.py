@@ -333,6 +333,8 @@ class SkinStudio:
         self.yaw, self.pitch = 0.6, 0.25
         self._ev3, self._req3, self._last3 = threading.Event(), None, 0.0
         self._render3d_id = 0
+        self._drag_scale = 1.0   # size factor of drag frames, adapts to how long a frame takes (sk.drag_scale_after)
+        self._visible3d, self._retry3d = True, None
         self._tex_maps = None
         self.frame3d_count = 0
         self.last_quality = None
@@ -520,6 +522,8 @@ class SkinStudio:
         self.cv3.bind("<B1-Motion>", self._orbit_drag)
         self.cv3.bind("<ButtonRelease-1>", lambda e: self.request_3d(force=True))
         self.cv3.bind("<Configure>", lambda e: self.request_3d(force=True))
+        self.cv3.bind("<Map>", lambda e: (setattr(self, "_visible3d", True), self.request_3d(force=True)))
+        self.cv3.bind("<Unmap>", lambda e: setattr(self, "_visible3d", False))
 
         wr = tk.Frame(center, bg=PANEL)
         wr.pack(fill="x", padx=self.S(10), pady=(self.S(8), 0))
@@ -1844,9 +1848,31 @@ class SkinStudio:
         self._drag3 = (e.x, e.y)
         self.orbit(e.x - x, e.y - y)
 
+    def _preview_shown(self):
+        """False while the window is minimized or hidden (or the canvas is not on screen): nothing to draw for."""
+        try:
+            return bool(self._visible3d and self.cv3.winfo_viewable())
+        except tk.TclError:
+            return False
+
+    def _retry_3d_later(self):
+        """Hidden now: look again in a second (one cheap check) so the preview comes back after a restore."""
+        if self._retry3d is None:
+            def again():
+                self._retry3d = None
+                self.request_3d(force=True)
+            try:
+                self._retry3d = self.win.after(1000, again)
+            except tk.TclError:
+                self._retry3d = None
+
     def request_3d(self, force=False):
-        """Renders only on demand: while dragging (max ~15 fps, smaller frame) and once on release/change."""
+        """Renders only on demand: while dragging (max ~15 fps, smaller frame) and once on release/change.
+        Nothing is rendered while the window is minimized or hidden."""
         if not self.has3d or self.tab != "3d" or self.m3 is None:
+            return
+        if not self._preview_shown():
+            self._retry_3d_later()
             return
         now = time.time()
         if not force and now - self._last3 < 1 / 15.0:
@@ -1863,6 +1889,8 @@ class SkinStudio:
             cap = (min(cap[0], 600), min(cap[1], 435)) if force else (340, 255)
         if self.settings.get("preview_quality") == "Low":
             cap = (320, 240)
+        if not force:  # drag frames shrink when frames are slow and grow back when they are fast
+            cap = (int(cap[0] * self._drag_scale), int(cap[1] * self._drag_scale))
         w, h = max(80, min(cw, cap[0])), max(60, min(ch, cap[1]))
         self._render3d_id += 1
         maps = self._tex_maps if self.settings.get("preview_quality") != "Low" else None
@@ -1883,6 +1911,8 @@ class SkinStudio:
             if not req:
                 continue
             revision, render_id, m3, tex, yaw, pitch, w, h, maps, pearl_scale, dragging = req
+            if not self._visible3d:
+                continue  # minimized or hidden since the request: skip the frame, <Map> asks again
             try:
                 if tex is None:
                     tex_rgb = Image.new("RGB", (64, 64), (150, 150, 155))
@@ -1897,9 +1927,12 @@ class SkinStudio:
                     small_array = tex_array
                 if tex is None:
                     tex_array = sk.np.asarray(tex_rgb, dtype=sk.np.float32)
-                self.q.put(("3d", revision, render_id,
-                            sk.render_3d(m3, tex_array, yaw, pitch, w, h, bg=(20, 21, 25), maps=maps,
-                                         pearl_scale=pearl_scale, cull=dragging)))
+                started = time.perf_counter()
+                frame = sk.render_3d(m3, tex_array, yaw, pitch, w, h, bg=(20, 21, 25), maps=maps,
+                                     pearl_scale=pearl_scale, cull=dragging)
+                if dragging:
+                    self._drag_scale = sk.drag_scale_after(self._drag_scale, (time.perf_counter() - started) * 1000.0)
+                self.q.put(("3d", revision, render_id, frame))
             except Exception as e:
                 self.q.put(("status", f"3D preview error: {e}"))
 

@@ -70,12 +70,24 @@ def _material(material, size, seed, rng):
 
 
 def _field(size, seed, fn):
+    """Scalar field resized to `size`. `fn(x, y, noise, m)` gets numbers (m is math) or whole arrays (m is numpy):
+    write it with m.sin / m.exp / ... so the same formula runs once over the grid when numpy is there."""
     side = min(384, size)
     texture = skins._noise(side, side, seed, 5, octaves=5).tobytes()
+    np = skins.np
+    if np is not None:
+        try:
+            coord = np.arange(side, dtype=np.float64) / side
+            noise = np.frombuffer(texture, dtype=np.uint8).reshape(side, side) / 255
+            value = np.broadcast_to(fn(coord[None, :], coord[:, None], noise, np), (side, side))
+            values = np.rint(255 * np.clip(value, 0.0, 1.0)).astype(np.uint8)
+            return skins.Image.frombytes("L", (side, side), values.tobytes()).resize((size, size), skins.Image.BICUBIC)
+        except (ValueError, TypeError, FloatingPointError):
+            pass  # a formula numpy cannot take as arrays: the per-pixel loop below gives the same picture
     values = bytearray(side * side)
     for i, noise in enumerate(texture):
         y, x = divmod(i, side)
-        value = fn(x / side, y / side, noise / 255)
+        value = fn(x / side, y / side, noise / 255, math)
         values[i] = round(255 * max(0.0, min(1.0, value)))
     return skins.Image.frombytes("L", (side, side), bytes(values)).resize((size, size), skins.Image.BICUBIC)
 
@@ -103,19 +115,19 @@ def _shards(size, rng):
 def _pattern(preset, size, seed, rng):
     phase = rng.random() * math.tau
     if preset == "aurora-fold":
-        field = _field(size, seed, lambda x, y, n: .51 + .42 * math.sin(36*x + 8*y + 3*math.sin(7*y + phase) + 6*n))
+        field = _field(size, seed, lambda x, y, n, m: .51 + .42 * m.sin(36*x + 8*y + 3*m.sin(7*y + phase) + 6*n))
         colors = ("#10122c", "#292a69", "#4788a0", "#7ee3b2", "#edcae6")
     elif preset == "copper-fault":
-        field = _field(size, seed, lambda x, y, n: n*.26 + .74 * math.exp(-16*abs(math.sin(12*n + 3*x - 3*y + phase))))
+        field = _field(size, seed, lambda x, y, n, m: n*.26 + .74 * m.exp(-16*abs(m.sin(12*n + 3*x - 3*y + phase))))
         colors = ("#111418", "#272c31", "#533523", "#c2764c", "#f4d8a5")
     elif preset == "glacier-contours":
-        field = _field(size, seed, lambda x, y, n: n*.71 + .29 * math.exp(-17*abs(math.sin(29*n + 3*x + phase))))
+        field = _field(size, seed, lambda x, y, n, m: n*.71 + .29 * m.exp(-17*abs(m.sin(29*n + 3*x + phase))))
         colors = ("#122937", "#235568", "#4a8d9a", "#87c7cc", "#edf7e4")
     elif preset == "thermal-bloom":
-        field = _field(size, seed, lambda x, y, n: .52 + .46 * math.cos(13*math.hypot(x-.37, y-.58) + 5*n + phase))
+        field = _field(size, seed, lambda x, y, n, m: .52 + .46 * m.cos(13*m.hypot(x-.37, y-.58) + 5*n + phase))
         colors = ("#151b38", "#46224b", "#962e59", "#d65f42", "#ffc681")
     elif preset == "verdigris-tide":
-        field = _field(size, seed, lambda x, y, n: .5 + .48 * math.tanh(5*(n-.48) + .9*math.sin(16*y - 7*x + phase)))
+        field = _field(size, seed, lambda x, y, n, m: .5 + .48 * m.tanh(5*(n-.48) + .9*m.sin(16*y - 7*x + phase)))
         colors = ("#211d1c", "#735244", "#bf885f", "#356e72", "#91bca6")
     else:
         return _shards(size, rng)

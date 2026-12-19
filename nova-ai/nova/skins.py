@@ -508,11 +508,12 @@ def islands_mask(mesh, w, h):
     _need_pil()
     m = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(m)
-    vt = mesh["vt"]
+    pts = [_uvxy(p, w, h) for p in mesh["vt"]]  # one conversion per UV point instead of three per triangle
+    polygon = d.polygon
     for t in mesh["tris"]:
         if t[3] < 0 or t[4] < 0 or t[5] < 0:
             continue
-        d.polygon([_uvxy(vt[t[3]], w, h), _uvxy(vt[t[4]], w, h), _uvxy(vt[t[5]], w, h)], fill=255)
+        polygon([pts[t[3]], pts[t[4]], pts[t[5]]], fill=255)
     return m
 
 
@@ -523,10 +524,25 @@ def uv_wire(mesh, w, h, color=(255, 138, 31, 200), x0=0.0, y0=0.0, sx=None, sy=N
     sy = h if sy is None else sy
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    vt = mesh["vt"]
-    for a, b in mesh["edges"]:
-        ua, ub = vt[a], vt[b]
-        d.line([(x0 + ua[0] * sx, y0 + (1 - ua[1]) * sy), (x0 + ub[0] * sx, y0 + (1 - ub[1]) * sy)], fill=color)
+    pts = [(x0 + u * sx, y0 + (1 - v) * sy) for u, v in mesh["vt"]]  # one conversion per UV point, not two per edge
+    edges = mesh["edges"]
+    whole = x0 >= -2 and y0 >= -2 and x0 + sx <= w + 2 and y0 + sy <= h + 2  # the whole 0..1 layout is in view
+    if np is not None and not whole and len(edges) > 4000 and len(pts) > 1:
+        # A zoomed view shows a small part of the layout: skip edges that lie wholly outside the image (they draw
+        # nothing; 2 px slack for line width and rounding). Same pixels, far fewer Python calls.
+        try:
+            xy = np.asarray(pts, dtype=np.float64)
+            ed = np.asarray(edges, dtype=np.int64)
+            ax, ay, bx, by = xy[ed[:, 0], 0], xy[ed[:, 0], 1], xy[ed[:, 1], 0], xy[ed[:, 1], 1]
+            keep = ((np.maximum(ax, bx) >= -2) & (np.minimum(ax, bx) <= w + 2) &
+                    (np.maximum(ay, by) >= -2) & (np.minimum(ay, by) <= h + 2))
+            if not keep.all():
+                edges = ed[keep].tolist()
+        except (ValueError, IndexError, TypeError):
+            edges = mesh["edges"]
+    line = d.line
+    for a, b in edges:
+        line([pts[a], pts[b]], fill=color)
     return img
 
 
@@ -1463,6 +1479,65 @@ def _hue_rotate(col, angle):
     return np.concatenate([nr, ng, nb], axis=1)
 
 
+def drag_scale_after(scale, frame_ms):
+    """Next size factor (0.4 to 1.0) for the 3D frames drawn while dragging, from how long the last frame took:
+    over 60 ms shrink by 20%, under 30 ms grow by 10%, otherwise keep."""
+    if frame_ms is None:
+        return scale
+    if frame_ms > 60:
+        return round(max(0.4, scale * 0.8), 3)
+    if frame_ms < 30:
+        return round(min(1.0, scale * 1.1), 3)
+    return scale
+
+
+def _span_pixels(idx, x0, x1, x2, y0, y1, y2, xmin, xmax, ymin, ymax):
+    """Candidate pixels (tri, px, py) of the triangles `idx`: for each pixel row of a triangle's box only the
+    columns the triangle can reach (its horizontal extent around the row, with a margin that covers the inside
+    test's tolerance), in the same order as walking the whole box, so the picked pixels are identical to testing
+    every pixel of the box but far fewer are generated."""
+    rows = ymax[idx] - ymin[idx] + 1
+    nrows = int(rows.sum())
+    rtri = np.repeat(idx, rows)
+    first = np.repeat(np.cumsum(rows) - rows, rows)
+    py = ymin[rtri] + (np.arange(nrows, dtype=np.int64) - first)
+    ext = np.maximum(np.maximum(np.maximum(x0, x1), x2) - np.minimum(np.minimum(x0, x1), x2),
+                     np.maximum(np.maximum(y0, y1), y2) - np.minimum(np.minimum(y0, y1), y2))
+    m = (0.3 + 2e-4 * ext)[rtri]  # slack in pixels: the inside test accepts barycentric weights down to -1e-4
+    s0, s1 = py + (0.5 - m), py + (0.5 + m)
+    lo = np.full(nrows, np.inf)
+    hi = np.full(nrows, -np.inf)
+    xs, ys = (x0[rtri], x1[rtri], x2[rtri]), (y0[rtri], y1[rtri], y2[rtri])
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        xa, xb, ya, yb = xs[i], xs[j], ys[i], ys[j]
+        dy = yb - ya
+        flat = np.abs(dy) < 1e-9
+        inv = 1.0 / np.where(flat, 1.0, dy)
+        t0, t1 = (s0 - ya) * inv, (s1 - ya) * inv
+        ta = np.clip(np.where(flat, 0.0, np.minimum(t0, t1)), 0.0, 1.0)
+        tb = np.clip(np.where(flat, 1.0, np.maximum(t0, t1)), 0.0, 1.0)
+        hit = np.where(flat, (ya >= s0) & (ya <= s1), (np.maximum(t0, t1) >= 0.0) & (np.minimum(t0, t1) <= 1.0))
+        xa_ = xa + ta * (xb - xa)
+        xb_ = xa + tb * (xb - xa)
+        lo = np.where(hit, np.minimum(lo, np.minimum(xa_, xb_)), lo)
+        hi = np.where(hit, np.maximum(hi, np.maximum(xa_, xb_)), hi)
+    ok = np.isfinite(lo) & np.isfinite(hi)
+    lo = np.where(ok, lo, 0.0)
+    hi = np.where(ok, hi, -1.0)
+    # pixel centres are at px + 0.5; keep the box limits as before
+    pl = np.maximum(np.ceil(lo - 0.5 - m).astype(np.int64), xmin[rtri])
+    ph = np.minimum(np.floor(hi - 0.5 + m).astype(np.int64), xmax[rtri])
+    cnt = np.where(ok, np.maximum(ph - pl + 1, 0), 0)
+    total = int(cnt.sum())
+    if total == 0:
+        return rtri[:0], rtri[:0], rtri[:0]
+    tri = np.repeat(rtri, cnt)
+    pyy = np.repeat(py, cnt)
+    start = np.repeat(np.cumsum(cnt) - cnt, cnt)
+    px = np.repeat(pl, cnt) + (np.arange(total, dtype=np.int64) - start)
+    return tri, px, pyy
+
+
 def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=None, pearl_scale=0.0, cull=False):
     """Orthographic z-buffered render with a PIL RGB texture or reusable HxWx3 float RGB array and simple shading, fully
     vectorized with numpy. Returns a PIL RGB image.
@@ -1517,11 +1592,9 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=N
         keep = cnt <= np.percentile(cnt, 99)
         idx, cnt = idx[keep], cnt[keep]
         total = int(cnt.sum())
-    tri = np.repeat(idx, cnt)
-    start = np.repeat(np.cumsum(cnt) - cnt, cnt)
-    local = np.arange(total, dtype=np.int64) - start
-    px = xmin[tri] + local % bw[tri]
-    py = ymin[tri] + local // bw[tri]
+    tri, px, py = _span_pixels(idx, x0, x1, x2, y0, y1, y2, xmin, xmax, ymin, ymax)
+    if tri.size == 0:
+        return Image.fromarray(out, "RGB")
     fx, fy = px.astype(np.float32) + 0.5, py.astype(np.float32) + 0.5
     a = area[tri]
     w0 = ((x1[tri] - fx) * (y2[tri] - fy) - (x2[tri] - fx) * (y1[tri] - fy)) / a

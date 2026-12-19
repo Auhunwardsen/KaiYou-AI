@@ -14,7 +14,9 @@ import ctypes
 import os
 import subprocess
 import sys
+import threading
 import time
+from collections import deque
 
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
@@ -80,36 +82,139 @@ def _ft(x):
     return (x.hi << 32) | x.lo
 
 
-def cpu_percent(sample=0.4):
-    if not IS_WIN:
+def _cpu_counters():
+    """(total, idle) CPU time counters of the whole machine, or None where they cannot be read cheaply."""
+    if IS_WIN:
         try:
-            def read():
-                with open("/proc/stat") as f:
-                    v = list(map(int, f.readline().split()[1:]))
-                return sum(v), v[3] + (v[4] if len(v) > 4 else 0)
-            t1, i1 = read()
-            time.sleep(sample)
-            t2, i2 = read()
-            return 100.0 * (1 - (i2 - i1) / max(1, t2 - t1))
+            idle, kern, user = _FT(), _FT(), _FT()
+            ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
+            return _ft(kern) + _ft(user), _ft(idle)  # kernel time includes idle
         except Exception:
-            return 0.0
+            return None
     try:
-        idle, kern, user = _FT(), _FT(), _FT()
-        g = ctypes.windll.kernel32.GetSystemTimes
-        g(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
-        a = (_ft(idle), _ft(kern), _ft(user))
-        time.sleep(sample)
-        g(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user))
-        b = (_ft(idle), _ft(kern), _ft(user))
-        total = (b[1] - a[1]) + (b[2] - a[2])  # kernel time includes idle
-        return 100.0 * (1 - (b[0] - a[0]) / max(1, total))
+        with open("/proc/stat") as f:
+            v = list(map(int, f.readline().split()[1:]))
+        return sum(v), v[3] + (v[4] if len(v) > 4 else 0)
     except Exception:
+        return None
+
+
+def _cpu_delta_percent(a, b):
+    return 100.0 * (1 - (b[1] - a[1]) / max(1, b[0] - a[0]))
+
+
+def cpu_percent(sample=0.4):
+    """CPU load 0-100 over a blocking sample of `sample` seconds (0.0 when it cannot be read)."""
+    a = _cpu_counters()
+    if a is None:
         return 0.0
+    time.sleep(sample)
+    b = _cpu_counters()
+    return 0.0 if b is None else _cpu_delta_percent(a, b)
+
+
+CPU_SAMPLE_EVERY = 1.0    # seconds between background readings (two counter reads, no process spawn)
+CPU_MAX_AGE = 3.0         # a reading older than this is never trusted
+CPU_SAMPLER_IDLE = 120.0  # the sampler thread ends when nobody asked for this long
+_cpu_state = {"thread": None, "samples": deque(maxlen=3), "t": 0.0, "asked": 0.0}
+_cpu_lock = threading.Lock()
+
+
+def _cpu_sampler():
+    prev = _cpu_counters()
+    while prev is not None:
+        time.sleep(CPU_SAMPLE_EVERY)
+        now = _cpu_counters()
+        t = time.monotonic()
+        if now is None:
+            break
+        with _cpu_lock:
+            _cpu_state["samples"].append(_cpu_delta_percent(prev, now))
+            _cpu_state["t"] = t
+            if t - _cpu_state["asked"] > CPU_SAMPLER_IDLE:
+                _cpu_state["thread"] = None
+                return
+        prev = now
+    with _cpu_lock:
+        _cpu_state["thread"] = None
+        _cpu_state["samples"].clear()
+
+
+def cpu_percent_recent():
+    """CPU load without blocking: the busiest of the last three one-second readings of a tiny background sampler
+    (started on first use, ends itself when unused). A reading older than CPU_MAX_AGE is never used; then this
+    falls back to a fresh blocking cpu_percent(), so a stale value cannot let work start under load."""
+    now = time.monotonic()
+    with _cpu_lock:
+        _cpu_state["asked"] = now
+        fresh = now - _cpu_state["t"] <= CPU_MAX_AGE and len(_cpu_state["samples"]) >= 2
+        val = max(_cpu_state["samples"]) if fresh else None
+        if _cpu_state["thread"] is None and _cpu_counters() is not None:
+            th = threading.Thread(target=_cpu_sampler, name="kaiyou-cpu-sampler", daemon=True)
+            _cpu_state.update(thread=th, t=0.0)
+            _cpu_state["samples"].clear()
+            th.start()
+    return val if val is not None else cpu_percent()
+
+
+POWER_SUPPLY_DIR = "/sys/class/power_supply"
+_battery_cache = {"t": None, "val": False}
+
+
+def linux_on_battery(root=POWER_SUPPLY_DIR):
+    """True when a battery is discharging and no mains supply is online (sysfs; no process, a few tiny reads).
+    False when unsure: desktops have no battery, odd layouts are ignored."""
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return False
+    discharging, mains = False, False
+    for name in names:
+        def read(key, name=name):
+            try:
+                with open(os.path.join(root, name, key), encoding="utf-8", errors="ignore") as f:
+                    return f.read().strip()
+            except OSError:
+                return ""
+        kind = read("type").lower()
+        if kind == "battery":
+            if read("status").lower() == "discharging":
+                discharging = True
+        elif kind in ("mains", "usb", "ups") and read("online") == "1":
+            mains = True
+    return discharging and not mains
+
+
+def parse_pmset_batt(text):
+    """True for `pmset -g batt` output that says the Mac draws from the battery, False for AC, None if unclear."""
+    low = (text or "").lower()
+    if "drawing from 'battery power'" in low:
+        return True
+    if "drawing from 'ac power'" in low or "drawing from 'ups power'" in low:
+        return False
+    return None
+
+
+def _mac_on_battery(max_age=30.0):
+    """macOS: `pmset -g batt` (ships with the system), asked at most every max_age seconds."""
+    now = time.monotonic()
+    if _battery_cache["t"] is not None and now - _battery_cache["t"] < max_age:
+        return _battery_cache["val"]
+    val = False
+    try:
+        out = subprocess.run(["pmset", "-g", "batt"], capture_output=True, text=True, timeout=3).stdout
+        val = bool(parse_pmset_batt(out))
+    except Exception:
+        val = False
+    _battery_cache.update(t=now, val=val)
+    return val
 
 
 def on_battery():
+    if sys.platform == "darwin":
+        return _mac_on_battery()
     if not IS_WIN:
-        return False
+        return linux_on_battery() if sys.platform.startswith("linux") else False
     try:
         class SPS(ctypes.Structure):
             _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
@@ -258,9 +363,84 @@ class _MONITORINFO(ctypes.Structure):
 SHELL_PROGRAMS = {"explorer.exe", "shellexperiencehost.exe", "startmenuexperiencehost.exe", "searchhost.exe"}
 
 
+def x11_state_is_fullscreen(text):
+    """True when `xprop _NET_WM_STATE` output lists _NET_WM_STATE_FULLSCREEN."""
+    if not isinstance(text, str):
+        return False
+    for line in text.splitlines():
+        if line.startswith("_NET_WM_STATE") and "=" in line:
+            if "_NET_WM_STATE_FULLSCREEN" in [a.strip() for a in line.split("=", 1)[1].split(",")]:
+                return True
+    return False
+
+
+def parse_xprop_window(text):
+    """(window id or None) from `xprop -root _NET_ACTIVE_WINDOW` output ('window id # 0x3a00007')."""
+    if isinstance(text, str) and "#" in text:
+        wid = text.rsplit("#", 1)[1].strip().split(",")[0].strip()
+        if wid.startswith("0x") and int(wid, 16) != 0:
+            return wid
+    return None
+
+
+_x11_cache = {"t": None, "val": None}
+
+
+def _xprop(args):
+    return subprocess.run(["xprop"] + args, capture_output=True, text=True, timeout=1.5).stdout
+
+
+def x11_fullscreen_app(max_age=3.0, run=None):
+    """Linux X11: name of the program whose active window has _NET_WM_STATE_FULLSCREEN, or None (also None when
+    unsure: no DISPLAY, no xprop, Wayland-only session, any error). Two short xprop calls at most every max_age
+    seconds, so it is cheap to poll. `run` replaces the xprop call in tests."""
+    now = time.monotonic()
+    use_cache = run is None
+    if use_cache and _x11_cache["t"] is not None and now - _x11_cache["t"] < max_age:
+        return _x11_cache["val"]
+    val = None
+    try:
+        if run is None:
+            import shutil
+            if not os.environ.get("DISPLAY") or not shutil.which("xprop"):
+                raise OSError("no X11")
+            run = _xprop
+        wid = parse_xprop_window(run(["-root", "_NET_ACTIVE_WINDOW"]))
+        if wid:
+            info = run(["-id", wid, "_NET_WM_STATE", "_NET_WM_PID", "WM_CLASS"])
+            if x11_state_is_fullscreen(info):
+                pid, cls = None, ""
+                for line in info.splitlines():
+                    if line.startswith("_NET_WM_PID") and "=" in line:
+                        try:
+                            pid = int(line.split("=", 1)[1].strip())
+                        except ValueError:
+                            pass
+                    elif line.startswith("WM_CLASS") and "=" in line:
+                        parts = [x.strip().strip('"') for x in line.split("=", 1)[1].split(",")]
+                        cls = parts[-1] if parts else ""
+                if pid != os.getpid():
+                    name = ""
+                    try:
+                        import psutil
+                        name = psutil.Process(pid).name() if pid else ""
+                    except Exception:
+                        pass
+                    val = name or cls or "a fullscreen app"
+    except Exception:
+        val = None
+    if use_cache:
+        _x11_cache.update(t=now, val=val)
+    return val
+
+
 def fullscreen_app():
     """Name of the program whose borderless window fills its whole monitor (most games, fullscreen video), or None.
-    Catches borderless-windowed games that Windows' own fullscreen state misses. Cheap: no subprocess."""
+    Catches borderless-windowed games that Windows' own fullscreen state misses. Cheap: no subprocess on Windows,
+    two short xprop calls every few seconds on Linux X11. macOS has no safe cheap check without extra permission
+    prompts, so it answers None there."""
+    if sys.platform.startswith("linux"):
+        return x11_fullscreen_app()
     if not IS_WIN:
         return None
     try:
@@ -337,7 +517,7 @@ def ok_to_work(allow_with_audio=False, cache_seconds=30, check_gpu=True):
         if app:
             val = (False, f"waiting - {app} is open (protecting your audio)")
         else:
-            cpu = cpu_percent()
+            cpu = cpu_percent_recent()
             gpu = gpu_percent(cache_seconds) if check_gpu else None
             if cpu > CPU_BUSY:
                 val = (False, f"waiting - CPU busy ({cpu:.0f}%)")

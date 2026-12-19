@@ -232,6 +232,37 @@ def _sha(path):
         return None
 
 
+RACY_NS = 3 * 10**9  # a file changed less than this long before we hashed it is never trusted from the cache
+_hash_cache = {}     # path -> ((size, mtime_ns, ctime_ns, inode), digest)
+_hash_lock = threading.Lock()
+
+
+def _file_digest(path):
+    """sha256 of one file, re-read only when its size, modified time, changed/created time or file id differ from
+    the last time it was hashed. A hash taken while the file may still change within the timestamp resolution
+    (modified less than RACY_NS before the hash, or in the future) is not kept, so two edits with the same size
+    inside one timestamp tick can never hide behind an old hash."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return None
+    key = (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino)
+    with _hash_lock:
+        hit = _hash_cache.get(path)
+    if hit and hit[0] == key:
+        return hit[1]
+    digest = _sha(path)
+    if digest is not None and time.time_ns() - st.st_mtime_ns > RACY_NS:
+        with _hash_lock:
+            _hash_cache[path] = (key, digest)
+            if len(_hash_cache) > 5000:
+                _hash_cache.clear()
+    elif hit:
+        with _hash_lock:
+            _hash_cache.pop(path, None)
+    return digest
+
+
 def tree_hash(base=APP_ROOT):
     h = hashlib.sha256()
     for d in ("nova", "tests"):
@@ -241,8 +272,45 @@ def tree_hash(base=APP_ROOT):
                 if f.endswith(".py"):
                     p = os.path.join(r, f)
                     h.update(os.path.relpath(p, base).replace("\\", "/").encode())
-                    h.update((_sha(p) or "").encode())
+                    h.update((_file_digest(p) or "").encode())
     return h.hexdigest()[:16]
+
+
+def tests_for_changed(changed, app_dir):
+    """Sorted "tests/test_x.py" names whose source imports one of the changed nova/<module>.py files.
+    A changed tests/test_x.py file counts for itself. Empty list when nothing matches (the full suite still runs)."""
+    mods, own = set(), set()
+    for path in changed or []:
+        parts = str(path).replace("\\", "/").split("/")
+        if len(parts) == 2 and parts[0] == "nova" and parts[1].endswith(".py") and parts[1] != "__init__.py":
+            mods.add(parts[1][:-3])
+        elif len(parts) == 2 and parts[0] == "tests" and parts[1].startswith("test_") and parts[1].endswith(".py"):
+            own.add(parts[1])
+    tests_dir = os.path.join(app_dir, "tests")
+    try:
+        names = os.listdir(tests_dir)
+    except OSError:
+        return []
+    found = set()
+    for name in names:
+        if not (name.startswith("test_") and name.endswith(".py")):
+            continue
+        if name in own:
+            found.add(name)
+            continue
+        if not mods:
+            continue
+        try:
+            with open(os.path.join(tests_dir, name), encoding="utf-8", errors="ignore") as f:
+                text = f.read()
+        except OSError:
+            continue
+        imported = " ".join(re.findall(r"^[ \t]*from\s+nova\s+import\s+(\([^)]*\)|[^\n]*)", text, re.M))
+        for mod in mods:
+            if re.search(r"\bnova\." + re.escape(mod) + r"\b", text) or re.search(r"\b" + re.escape(mod) + r"\b", imported):
+                found.add(name)
+                break
+    return sorted("tests/" + n for n in found)
 
 
 def _excerpt(stage, rel, line=None, radius=70, whole_limit=24000):
@@ -444,9 +512,11 @@ def _kill_tree(proc):
         pass
 
 
-def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
+def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None, targets=None):
     """{"ran","ok","failed":[ids],"summary"} for the app copy at `app_dir` (separate low-priority process).
-    `stop_check()` is polled every few seconds; when it returns a reason the run is killed (failed == ["stopped"])."""
+    `stop_check()` is polled every few seconds; when it returns a reason the run is killed (failed == ["stopped"]).
+    `targets` (list of test files) runs only those files; the result then says "targeted": True and never counts
+    as a full run."""
     python = sys.executable
     if os.path.basename(python).lower() == "pythonw.exe":
         alt = os.path.join(os.path.dirname(python), "python.exe")
@@ -458,8 +528,8 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
         cmd = [python, "-c", "import sys; sys.path.insert(0, '.'); import nova.commands, nova.service; print('import ok')"]
         mode = "import check (pytest not available)"
     else:
-        cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE", "tests"]
-        mode = "test suite"
+        cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE"] + (list(targets) if targets else ["tests"])
+        mode = "targeted tests" if targets else "test suite"
     try:
         proc = subprocess.Popen(cmd, cwd=app_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW | BELOW_NORMAL,
@@ -490,7 +560,26 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
     if failed or code != 0:  # the part of pytest's report that explains the failures (fed back to the model on retry)
         marks = [i for i in (out.find("= ERRORS ="), out.find("= FAILURES =")) if i >= 0]
         detail = (out[min(marks):] if marks else out)[-3500:]
-    return {"ran": mode, "ok": code == 0, "failed": failed, "summary": tail[0][:200], "detail": detail}
+    return {"ran": mode, "ok": code == 0, "failed": failed, "summary": tail[0][:200], "detail": detail,
+            "code": code, "targeted": bool(targets)}
+
+
+def run_tests_for_change(stage, changed, base, stop_check=None):
+    """Test a change: first only the test files that import the changed modules (a quick fail saves CPU), then
+    ALWAYS the full suite. The quick run only ever stops a run early; a passing quick run proves nothing and the
+    verdict comes from the full suite. A quick failure that is also failing in the unchanged app is not a reason
+    to stop (the full suite decides). An early stop returns {"partial": True, "ok": False}, which judge() refuses."""
+    targets = tests_for_changed(changed, stage)
+    if targets:
+        quick = run_tests(stage, stop_check=stop_check, targets=targets)
+        if "stopped" in quick.get("failed", []):
+            return quick
+        new = set(quick.get("failed") or []) - set(base.get("failed") or [])
+        if not quick["ok"] and quick.get("code") != 5 and (new or not quick.get("failed")):
+            quick["partial"] = True
+            quick["summary"] = "tests of the changed modules fail: " + (quick.get("summary") or "")
+            return quick
+    return run_tests(stage, stop_check=stop_check)
 
 
 def baseline(force=False):
@@ -515,6 +604,8 @@ def baseline(force=False):
 
 def judge(base, cand):
     """Ready only if nothing new breaks, and, when the unchanged app already fails tests, at least one is fixed."""
+    if cand.get("partial") or cand.get("targeted"):
+        return False, cand.get("summary") or "only part of the tests ran"  # only a full run can accept a change
     if "timeout" in cand.get("failed", []):
         return False, cand.get("summary") or "tests timed out"
     before, after = set(base.get("failed") or []), set(cand.get("failed") or [])
@@ -569,7 +660,7 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
         while True:
             _state["step"] = "testing the new version" + (f" (retry {rounds})" if rounds else "")
             _check_busy()
-            result = run_tests(stage, stop_check=_user_busy)
+            result = run_tests_for_change(stage, changed, base, stop_check=_user_busy)
             if "stopped" in result.get("failed", []):
                 raise _Stopped(result["summary"][len("stopped: "):])
             ok, verdict = judge(base, result)

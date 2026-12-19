@@ -1,3 +1,4 @@
+import os
 import sys
 import types
 
@@ -60,3 +61,53 @@ def test_windows_overlays_are_not_a_fullscreen_app(monkeypatch, name, want):
     monkeypatch.setattr(polite.ctypes, "windll", types.SimpleNamespace(user32=User32()))
     monkeypatch.setattr(psutil, "Process", lambda pid: types.SimpleNamespace(name=lambda: name))
     assert polite.fullscreen_app() == want
+
+
+def test_x11_state_is_fullscreen():
+    assert polite.x11_state_is_fullscreen("_NET_WM_STATE(ATOM) = _NET_WM_STATE_FULLSCREEN")
+    assert polite.x11_state_is_fullscreen("_NET_WM_STATE(ATOM) = _NET_WM_STATE_ABOVE, _NET_WM_STATE_FULLSCREEN")
+    assert not polite.x11_state_is_fullscreen("_NET_WM_STATE(ATOM) = _NET_WM_STATE_MAXIMIZED_VERT")
+    assert not polite.x11_state_is_fullscreen("_NET_WM_STATE:  not found.")
+    assert not polite.x11_state_is_fullscreen(None)
+
+
+def _fake_xprop(active, info):
+    def run(args):
+        if args[0] == "-root":
+            return active
+        return info
+    return run
+
+
+def test_x11_fullscreen_app_names_the_game(monkeypatch):
+    import psutil
+    monkeypatch.setattr(psutil, "Process", lambda pid: types.SimpleNamespace(name=lambda: "game"))
+    info = ('_NET_WM_STATE(ATOM) = _NET_WM_STATE_FULLSCREEN\n_NET_WM_PID(CARDINAL) = 4242\n'
+            'WM_CLASS(STRING) = "game", "Game"\n')
+    run = _fake_xprop("_NET_ACTIVE_WINDOW(WINDOW): window id # 0x3a00007\n", info)
+    assert polite.x11_fullscreen_app(run=run) == "game"
+
+
+def test_x11_fullscreen_app_is_none_when_unsure(monkeypatch):
+    info = '_NET_WM_STATE(ATOM) = _NET_WM_STATE_FULLSCREEN\n_NET_WM_PID(CARDINAL) = %d\n' % os.getpid()
+    ok = "_NET_ACTIVE_WINDOW(WINDOW): window id # 0x3a00007\n"
+    assert polite.x11_fullscreen_app(run=_fake_xprop(ok, info)) is None  # our own window
+    assert polite.x11_fullscreen_app(run=_fake_xprop("_NET_ACTIVE_WINDOW(WINDOW): window id # 0x0\n", info)) is None
+    assert polite.x11_fullscreen_app(run=_fake_xprop("garbage", info)) is None
+    assert polite.x11_fullscreen_app(run=_fake_xprop(ok, "_NET_WM_STATE(ATOM) = _NET_WM_STATE_ABOVE\n")) is None
+
+    def boom(args):
+        raise OSError("no xprop")
+    assert polite.x11_fullscreen_app(run=boom) is None
+    monkeypatch.delenv("DISPLAY", raising=False)
+    polite._x11_cache.update(t=None, val=None)
+    assert polite.x11_fullscreen_app() is None
+
+
+def test_fullscreen_app_uses_x11_on_linux_and_none_on_mac(monkeypatch):
+    monkeypatch.setattr(polite, "x11_fullscreen_app", lambda *a, **k: "game")
+    monkeypatch.setattr(polite.sys, "platform", "linux")
+    assert polite.fullscreen_app() == "game"
+    monkeypatch.setattr(polite.sys, "platform", "darwin")
+    monkeypatch.setattr(polite, "IS_WIN", False)
+    assert polite.fullscreen_app() is None

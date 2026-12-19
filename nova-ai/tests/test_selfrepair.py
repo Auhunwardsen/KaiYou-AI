@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -256,3 +257,117 @@ def test_build_without_a_test_is_not_ready_and_retries(app):
     selfrepair.run_cycle(ctx_with(FakeLLM([feature])))
     rec = selfrepair.load_index()["attempts"][-1]
     assert rec["state"] == "failed" and "no test" in rec["verdict"]
+
+
+def test_tests_for_changed(tmp_path):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_a.py").write_text("from nova import skins\n", encoding="utf-8")
+    (tests / "test_b.py").write_text("from nova import brain\n", encoding="utf-8")
+    (tests / "test_c.py").write_text("import nova.skinstudio\nfrom nova import (\n    brain,\n    skins,\n)\n", encoding="utf-8")
+    (tests / "test_d.py").write_text("x = 'skins in a word only'\n", encoding="utf-8")
+    (tests / "helper.py").write_text("from nova import skins\n", encoding="utf-8")
+    assert selfrepair.tests_for_changed(["nova/skins.py"], str(tmp_path)) == ["tests/test_a.py", "tests/test_c.py"]
+    assert selfrepair.tests_for_changed(["tests/test_d.py"], str(tmp_path)) == ["tests/test_d.py"]
+    assert selfrepair.tests_for_changed(["nova/skinstudio.py"], str(tmp_path)) == ["tests/test_c.py"]
+    assert selfrepair.tests_for_changed([], str(tmp_path)) == []
+    assert selfrepair.tests_for_changed(["nova/skins.py"], str(tmp_path / "nowhere")) == []
+
+
+def _tree(tmp_path):
+    for d in ("nova", "tests"):
+        (tmp_path / d).mkdir(exist_ok=True)
+    (tmp_path / "nova" / "a.py").write_text("x = 1\n", encoding="utf-8")
+    (tmp_path / "tests" / "test_a.py").write_text("def test_a():\n    pass\n", encoding="utf-8")
+    return str(tmp_path)
+
+
+def _uncached_tree_hash(base):
+    selfrepair._hash_cache.clear()
+    return selfrepair.tree_hash(base)
+
+
+def test_tree_hash_is_unchanged_by_the_cache_and_skips_unchanged_files(tmp_path, monkeypatch):
+    base = _tree(tmp_path)
+    old = time.time() - 3600
+    for p in (tmp_path / "nova" / "a.py", tmp_path / "tests" / "test_a.py"):
+        os.utime(p, (old, old))
+    first = _uncached_tree_hash(base)
+    assert first == selfrepair.tree_hash(base)
+    reads = []
+    real = selfrepair._sha
+    monkeypatch.setattr(selfrepair, "_sha", lambda p: reads.append(p) or real(p))
+    assert selfrepair.tree_hash(base) == first
+    assert reads == []  # old, unchanged files are not read again
+
+
+def test_tree_hash_sees_a_same_size_edit_made_right_after_hashing(tmp_path):
+    base = _tree(tmp_path)
+    target = tmp_path / "nova" / "a.py"
+    before = _uncached_tree_hash(base)
+    target.write_text("x = 2\n", encoding="utf-8")  # same size, new file well inside one timestamp tick
+    stat = os.stat(target)
+    assert selfrepair.tree_hash(base) != before
+    target.write_text("x = 3\n", encoding="utf-8")
+    os.utime(target, ns=(stat.st_atime_ns, stat.st_mtime_ns))  # same size AND same modified time
+    assert selfrepair.tree_hash(base) == _uncached_tree_hash(base)  # fresh files are never trusted from the cache
+    assert selfrepair.tree_hash(base) != before
+
+
+def test_tree_hash_sees_size_and_new_files(tmp_path):
+    base = _tree(tmp_path)
+    old = time.time() - 3600
+    for p in (tmp_path / "nova" / "a.py", tmp_path / "tests" / "test_a.py"):
+        os.utime(p, (old, old))
+    before = _uncached_tree_hash(base)
+    (tmp_path / "nova" / "a.py").write_text("x = 11\n", encoding="utf-8")
+    os.utime(tmp_path / "nova" / "a.py", (old, old))  # same time, other size
+    after = selfrepair.tree_hash(base)
+    assert after != before and after == _uncached_tree_hash(base)
+    (tmp_path / "nova" / "b.py").write_text("", encoding="utf-8")
+    assert selfrepair.tree_hash(base) != after
+
+
+def _quick_result(ok, failed, code=None):
+    return {"ran": "t", "ok": ok, "failed": failed, "summary": "s", "detail": "", "code": 0 if ok else (code or 1)}
+
+
+def _staged(monkeypatch, tmp_path, quick, base_failed=()):
+    (tmp_path / "tests").mkdir(exist_ok=True)
+    (tmp_path / "tests" / "test_a.py").write_text("from nova import skins\n", encoding="utf-8")
+    calls = []
+
+    def fake(stage, timeout=None, stop_check=None, targets=None):
+        calls.append(targets)
+        return quick if targets else _quick_result(True, [])
+
+    monkeypatch.setattr(selfrepair, "run_tests", fake)
+    res = selfrepair.run_tests_for_change(str(tmp_path), ["nova/skins.py"], {"failed": list(base_failed)})
+    return res, calls
+
+
+def test_a_quick_failure_stops_before_the_full_suite_and_is_never_accepted(monkeypatch, tmp_path):
+    res, calls = _staged(monkeypatch, tmp_path, _quick_result(False, ["tests/test_a.py::test_new"]))
+    assert calls == [["tests/test_a.py"]]  # the full suite did not run
+    assert res["partial"] and not res["ok"]
+    ok, why = selfrepair.judge({"ok": True, "failed": []}, res)
+    assert not ok
+    ok, _ = selfrepair.judge({"ok": False, "failed": ["tests/test_a.py::test_old", "tests/test_z.py::t"]},
+                             dict(_quick_result(False, ["tests/test_a.py::test_old"]), targeted=True))
+    assert not ok  # a targeted run that fails only part of the old failures must not look like a fix
+
+
+def test_a_passing_quick_run_still_needs_the_full_suite(monkeypatch, tmp_path):
+    res, calls = _staged(monkeypatch, tmp_path, _quick_result(True, []))
+    assert calls == [["tests/test_a.py"], None] and res["ok"] and not res.get("targeted")
+
+
+def test_quick_failure_already_failing_in_the_unchanged_app_runs_the_full_suite(monkeypatch, tmp_path):
+    res, calls = _staged(monkeypatch, tmp_path, _quick_result(False, ["tests/test_a.py::test_old"]),
+                         base_failed=["tests/test_a.py::test_old"])
+    assert calls == [["tests/test_a.py"], None]
+
+
+def test_no_tests_collected_does_not_stop_the_run(monkeypatch, tmp_path):
+    res, calls = _staged(monkeypatch, tmp_path, _quick_result(False, [], code=5))
+    assert calls == [["tests/test_a.py"], None]
