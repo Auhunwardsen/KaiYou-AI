@@ -315,11 +315,19 @@
     },
     {
       "id": "rebuild-candidate-zips",
-      "status": "queued",
-      "detail": "Ollama installed and /model setup verified live (tool calls, 32K on GPU). Remaining: package.py --candidate and launch the Hub GUI once.",
+      "status": "done",
+      "detail": "Rebuilt from f2e57e7 (self-repair retries, gaming-first, keep_alive 10m); headless 419 passed",
       "title": "Rebuild candidate ZIPs and verify with real Ollama",
       "owner": "Release",
-      "updated": "2026-12-18T22:32:39Z"
+      "updated": "2026-12-19T00:26:19Z"
+    },
+    {
+      "id": "gaming-first",
+      "status": "done",
+      "detail": "Borderless fullscreen detection, self-repair stops on game start, keep_alive 10m (0a16835)",
+      "title": "Gaming-first background work",
+      "owner": "Claude",
+      "updated": "2026-12-19T00:26:28Z"
     }
   ]
 }
