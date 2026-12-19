@@ -4,6 +4,14 @@ KaiYou reads this guide (it is indexed with the other guides) so it can answer q
 correctly. Keep it short and current: when a feature, rule or concept changes, change this file in the same
 commit. Say clearly what is built and tested, what is built but untested, and what is only planned.
 
+## Local agent reviews
+
+Use `/team run research,testing | How should I check a mix for clipping?` to queue two local reviews and a supervisor summary. Use `/team status` for the latest plan, `/team status <id>` for an older one and `/team cancel <id>` to stop work. Open `/team` for role names.
+
+Plans start on request. Up to 15 unfinished tasks share four worker slots and one model lease per running service. Chat takes priority between calls. Workers may consult local Knowledge. Reviews are suggestions and cannot change files. Objectives and results stay under the profile in data/agent_tasks.json. A restart preserves results and marks unfinished tasks interrupted.
+
+Tested on Windows with local Ollama. Shared project and asset formats are defined and tested with fixtures. Live exchange between apps remains planned.
+
 ## Who I am
 - A free, private, offline desktop assistant for anyone. I run on the user's own PC with a local model
   (Ollama). Nothing the user tells me leaves the PC unless they ask for a web lookup.

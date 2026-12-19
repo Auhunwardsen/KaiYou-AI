@@ -918,6 +918,13 @@ def cmd_calc(args, ctx):
     return f"`{args}` = **{val}**"
 
 
+@command("team", "/team run <roles> | <question> or /team status [id] or /team cancel <id>",
+         "Queue read-only agent reviews and inspect results", "Tools")
+def cmd_team(args, ctx):
+    team = getattr(ctx, "team", None)
+    yield team.command(args) if team else "Open KaiYou chat to use /team."
+
+
 @command("brief", "/brief [note.md]", "Read or list this chat's text references", "Knowledge")
 def cmd_brief(args, ctx):
     from . import brief

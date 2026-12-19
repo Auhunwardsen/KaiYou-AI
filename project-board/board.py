@@ -144,7 +144,7 @@ def publish_overview(path, board):
             if task["status"] == state:
                 rows.append("| " + " | ".join(field(task[k]) for k in ("title", "owner", "detail", "updated")) + " |")
         rows.append("")
-    with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=".status-", encoding="utf8", delete=False) as out:
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, prefix=".status-", encoding="utf8", newline="\n", delete=False) as out:
         tmp = Path(out.name)
         out.write("\n".join(rows))
     try:

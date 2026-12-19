@@ -167,7 +167,7 @@ def _make_jpeg_with_gps(path):
     ex[271] = "Canon"
     ex[272] = "EOS"
     ex[274] = 6
-    ex.get_ifd(0x8825)[2] = (41.0, 30.0, 0.0)
+    ex[0x8825] = {2: (41.0, 30.0, 0.0)}  # Older Pillow returns a detached dict for a missing IFD.
     im.save(path, quality=90, exif=ex)
 
 

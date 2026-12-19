@@ -2,14 +2,26 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**56 of 56 completed** · 0 running · 0 blocked · 0 queued
+**62 of 63 completed** · 1 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
+
+## Running
+
+| Task | Owner | Latest report | Updated UTC |
+| --- | --- | --- | --- |
+| Windows regression checks and handoff | Codex | Windows recovery test fixed. Running full suite and checking Git tree integrity before promotion. | 2026-12-19T22:55:49Z |
 
 ## Done
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Cross-platform CI | Sol 4 | CI workflow added for 3.12, 3.13 and optional 3.14. Corrected Linux path handling and GPS fixture. Focused WSL rerun passed. | 2026-12-19T22:55:49Z |
+| Command routing regression | Sol 5 | 1470 parse and registry cases passed without invoking handlers. | 2026-12-19T22:51:12Z |
+| Real model answer checks | Sol 2 | Two paired local Ollama runs. Reference checks 0/2 to 2/2. Formatting and tool compliance vary. | 2026-12-19T22:51:11Z |
+| Connect native agent supervisor | Codex | Research, testing and supervisor each returned 42 for 17+25 on real local Ollama. 39 tests passed. | 2026-12-19T22:51:11Z |
+| Shared project and asset formats | Sol 1 | T-07 contract definitions and exchange fixtures passed 25 tests. App adoption still pending. | 2026-12-19T22:49:22Z |
+| Focus and retry corrections | Sol 3 | 19 tests passed for concurrent focus updates and malformed results. | 2026-12-19T22:49:22Z |
 | Repair and verify Live self-learning | Codex | 17 articles indexed, 4 automatically. Local model cited a scheduled article. 4 other requests rate-limited. Suite 870 passed, 23 skipped. Final 14 checks passed. | 2026-12-19T21:03:15Z |
 | Windows verification | Codex | 852 passed and 22 skipped in isolated suite. 25 focused tests passed after integration. Windows Hub relaunched into Project Monitor. | 2026-12-19T20:41:58Z |
 | Native command menu | Codex | Windows Hub menu opened Project Monitor directly. Dynamic menu rebuilt twice with stable counts. | 2026-12-19T20:40:24Z |

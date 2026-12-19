@@ -892,7 +892,11 @@ class SkinStudio:
         except Exception as e:
             self._status(f"Could not open {path}: {e}")
             return
-        note = self._offer_recovery(doc, folder)
+        try:
+            note = self._offer_recovery(doc, folder)
+        except OSError as exc:
+            self._status(f"Could not reset recovery history. Close other project windows and retry. {exc}")
+            return
         if note is not None:
             doc = note[0]
         self._set_doc(doc, folder)
@@ -924,11 +928,9 @@ class SkinStudio:
             msg = f"Recovered {info['applied']} of {info['found']} unsaved edit(s) in {new.get('name', 'project')}."
             skip = sk.describe_skipped(info["skipped"])
             return new, (msg + " " + skip).strip()
-        try:
-            from nova import editlog
-            editlog.Journal(sk.journal_path(folder)).compact()
-        except Exception:
-            pass
+        from nova import editlog
+        if not editlog.Journal(sk.journal_path(folder)).compact():
+            raise OSError("The journal is locked or the folder is not writable.")
         return None
 
     def _pj_attach(self):

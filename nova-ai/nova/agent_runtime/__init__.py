@@ -1,6 +1,6 @@
 """KaiYou local agent runtime: contracts plus a supervisor core.
 
-Nothing here is wired into the GUI, chat, idle loop or commands; nothing starts by itself.
+The /team command starts work on demand through the profile service.
 See docs/AGENT_RUNTIME.md for what works.
 """
 

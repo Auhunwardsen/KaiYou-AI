@@ -42,7 +42,10 @@ class LLMAgentExecutor:
                 reply = {"content": reply}
             calls = reply.get("tool_calls") or []
             if not calls:
-                return AgentResult(task.task_id, TaskOutcome.COMPLETED, str(reply.get("content") or "").strip())
+                content = str(reply.get("content") or "").strip()
+                if not content:
+                    return AgentResult(task.task_id, TaskOutcome.FAILED, "The model returned no answer.")
+                return AgentResult(task.task_id, TaskOutcome.COMPLETED, content)
             messages.append({"role": "assistant", "content": reply.get("content") or "", "tool_calls": calls})
             for call in calls:
                 name, args = agent_tools.parse_call(call)

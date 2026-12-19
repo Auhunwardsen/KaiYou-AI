@@ -6,6 +6,7 @@ run_assignments.py's status and OpenCode's own records on this PC (read-only). O
 (checked with 2.6.4); if an update changes it, only the list of agents goes missing.
 """
 import json
+import ntpath
 import os
 import pathlib
 import sqlite3
@@ -66,7 +67,7 @@ def agents(since, running, store=None):
                               (int(since * 1000) - 1000,)).fetchall()
         rows = []
         for sid, agent, title, folder, made, updated, idle, tokens, outcome in sessions:
-            if os.path.basename((folder or "").rstrip("\\/")) != TREE:
+            if ntpath.basename((folder or "").rstrip("\\/")) != TREE:
                 continue
             parts = [(k, load(d), a, b) for k, d, a, b in db.execute(
                 "select type, data, time_created, time_updated from session_part where session_id = ? "

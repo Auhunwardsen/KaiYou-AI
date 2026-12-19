@@ -37,6 +37,7 @@ REFRESH_DAYS = 7              # re-check a page at most weekly (conditional GET)
 NETWORK_RETRY = 30 * 60
 EVERY = 60 * 60               # one cycle per hour while idle
 _lock = threading.Lock()
+_state_lock = threading.Lock()
 
 SUBYOUS = {
     # Starter topics that fit any user; "You" and /learnweb topic add / focus tailor it to the person.
@@ -101,7 +102,8 @@ def wiki_url(title):
 
 
 def focus_info(st=None):
-    st = st or _load_state()
+    if st is None:
+        st = _load_state()
     f = st.get("focus") or {}
     if f.get("until", 0) > time.time():
         return f
@@ -109,21 +111,24 @@ def focus_info(st=None):
 
 
 def set_focus(topic, minutes):
-    st = _load_state()
-    st["focus"] = {"topic": topic.strip(), "until": time.time() + minutes * 60, "started": time.time(),
-                   "minutes": minutes, "titles": [], "searched": False}
-    cached = st["pages"].get(WIKI_SEARCH + urllib.parse.quote(topic.strip()), {})
-    if cached.get("titles") is not None and cached.get("checked", 0) > time.time() - REFRESH_DAYS * 86400:
-        st["focus"].update(titles=cached["titles"], searched=True)
-    _save_state(st)
-    _last[0] = 0.0  # start right away on the next idle tick
-    return st["focus"]
+    with _state_lock:
+        st = _load_state()
+        now = time.time()
+        st["focus"] = {"topic": topic.strip(), "until": now + minutes * 60, "started": now,
+                       "minutes": minutes, "titles": [], "searched": False}
+        cached = st["pages"].get(WIKI_SEARCH + urllib.parse.quote(topic.strip()), {})
+        if "titles" in cached and not cached.get("error") and cached.get("checked", 0) > now - REFRESH_DAYS * 86400:
+            st["focus"].update(titles=cached["titles"], searched=True)
+        _save_state(st)
+        _last[0] = 0.0  # start right away on the next idle tick
+        return st["focus"]
 
 
 def stop_focus():
-    st = _load_state()
-    st.pop("focus", None)
-    _save_state(st)
+    with _state_lock:
+        st = _load_state()
+        st.pop("focus", None)
+        _save_state(st)
 
 
 def _focus_plan(st):
@@ -199,6 +204,28 @@ def _write_inbox(label, url, raw):
     return path
 
 
+class _InvalidSearchResponse(ValueError):
+    pass
+
+
+def _search_titles(raw):
+    try:
+        pages = json.loads(raw)["pages"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise _InvalidSearchResponse("Invalid Wikipedia search response") from exc
+    if not isinstance(pages, list):
+        raise _InvalidSearchResponse("Invalid Wikipedia search response")
+    titles = []
+    for page in pages:
+        if isinstance(page, dict):
+            title = page.get("key") or page.get("title")
+            if isinstance(title, str) and title.strip():
+                titles.append(title.strip())
+    if pages and not titles:
+        raise _InvalidSearchResponse("No readable titles in Wikipedia search response")
+    return titles[:10]
+
+
 def _next_check(rec):
     # Older builds recorded a failed handshake as a completed page check.
     if "retry_at" not in rec and "certificate_verify_failed" in rec.get("error", "").lower():
@@ -254,8 +281,9 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
         focused = focus_info(st)
         if st.get("cooldown", 0) > now:
             return [("waiting", "Source rate limit. Waiting before retrying.")]
+        search_url = WIKI_SEARCH + urllib.parse.quote(focused["topic"]) if focused else None
         due = [it for it in items if now >= _next_check(st["pages"].get(it[1], {}))
-               or (it[2].startswith("search: ") and not st["pages"].get(it[1], {}).get("error"))]
+               or (it[1] == search_url and not st["pages"].get(it[1], {}).get("error"))]
         due.sort(key=lambda it: _next_check(st["pages"].get(it[1], {})))
         due = due[:FOCUS_PER_CYCLE if focused else limit]
         if not due:
@@ -266,41 +294,50 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
         mem = _memory(hexbin)
         learner = bandwidth.live_learner(hexbin, mem, [u for _, u, _ in due], cfg, opener)
         results = []
+        updated_pages = {}
+        focus_titles = None
+        cooldown = None
         for sub, url, label in due:
             if results and opener is None and hexbin is not None:
                 # Space out article requests, including when the connection is fast.
                 time.sleep(1.0)
-            rec = st["pages"].setdefault(url, {"sub": sub, "label": label})
+            if results and _load_state().get("focus") != st.get("focus"):
+                break
+            rec = dict(st["pages"].get(url, {"sub": sub, "label": label}))
+            is_search = url == search_url
             try:
                 res = learner.fetch(url)
                 if res == "unchanged":
-                    if label.startswith("search: "):
-                        st["focus"].update(searched=True, titles=rec.get("titles", []))
-                    results.append((sub, f"{label}: unchanged"))
-                elif label.startswith("search: "):
-                    raw = mem.get(res)
-                    try:
-                        pages = json.loads(raw.decode("utf-8", "replace")).get("pages", [])
-                        titles = [p.get("key") or p.get("title") for p in pages if p.get("key") or p.get("title")]
-                    except Exception:
-                        titles = []
-                    f = st.get("focus") or {}
-                    f["titles"] = [t for t in titles if t][:10]
-                    f["searched"] = True
-                    st["focus"] = f
-                    rec.update(titles=f["titles"], bytes=len(raw))
-                    rec.pop("learned", None)
-                    results.append((sub, f"found {len(f['titles'])} related pages for {f.get('topic')}"))
+                    # The learner saves the body before WebMind validates or indexes it.
+                    if rec.get("pending_body") or (is_search and "titles" not in rec):
+                        try:
+                            raw = mem.docs[mem.refs[url]]
+                        except KeyError as exc:
+                            raise ValueError("Source returned no cached response") from exc
+                    else:
+                        raw = None
                 else:
+                    rec["pending_body"] = True
                     raw = mem.get(res)
+                if is_search:
+                    focus_titles = rec["titles"] if raw is None else _search_titles(raw)
+                    if raw is not None:
+                        rec.update(titles=focus_titles, bytes=len(raw))
+                        rec.pop("learned", None)
+                    results.append((sub, f"found {len(focus_titles)} related pages for {focused['topic']}"))
+                elif raw is None:
+                    results.append((sub, f"{label}: unchanged"))
+                else:
                     path = _write_inbox(label, url, raw)
                     if not path:
                         raise ValueError("No readable reference text")
-                    rec.update(learned=time.time(), digest=res, bytes=len(raw), file=path)
+                    digest = hashlib.sha256(raw).hexdigest() if res == "unchanged" else res
+                    rec.update(learned=time.time(), digest=digest, bytes=len(raw), file=path)
                     results.append((sub, f"learned {label} ({len(raw) / 1000:.1f} KB)"))
                 rec["checked"] = time.time()
-                for key in ("error", "failed", "retry_at"):
+                for key in ("error", "failed", "retry_at", "pending_body"):
                     rec.pop(key, None)
+                updated_pages[url] = rec
             except bandwidth.Paused as e:
                 results.append((sub, str(e)))
                 break
@@ -309,7 +346,8 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
                 # Page problems retry next week, network problems in 30 minutes, and budget resets at UTC midnight.
                 failed = time.time()
                 budget = str(e) == "daily budget"
-                retry_at = failed + (NETWORK_RETRY if offline else REFRESH_DAYS * 86400)
+                retry_soon = offline or isinstance(e, _InvalidSearchResponse)
+                retry_at = failed + (NETWORK_RETRY if retry_soon else REFRESH_DAYS * 86400)
                 limited = isinstance(e, urllib.error.HTTPError) and e.code == 429
                 if limited:
                     from email.utils import parsedate_to_datetime
@@ -318,17 +356,25 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
                         seconds = int(delay) if delay.isdigit() else parsedate_to_datetime(delay).timestamp() - failed
                     except (ValueError, TypeError, OverflowError, AttributeError):
                         seconds = NETWORK_RETRY
-                    st["cooldown"] = retry_at = failed + max(60, seconds)
+                    cooldown = retry_at = failed + max(60, seconds)
                 if budget:
                     rec["budget_mb"] = cfg.get("web_budget_mb_day")
                     retry_at = (int(failed // 86400) + 1) * 86400
                 error = f"{type(e).__name__}: {e}"[:200]
                 rec.update(error=error, failed=failed, retry_at=retry_at)
+                updated_pages[url] = rec
                 results.append((sub, f"Failed to fetch {label}. {_failure_reason(error)}"))
                 if budget or limited:
                     break
-        st["log"] = st.get("log", []) + [{"t": time.time(), "sub": s, "msg": m} for s, m in results]
-        _save_state(st)
+        with _state_lock:
+            current = _load_state()
+            current["pages"].update(updated_pages)
+            if focus_titles is not None and focus_info(current) == focused:
+                current["focus"].update(searched=True, titles=focus_titles)
+            if cooldown is not None:
+                current["cooldown"] = cooldown
+            current["log"] = current.get("log", []) + [{"t": time.time(), "sub": s, "msg": m} for s, m in results]
+            _save_state(current)
         return results
     finally:
         _lock.release()
@@ -336,11 +382,12 @@ def learn_cycle(limit=PER_CYCLE, force=False, opener=None):
 
 def pick_you_topics(ctx):
     """Once a day: ask the local AI for up to 4 encyclopedia topics that match the user's profile."""
-    st = _load_state()
-    if time.time() - st.get("you_picked", 0) < 86400 or ctx is None:
-        return
-    st["you_picked"] = time.time()
-    _save_state(st)
+    with _state_lock:
+        st = _load_state()
+        if time.time() - st.get("you_picked", 0) < 86400 or ctx is None:
+            return
+        st["you_picked"] = time.time()
+        _save_state(st)
     try:
         if ctx.cfg.get("lite") or not ctx.llm.is_up():
             return
@@ -352,11 +399,15 @@ def pick_you_topics(ctx):
                  "\n\nList up to 4 English Wikipedia article titles that would be genuinely useful background "
                  "knowledge for them (skills, tools, interests). JSON: {\"titles\": [\"...\"]}"}]
         out = json.loads(ctx.llm.chat(msgs, format="json") or "{}")
-        titles = [str(t)[:80] for t in (out.get("titles") or []) if isinstance(t, str) and 2 < len(t) < 80][:4]
+        offered = out.get("titles")
+        if not isinstance(offered, list):
+            return
+        titles = [t.strip() for t in offered if isinstance(t, str) and 2 < len(t.strip()) < 80][:4]
         if titles:
-            st = _load_state()
-            st["you_topics"] = list(dict.fromkeys(st.get("you_topics", []) + titles))[-20:]
-            _save_state(st)
+            with _state_lock:
+                st = _load_state()
+                st["you_topics"] = list(dict.fromkeys(st.get("you_topics", []) + titles))[-20:]
+                _save_state(st)
     except Exception:
         pass
 

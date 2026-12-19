@@ -18,7 +18,7 @@ suffix = " - Candidate" if candidate else ""
 out = out_dir / (f"KaiYou Suite {version} - Windows Portable{suffix}.zip" if portable
                  else f"KaiYou Suite {version} - Live Handoff{suffix}.zip")
 files = {}
-for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"DEVELOPMENT_PLAN.md", root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
+for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"DEVELOPMENT_PLAN.md", root/"NEXT_STEPS.md", root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
     if not path.name.startswith("~"):
         files[path.name] = path
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.

@@ -742,6 +742,7 @@ def run_recovery_window_test():
     with open(skins.journal_path(folder), "a", encoding="utf-8") as f:
         f.write(json.dumps({"n": 99, "t": time.time(), "op": "order", "ids": ["bogus"]}) + "\n")
     st._save_job = None
+    st.pj.close()  # Process exit releases the file handle but keeps unsaved journal entries.
     st.pj = None
     st._alive = False
     st.win.destroy()
@@ -773,6 +774,7 @@ def run_recovery_window_test():
         st3.add_layer("gradient")
         st3.pj.j._f.flush()
         st3._save_job = None
+        st3.pj.close()  # Release the Windows file lock without saving the project.
         st3.pj = None
         st3._alive = False
         st3.win.destroy()

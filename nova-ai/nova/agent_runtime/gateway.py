@@ -1,7 +1,7 @@
 """Capability gateway: calls only what a task permits, and only read-only capabilities for now.
 
 Everything else is refused with CapabilityBlocked ("blocked, needs the owner's yes"). `lookup_capability` is the one
-place that decides what exists and is allowed; switch it to the shared command list when that lands.
+place that decides what exists and is allowed; commands also require a read-only registry entry.
 """
 
 from collections.abc import Mapping
@@ -19,8 +19,17 @@ class CapabilityBlocked(Exception):
 def lookup_capability(name):
     """Return fn(brain, arguments) -> text for a read-only capability, or None when it is not allowed.
 
-    Today this is agent_tools' read-only set. Replace this function to read the shared capability list."""
+    Tool schemas come from agent_tools. Command calls also check the capability registry."""
     from nova import agent_tools
+    if name == "run_readonly_command":
+        def dispatch(brain, args):
+            from nova.capabilities import get_registry
+            parsed = agent_tools.check_command(args.get("command"))
+            cap = get_registry(window=False).get(parsed[0]) if parsed else None
+            if not cap or cap.effect != "read" or cap.source not in ("core", "builtin"):
+                raise CapabilityBlocked(name, "not a registered read-only command")
+            return agent_tools.run_tool(brain, name, args)
+        return dispatch
     if name in agent_tools.TOOLS:
         return lambda brain, args: agent_tools.run_tool(brain, name, args)
     return None

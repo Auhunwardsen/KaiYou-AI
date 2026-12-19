@@ -1,8 +1,14 @@
 # KaiYou next steps (git plus development)
 
+## Current checkpoint
+
+The working branch is development. Check Git status and CI before promotion. The original branch layout and test counts below are historical. No cleanup of old branches is required.
+
+T-04 and T-07 now have implementations. The next queued step is T-08, a native jobs panel. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See nova-ai/CHANGELOG.md for paired scores and remaining failures.
+
 Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now. Part 2 is the development plan and the rules to remember.
 
-# Part 1: Git next steps
+## Original Git migration notes (historical)
 ### Where things stand
 
 - `development` (1.5.1) holds all the code: my 1.4.0 and 1.5.0 work plus your 1.5.1 changes and the agent-runtime scaffold. Tests pass (623 + 27 GUI) and `verify.py` matches all 309 files.
@@ -107,10 +113,10 @@ Fast-forward `main` to `development` (see Part 1). Add a small GitHub Actions wo
 | Task | What | Status |
 |---|---|---|
 | T-02 | Dependency and module map; reconcile the original TODO against real 1.5.1 source; find duplication | done: `dev/MODULE_MAP.md` |
-| T-04 | Agent supervisor, logical roles, local model reuse | in progress: engine built (mocked), not connected to the app |
+| T-04 | Agent supervisor, logical roles, local model reuse | built and tested in chat on Windows using Ollama |
 | T-05 | Bounded delegation, dependencies, budgets, cancellation, loop prevention | done (mocked) |
 | T-06 | Capability registry and unified intent routing, keeping legacy commands working | done |
-| T-07 | Shared infrastructure: project and asset formats, event exchange | queued |
+| T-07 | Shared infrastructure: project and asset formats, event exchange | definitions and fixtures tested |
 
 Order: T-02 first (it tells T-06 and T-07 what to merge), then T-06, T-07, then finish T-04 and T-05. Foreground responsiveness always wins over background agents; requested parallelism is an upper bound, not a promise.
 
@@ -155,14 +161,14 @@ Crop to the mask, generate at the model's size, blend back (inpainting and upsca
 
 - Small, well-tested tasks can go to a local model through `dev/local_worker.py`, with every diff reviewed.
   Development only. Results and model options: `dev/LOCAL_MODELS.md`.
-- UI work follows `AI_HANDOFF/UI_RULES.md`. The shortcut helper, sidebar splitter and light theme are built; the menu bar is next.
+- UI work follows `AI_HANDOFF/UI_RULES.md`. The shortcut helper, sidebar splitter and light theme are built; the Hub also has a native menu.
 
 ### 5. AI-core gaps (what KaiYou's AI itself is missing)
 
-Ranked. Each is **planned**, not built. Mark it built only after a real-model check.
+Items 1 and 2 have a first measured baseline. Expand the pilot before relying on it as a release gate.
 
-1. **Quality evaluation.** No fixed test set scores answer quality before and after a change. Build a small set of questions and tasks with expected outcomes, run it against a real model each release, and keep the scores in the changelog. Learning counts as working only if the scores hold or rise.
-2. **Real-model testing.** All AI behavior has only run against a mock Ollama. Test slow loads, odd formatting, refusals, long output and tool-call mistakes on a real one.
+1. **Quality evaluation.** The six-case pilot compares a clean profile to one with an indexed reference. Build a small set of questions and tasks with expected outcomes, run it against a real model each release, and keep the scores in the changelog. Learning counts as working only if the scores hold or rise.
+2. **Real-model testing.** Two real Ollama runs exposed variable formatting and tool compliance. Test slow loads, odd formatting, refusals, long output and tool-call mistakes on a real one.
 3. **Memory poisoning defense.** Tag every stored fact with its source and a trust level (user said it, file, web). Web text stays low trust. Add a "why did you say that?" view showing the facts behind an answer.
 4. **Rollback of learned state.** Snapshot memory and preferences before big absorbs and idle learning, so a bad batch can be undone like a code change.
 5. **Reliable tool use.** Constrain output to valid commands, validate arguments before running, retry once with the error, and track the failure rate.

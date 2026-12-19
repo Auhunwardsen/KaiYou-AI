@@ -74,13 +74,17 @@ class NovaService:
         self.on_quit = None     # GUI sets: called (from an API thread) when /api/shutdown is hit
         self._active = set()    # cancel events of in-flight chats
         self._lock = threading.Lock()
+        from .agent_runtime.chat import Team
+        self.team = Team(self.brain)
         self._closed = False
         if start_workers:
             self.brain.start()
             safemode.healthy_timer()
 
     def _ctx(self, conv_id=None, cancel=None):
-        return commands.Ctx(self.cfg, self.store, self.llm, self.brain, self.plugins, conv_id, cancel)
+        ctx = commands.Ctx(self.cfg, self.store, self.llm, self.brain, self.plugins, conv_id, cancel)
+        ctx.team = self.team
+        return ctx
 
     # ------------------------------------------------------------ status
     def status(self):
@@ -156,6 +160,11 @@ class NovaService:
         self.store.delete_conv(int(conv_id))
 
     # ------------------------------------------------------------ chat
+    def _foreground_answer(self, conv_id, msg, user_mid, cancel):
+        with self.team.pool.foreground():
+            if not cancel.is_set():
+                yield from self.brain.respond(conv_id, msg, exclude_mid=user_mid, cancel=cancel)
+
     def chat(self, conv_id, message):
         msg = (message or "").strip()
         if not msg:
@@ -209,7 +218,7 @@ class NovaService:
                     evolve.record_chat()
                 except Exception:
                     pass
-                gen = self.brain.respond(conv_id, msg, exclude_mid=user_mid, cancel=cancel)
+                gen = self._foreground_answer(conv_id, msg, user_mid, cancel)
             parts, stopped = [], False
             try:
                 for piece in gen:
@@ -365,6 +374,7 @@ class NovaService:
         except Exception:
             pass
         self.stop()
+        self.team.close()
         self.brain.shutdown()
         if self.brain._worker is not None:
             self.brain._worker.join(timeout=2)

@@ -448,6 +448,62 @@
       "title": "Repair and verify Live self-learning",
       "owner": "Codex",
       "updated": "2026-12-19T21:03:15Z"
+    },
+    {
+      "id": "contracts",
+      "status": "done",
+      "detail": "T-07 contract definitions and exchange fixtures passed 25 tests. App adoption still pending.",
+      "title": "Shared project and asset formats",
+      "owner": "Sol 1",
+      "updated": "2026-12-19T22:49:22Z"
+    },
+    {
+      "id": "evaluation",
+      "status": "done",
+      "detail": "Two paired local Ollama runs. Reference checks 0/2 to 2/2. Formatting and tool compliance vary.",
+      "title": "Real model answer checks",
+      "owner": "Sol 2",
+      "updated": "2026-12-19T22:51:11Z"
+    },
+    {
+      "id": "learn-fix",
+      "status": "done",
+      "detail": "19 tests passed for concurrent focus updates and malformed results.",
+      "title": "Focus and retry corrections",
+      "owner": "Sol 3",
+      "updated": "2026-12-19T22:49:22Z"
+    },
+    {
+      "id": "supervisor",
+      "status": "done",
+      "detail": "Research, testing and supervisor each returned 42 for 17+25 on real local Ollama. 39 tests passed.",
+      "title": "Connect native agent supervisor",
+      "owner": "Codex",
+      "updated": "2026-12-19T22:51:11Z"
+    },
+    {
+      "id": "release-check",
+      "status": "running",
+      "detail": "Windows recovery test fixed. Running full suite and checking Git tree integrity before promotion.",
+      "title": "Windows regression checks and handoff",
+      "owner": "Codex",
+      "updated": "2026-12-19T22:55:49Z"
+    },
+    {
+      "id": "routing-check",
+      "status": "done",
+      "detail": "1470 parse and registry cases passed without invoking handlers.",
+      "title": "Command routing regression",
+      "owner": "Sol 5",
+      "updated": "2026-12-19T22:51:12Z"
+    },
+    {
+      "id": "ci-check",
+      "status": "done",
+      "detail": "CI workflow added for 3.12, 3.13 and optional 3.14. Corrected Linux path handling and GPS fixture. Focused WSL rerun passed.",
+      "title": "Cross-platform CI",
+      "owner": "Sol 4",
+      "updated": "2026-12-19T22:55:49Z"
     }
   ]
 }

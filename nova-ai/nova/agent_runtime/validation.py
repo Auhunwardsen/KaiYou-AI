@@ -11,7 +11,7 @@ import re
 from .contracts import AgentPlan, AgentTask, TaskBudget
 from .roles import AgentRole
 
-MAX_TASKS_PER_PLAN = 32
+MAX_TASKS_PER_PLAN = 15
 MAX_DEPTH = 3            # parent chain length below a top-level task (0 = top level)
 MAX_PARALLEL = 4
 

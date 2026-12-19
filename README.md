@@ -1,5 +1,9 @@
 # KaiYou AI 1.5.1
 
+Use `/team run research,testing | How should I check a mix for clipping?` to queue two local reviews and a supervisor summary. Use `/team status` for the latest plan, `/team status <id>` for an older one and `/team cancel <id>` to stop work. Open `/team` for role names.
+
+Plans start on request. Up to 15 unfinished tasks share four worker slots and one model lease per running service. Chat takes priority between calls. Workers may consult local Knowledge. Reviews are suggestions and cannot change files. Objectives and results stay under the profile in data/agent_tasks.json. A restart preserves results and marks unfinished tasks interrupted.
+
 KaiYou is a private desktop assistant for anyone: a local chat model (Ollama), knowledge search, PC tools, media editing and optional music tools and a CS2 finish designer, in one native app. It runs on any hardware (NVIDIA, AMD, Intel, Apple or CPU only). Windows has the most features; macOS and Linux run the core app.
 
 [Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](AI_HANDOFF/STRUCTURE.md) · [Runtime-agent scaffold](nova-ai/docs/AGENT_RUNTIME.md) · [Development plan](DEVELOPMENT_PLAN.md) · [Development handoff](dev/HANDOFF.md) · [Latest reported status](project-board/STATUS.md)

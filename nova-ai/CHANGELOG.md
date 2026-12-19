@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added /team with local review roles and synthesis, persisted status and cancellation. Three roles returned 42 for 17 + 25 with qwen3.5:4b on Windows.
+- Added versioned shared project, asset and event definitions. The fixtures cover exchange across descriptors. Cross-app adoption is pending.
+- Protected changes of focus during learning and retry after malformed search responses.
+- Ran dev/answer_eval.py twice with local qwen3.5:4b. Baseline and indexed scores were 4/6 and 5/6, then 3/6 and 4/6. Grounded cases rose from 0/2 to 2/2 both times. Strict formatting and invalid-tool handling varied. First responses took 16.1 and 4.8 seconds in the two runs. These are observations on a small synthetic set.
+
+
 - Updates, plugins and Craft apps share one strict ZIP unpacker and https-only downloader. Archives with unsafe paths or links are refused before anything is written, the updater has an unpacked size limit, and a failed download leaves no partial file.
 - Background work also pauses while Windows battery saver is on.
 - Windows overlays such as Task View no longer count as a fullscreen app, so they no longer pause background work.

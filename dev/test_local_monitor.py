@@ -13,14 +13,14 @@ import work_log  # noqa: E402
 import worker_status as ws  # noqa: E402
 
 
-def store(tmp_path, start):
+def store(tmp_path, start, parent="C:\\x\\"):
     path = tmp_path / "opencode.db"
     db = sqlite3.connect(path)
     db.execute("create table session_v2 (id, agent, title, directory, time_created, time_updated, time_idle, tokens_output, idle_outcome)")
     db.execute("create table session_part (session_id, type, data, time_created, time_updated)")
     db.execute("create table session_message (session_id, type, data, seq)")
     ms = int(start * 1000)
-    tree = "C:\\x\\" + lm.TREE
+    tree = parent + lm.TREE
     db.executemany("insert into session_v2 values (?,?,?,?,?,?,?,?,?)", [
         ("old", "lead", "", tree, ms - 90_000, ms, ms, 1, "succeeded"),
         ("other", "lead", "", "C:\\x\\private", ms + 1, ms, None, 1, None),
@@ -38,10 +38,11 @@ def store(tmp_path, start):
     return str(path)
 
 
-def test_agents(tmp_path):
+@pytest.mark.parametrize("parent", ["C:\\x\\", "/x/"])
+def test_agents(tmp_path, parent):
     assert lm.agents(0, True, str(tmp_path / "none.db")) == []
     now = time.time()
-    lead, coder = lm.agents(now, True, store(tmp_path, now))
+    lead, coder = lm.agents(now, True, store(tmp_path, now, parent))
     assert (lead["name"], lead["state"], lead["doing"]) == ("Lead", "working", "Starting coder")
     assert (coder["name"], coder["state"], coder["files"]) == ("Coder: Fix it", "finished", ["a.py"])
     assert coder["said"] == "Changed a.py" and coder["task"] == "Do the fix"

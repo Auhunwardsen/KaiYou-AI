@@ -59,7 +59,11 @@ class AgentSupervisor:
                 clash.append(plan.plan_id)
             if clash:
                 raise PlanError([f"id already used: {c!r}" for c in clash])
+            self._check_capacity(len(tasks))
             self.store.add_plan(plan.plan_id, plan.objective, plan_budget.max_parallel_agents)
+            # Durable history prunes old plans. Release their in-memory objectives too.
+            for tid in self._tasks.keys() - self.store.tasks.keys():
+                self._tasks.pop(tid)
             for t in tasks:
                 self._tasks[t.task_id] = t
                 self.store.add_task(plan.plan_id, t)
@@ -67,6 +71,15 @@ class AgentSupervisor:
             self._ensure_thread()
             self._cv.notify_all()
         return plan.plan_id
+
+    def latest_plan(self):
+        with self._cv:
+            return next(reversed(self.store.plans), None)
+
+    def _check_capacity(self, count):
+        active = sum(row["status"] not in _TERMINAL_VALUES for row in self.store.tasks.values())
+        if active + count > MAX_TASKS_PER_PLAN:
+            raise PlanError([f"At most {MAX_TASKS_PER_PLAN} tasks may be queued or running at once."])
 
     def cancel(self, task_id):
         """Cancel a queued or running task (or every task of a plan id) and its children. True if anything changed."""
@@ -115,6 +128,7 @@ class AgentSupervisor:
                 raise PlanError(problems)
             if child.task_id in self.store.tasks:
                 raise PlanError([f"id already used: {child.task_id!r}"])
+            self._check_capacity(1)
             resolved = out[0]
             self._tasks[resolved.task_id] = resolved
             self.store.add_task(pid, resolved)
