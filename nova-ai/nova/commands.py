@@ -428,10 +428,11 @@ def cmd_ask(args, ctx):
 def cmd_status(args, ctx):
     if args.strip():
         return _hub_view("status", args, ctx, "Type `/status` alone for the summary.")
+
     def parts():
-        yield from dispatch("/stats", ctx)
+        yield from _dispatch("/stats", ctx)  # not dispatch: this counts as one use of /status
         yield "\n\n---\n\n"
-        yield from dispatch("/working", ctx)
+        yield from _dispatch("/working", ctx)
         yield "\n\n" + _hub_view("status", "", ctx, "all status commands:")
     return parts()
 

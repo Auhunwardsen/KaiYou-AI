@@ -24,7 +24,7 @@ _STOP = frozenset("""a an and are as at be by can do does for from get how i if 
 please so that the then this to up us use want we what when where which with you your would could should show tell""".split())
 # Everyday words mapped to the word the command descriptions use.
 _SYN = {"slow": "optimize", "faster": "optimize",
-        "speed": "optimize", "cleanup": "clean", "tidy": "clean", "remove": "delete", "erase": "delete",
+        "speed": "optimize", "cleanup": "clean", "tidy": "clean", "free": "clean", "space": "disks", "storage": "disks", "full": "disks", "remove": "delete", "erase": "delete", "undo": "revert",
         "song": "music", "track": "music", "reminder": "remind", "task": "todo", "tasks": "todo",
         "picture": "image", "photo": "image", "pic": "image", "movie": "video", "bug": "repair", "broken": "repair",
         "fix": "repair", "wifi": "net", "internet": "net", "network": "net", "disk": "disks", "drive": "disks",
@@ -109,7 +109,7 @@ def route(text, capabilities, limit=3):
     capabilities is any iterable of Capability (for example a Registry). Never runs anything.
     """
     caps = tuple(capabilities)
-    qwords = words(text)
+    qwords = list(dict.fromkeys(words(text)))  # a repeated word (or two with one meaning) counts once
     if not caps or not qwords:
         return None
     docs, idf, names = _index(caps)

@@ -179,3 +179,21 @@ def test_hub_commands_are_thin_views(home):
     assert "`/stats" in text_of(C.cmd_status("my pc is slow", ctx)) or "`/optimize" in text_of(C.cmd_status("my pc is slow", ctx))
     assert "Just type normally" in text_of(C.cmd_ask("zzqq xxyy", ctx))
     assert "`/help" in text_of(C.cmd_ask("", ctx)) or "`/save" in text_of(C.cmd_ask("", ctx))
+
+
+def test_the_example_in_help_works():
+    import re
+    example = re.search(r"`/help ([^`]+)`", "".join(C.dispatch("/help", ctx_without_plugins())).split("for example", 1)[1]).group(1)
+    found = [c.name for c, _ in I.suggestions(example, K.get_registry(), 4)]
+    assert "clean" in found
+    assert I.route("undo", K.get_registry()).capability.name == "revert"
+
+
+def test_status_alone_shows_the_summary_and_counts_as_one_command(tmp_path, monkeypatch):
+    from nova import evolve
+    used = []
+    monkeypatch.setattr(evolve, "record_usage", lambda name, *a: used.append(name))
+    monkeypatch.setitem(C.REGISTRY, "stats", dict(C.REGISTRY["stats"], fn=lambda a, c: "STATS"))
+    monkeypatch.setitem(C.REGISTRY, "working", dict(C.REGISTRY["working"], fn=lambda a, c: "WORKING"))
+    text = "".join(C.dispatch("/status", ctx_without_plugins()))
+    assert text.index("STATS") < text.index("WORKING") < text.index("all status commands") and used == ["status"]
