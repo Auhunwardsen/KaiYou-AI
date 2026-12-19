@@ -3,6 +3,12 @@
 ## 1.3.1 candidate (Dec 18, 2026)
 **Self-repair and self-build**
 - KaiYou fixes errors it hits, builds goals you queue with `/selfbuild <goal>` and improves its weakest command. All of this happens in a testing version, a private copy of the app. The test suite must pass before anything is offered. `/selfrepair show`, `try` and `apply <id> yes` let you review, try and apply it. Applying is backed up, checked at start, rolled back automatically on failure and undone with `/revert`. Every attempt is saved as a lesson.
+- When its tests fail, it sees the failure (including a new test that cannot import, and edits that were rejected) and gets 2 more tries.
+
+**Gaming comes first**
+- Borderless-windowed games are now detected, not only exclusive fullscreen.
+- If a game, fullscreen video or FL Studio starts during a self-build, KaiYou stops it at once (including its test run), frees the GPU and tries again later.
+- Keep-alive is now 10 minutes instead of forever, so Ollama frees VRAM soon after use even when KaiYou is closed.
 
 **Local agent, inner prompt, tools**
 - `/model setup`: picks a tool-calling model for your GPU (qwen3.5:9b with a 32K context on 10 GB cards) and saves one shared `-agent` variant for KaiYou, OpenCode and AnythingLLM. `/model keepalive yes` and `/model opencode yes` are revertible. New-install defaults are qwen3.5:9b and qwen3.5:4b.
