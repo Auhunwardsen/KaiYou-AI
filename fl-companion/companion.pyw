@@ -27,6 +27,7 @@ import synth  # noqa: E402
 import commands as cmds  # noqa: E402
 import icons as ui_icons  # noqa: E402
 from local_files import replace_text, write_export  # noqa: E402
+import ui_common as ui  # noqa: E402
 
 try:
     import winsound  # Windows only, part of stdlib
@@ -41,18 +42,19 @@ NOTES_DIR = os.path.join(DATA_DIR, "Session Notes")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 AI_URL = "http://127.0.0.1:8765/api/ask"
 
-BG, PANEL, FG, MUTED, ACCENT, ACCENT2 = "#18191b", "#202225", "#f4f2ef", "#b1b4bc", "#ff994d", "#303237"
-BORDER, INK, INPUT, HOVER = "#383a40", "#171413", "#151619", "#40434a"
+# Colors come from ui_common (the same table as KaiYou's nova/theme.py); apply_prefs() fills these in before any
+# widget is built. Role names here are FL Companion's own: FG = TEXT, ACCENT2 = button face, HOVER = button hover,
+# INK = text on the accent, INPUT = entry and canvas background.
+BG = PANEL = FG = MUTED = ACCENT = ACCENT_HI = ACCENT2 = BORDER = INK = INPUT = HOVER = LINK = MARK = ""
+MODE = "dark"
 UI_FONT = "Segoe UI"  # upgraded to "Segoe UI Variable Text" on Windows 11 at startup
 
 DEFAULTS = {"key": "A", "mood": "Dark / Trap", "bpm": 140, "on_top": True, "genre": "Trap",
             "bars_per_chord": 1, "chord_rhythm": "Sustain", "sevenths": False, "geometry": "",
-            "ui_scale": 1.0, "accent": "Orange", "export_dir": ""}
+            "ui_scale": 1.0, "accent": "Orange", "export_dir": "", "theme": "dark"}
 
-# Same accent choices as KaiYou (Settings). Each: (accent, active/hover)
-ACCENTS = {"Orange": ("#ff994d", "#ffb47c"), "Blue": ("#4c9dff", "#7ab6ff"), "Teal": ("#2ec4b6", "#5ad8cc"),
-           "Green": ("#4cc76b", "#74d98d"), "Purple": ("#a77bff", "#bf9dff"), "Pink": ("#ff6fa8", "#ff93bf"),
-           "Red": ("#ff5a5a", "#ff8080")}
+# Same accent choices as KaiYou (Settings); the dark-theme values from ui_common.
+ACCENTS = {name: vals[:2] for name, vals in ui.ACCENTS.items()}
 UI_SCALES = [("Small (90%)", 0.9), ("Normal (100%)", 1.0), ("Large (115%)", 1.15), ("Larger (130%)", 1.3),
              ("Largest (150%)", 1.5)]
 SCALE = 1.0
@@ -76,8 +78,13 @@ def scoped_export_dir(path):
 
 def apply_prefs(s):
     """Accent, UI size and export folder from settings. Call before building widgets."""
-    global ACCENT, SCALE, EXPORT_DIR
-    ACCENT = ACCENTS.get(s.get("accent") or "Orange", ACCENTS["Orange"])[0]
+    global SCALE, EXPORT_DIR, MODE, BG, PANEL, FG, MUTED, ACCENT, ACCENT_HI, ACCENT2, BORDER, INK, INPUT, HOVER, LINK, MARK
+    # KAIYOU_THEME / KAIYOU_ACCENT (set by the Hub) win for this run; s is not changed, so they are never saved.
+    MODE, accent_name = ui.effective(s.get("theme"), s.get("accent"))
+    p = ui.palette(MODE, accent_name)
+    BG, PANEL, FG, MUTED, BORDER, LINK, MARK = p["BG"], p["PANEL"], p["TEXT"], p["MUTED"], p["BORDER"], p["LINK"], p["IC_FG"]
+    ACCENT, ACCENT_HI, INK = p["ACCENT"], p["ACCENT_HI"], p["ON_ACCENT"]
+    ACCENT2, HOVER, INPUT = p["HOVER"], p["BORDER"], p["CODEBG"]
     try:
         SCALE = min(1.6, max(0.8, float(s.get("ui_scale") or 1.0)))
     except (TypeError, ValueError):
@@ -94,7 +101,7 @@ def load_settings():
     if not isinstance(settings, dict):
         settings = {}
     choices = {"key": me.NOTES, "mood": list(me.MOODS), "genre": list(me.GENRES),
-               "accent": list(ACCENTS), "bars_per_chord": [1, 2],
+               "accent": list(ACCENTS), "theme": [t for _, t in ui.THEMES], "bars_per_chord": [1, 2],
                "chord_rhythm": ["Sustain", "Stabs", "Syncopated"]}
     for key, default in DEFAULTS.items():
         value = settings.get(key)
@@ -103,7 +110,8 @@ def load_settings():
             settings[key] = default
     if not math.isfinite(settings["ui_scale"]):
         settings["ui_scale"] = DEFAULTS["ui_scale"]
-    if not re.fullmatch(r"\d+x\d+[+-]\d+[+-]\d+", settings["geometry"]):
+    geo = ui.parse_geometry(settings["geometry"])  # negative x or y is valid: a monitor left of or above the main one
+    if geo is None or geo[2] is None:
         settings["geometry"] = ""
     return settings
 
@@ -188,12 +196,60 @@ def stop_audio():
         winsound.PlaySound(None, winsound.SND_PURGE)
 
 
+class Tooltip:
+    """Small hover hint under a widget. A borderless window that never takes focus."""
+
+    def __init__(self, widget, text):
+        self.widget, self.text, self.win, self._job = widget, text, None, None
+        widget.bind("<Enter>", self._arm, add="+")
+        widget.bind("<Leave>", self._hide, add="+")
+        widget.bind("<ButtonPress>", self._hide, add="+")
+
+    def _arm(self, _e=None):
+        self._hide()
+        self._job = self.widget.after(500, self._show)
+
+    def _show(self):
+        self._job = None
+        try:
+            win = tk.Toplevel(self.widget)
+            win.wm_overrideredirect(True)
+            win.attributes("-topmost", True)
+            tk.Label(win, text=self.text, bg=PANEL, fg=FG, padx=8, pady=4, relief="flat", highlightthickness=1,
+                     highlightbackground=BORDER, font=(UI_FONT, fs(9))).pack()
+            win.update_idletasks()
+            x = self.widget.winfo_rootx()
+            y = self.widget.winfo_rooty() + self.widget.winfo_height() + 4
+            x = max(0, min(x, self.widget.winfo_screenwidth() - win.winfo_reqwidth() - 4))
+            win.geometry(f"+{x}+{y}")
+            self.win = win
+        except tk.TclError:
+            self.win = None
+
+    def _hide(self, _e=None):
+        if self._job:
+            try:
+                self.widget.after_cancel(self._job)
+            except tk.TclError:
+                pass
+            self._job = None
+        if self.win:
+            try:
+                self.win.destroy()
+            except tk.TclError:
+                pass
+            self.win = None
+
+
 # ------------------------------------------------------------------ app
 class Companion(tk.Tk):
     def __init__(self):
         host = os.environ.get("KAIYOU_EMBED") or None
+        ui.dpi_aware()  # before the first Tk window, so text is sharp on scaled screens
         super().__init__(use=host)
         self.embedded = host is not None
+        self.dpi = ui.ui_scale(self)
+        self.pad = 10 if host else 18  # the Hub page gets the room; a window of its own is roomier
         self.s = load_settings()
         apply_prefs(self.s)
         global UI_FONT
@@ -207,13 +263,15 @@ class Companion(tk.Tk):
                 ui_icons.app_icon(self, "flcompanion")
             except Exception:
                 pass
-            self.minsize(max(520, round(510 * SCALE)), max(660, round(530 + 120 * SCALE)))
+            min_w, min_h = self.px(max(520, round(510 * SCALE))), self.px(max(660, round(530 + 120 * SCALE)))
+            self.minsize(min_w, min_h)
             if self.s.get("geometry"):
-                self.geometry(self.s["geometry"])
+                # a saved position on a monitor that is gone is pulled back onto one that exists
+                self.geometry(ui.clamp_geometry(self.s["geometry"], ui.monitor_work_areas(self), (min_w, min_h)))
             else:
-                w, h = max(600, round(510 * SCALE)), 790
-                x = self.winfo_screenwidth() - w - 20
-                self.geometry(f"{w}x{h}+{max(0, x)}+40")
+                w, h = self.px(max(600, round(510 * SCALE))), self.px(790)
+                x = self.winfo_screenwidth() - w - self.px(20)
+                self.geometry(f"{w}x{h}+{max(0, x)}+{self.px(40)}")
             self.attributes("-topmost", bool(self.s["on_top"]))
         self._style()
         self.session_start = time.time()
@@ -225,19 +283,19 @@ class Companion(tk.Tk):
         self._closing = False
 
         top = tk.Frame(self, bg=BG)
-        top.pack(fill="x", padx=18, pady=(12, 10))
-        tk.Frame(top, bg=ACCENT, width=3, height=22).pack(side="left", padx=(0, 9))
+        top.pack(fill="x", padx=self.pad, pady=(12, 10))
+        tk.Frame(top, bg=ACCENT, width=self.px(3), height=self.px(22)).pack(side="left", padx=(0, 9))
         tk.Label(top, text="FL Companion", fg=FG, bg=BG, font=(UI_FONT, fs(16), "bold")).pack(side="left")
         self.timer_lbl = tk.Label(top, text="00:00", fg=MUTED, bg=BG, font=("Consolas", fs(11)))
         self.on_top_var = tk.BooleanVar(value=self.s["on_top"])
-        self._action(top, "Settings", "settings", self.open_settings, "Small.TButton").pack(side="right")
+        self._action(top, "Settings", "settings", self.open_settings, "Small.TButton", key="comma").pack(side="right")
         if not self.embedded:
             ttk.Checkbutton(top, text="Pin", variable=self.on_top_var, command=self._toggle_top).pack(side="right", padx=10)
         self.timer_lbl.pack(side="right", padx=(0, 2))
 
         # global key / bpm bar
         bar = tk.Frame(self, bg=PANEL, highlightthickness=1, highlightbackground=BORDER)
-        bar.pack(fill="x", padx=18, pady=(0, 10))
+        bar.pack(fill="x", padx=self.pad, pady=(0, 10))
         tk.Label(bar, text="Key", fg=MUTED, bg=PANEL, font=(UI_FONT, fs(9))).pack(side="left", padx=(10, 5), pady=8)
         self.key_var = tk.StringVar(value=self.s["key"])
         ttk.Combobox(bar, textvariable=self.key_var, values=me.NOTES, width=4, state="readonly").pack(side="left")
@@ -245,10 +303,10 @@ class Companion(tk.Tk):
         self.bpm_var = tk.IntVar(value=self.s["bpm"])
         ttk.Spinbox(bar, from_=40, to=300, textvariable=self.bpm_var, width=5).pack(side="left")
         tk.Label(bar, text="BPM", fg=MUTED, bg=PANEL, font=(UI_FONT, fs(8))).pack(side="left", padx=5)
-        self._action(bar, "Exports", "open", lambda: open_folder(EXPORT_DIR), "Small.TButton").pack(side="right", padx=8, pady=5)
+        self._action(bar, "Exports", "open", lambda: open_folder(EXPORT_DIR), "Small.TButton", key="o").pack(side="right", padx=8, pady=5)
 
         cbar = tk.Frame(self, bg=BG)
-        cbar.pack(fill="x", padx=18, pady=(0, 2))
+        cbar.pack(fill="x", padx=self.pad, pady=(0, 2))
         self.cmd_var = tk.StringVar()
         self.cmd_entry = tk.Entry(cbar, textvariable=self.cmd_var, bg=INPUT, fg=FG, insertbackground=ACCENT,
                                   relief="flat", font=("Consolas", fs(11)), highlightthickness=1,
@@ -258,15 +316,17 @@ class Companion(tk.Tk):
         self.cmd_entry.bind("<Tab>", self._complete_cmd)
         self.cmd_entry.bind("<Up>", lambda e: self._history(-1))
         self.cmd_entry.bind("<Down>", lambda e: self._history(1))
-        self._action(cbar, "Run", "send", self._submit_cmd, "Accent.TButton").pack(side="right", padx=(6, 0))
-        self.hint = tk.Label(self, text="/help for commands   ·   Tab to complete   ·   Ctrl+L to focus",
+        self._action(cbar, "Run", "send", self._submit_cmd, "Accent.TButton", key="Return", mod=False).pack(side="right", padx=(6, 0))
+        self.hint = tk.Label(self, text=f"/help for commands   ·   Tab to complete   ·   {ui.label('l')} to focus",
                              fg=MUTED, bg=BG, anchor="w", font=(UI_FONT, fs(8)))
-        self.hint.pack(fill="x", padx=19, pady=(0, 8))
+        self.hint.pack(fill="x", padx=self.pad + 1, pady=(0, 8))
         self.cmd_hist, self.hist_i = [], 0
-        self.bind_all("<Control-l>", lambda e: (self.cmd_entry.focus_set(), "break")[1])
+        ui.accel(self, "l", lambda e: (self.cmd_entry.focus_set(), "break")[1], add="+")
+        ui.accel(self, "comma", lambda e: (self.open_settings(), "break")[1], add="+")
+        ui.accel(self, "o", lambda e: (open_folder(EXPORT_DIR), "break")[1], add="+")
 
         self.nb = nb = ttk.Notebook(self)
-        nb.pack(fill="both", expand=True, padx=18, pady=(0, 8))
+        nb.pack(fill="both", expand=True, padx=self.pad, pady=(0, 8))
         self.tabs = {}
         for name, builder in [("Chords", self._tab_chords), ("Melody", self._tab_melody), ("Drums", self._tab_drums),
                               ("Tools", self._tab_tools), ("Session", self._tab_session),
@@ -278,10 +338,10 @@ class Companion(tk.Tk):
             nb.add(self.tabs[name], text=name, padding=(2, 0))
         nb.enable_traversal()
 
-        tk.Frame(self, bg=BORDER, height=1).pack(fill="x", padx=18)
+        tk.Frame(self, bg=BORDER, height=1).pack(fill="x", padx=self.pad)
         self.status = tk.Label(self, text="Ready", fg=MUTED, bg=BG, anchor="w", justify="left",
                                font=(UI_FONT, fs(8)))
-        self.status.pack(fill="x", padx=18, pady=(5, 8))
+        self.status.pack(fill="x", padx=self.pad, pady=(5, 8))
         self.status.bind("<Configure>", lambda e: self.status.configure(wraplength=max(1, e.width)))
         self._tick()
         self._autosave_notes()
@@ -297,7 +357,7 @@ class Companion(tk.Tk):
             self.protocol("WM_DELETE_WINDOW", self._close)
             try:
                 import winstyle  # dark, color-matched Windows 11 title bar
-                self.after(60, lambda: winstyle.apply(self, BG, BORDER, FG))
+                self.after(60, lambda: winstyle.apply(self, BG, BORDER, FG, dark=(MODE == "dark")))
             except Exception:
                 pass
 
@@ -320,7 +380,7 @@ class Companion(tk.Tk):
                      lightcolor=ACCENT2, darkcolor=ACCENT2, focuscolor=ACCENT)
         st.map("TButton", background=[("active", HOVER)], bordercolor=[("focus", ACCENT)])
         st.configure("Accent.TButton", background=ACCENT, foreground=INK, font=(UI_FONT, fs(9), "bold"))
-        st.map("Accent.TButton", background=[("active", ACCENTS.get(self.s["accent"], ACCENTS["Orange"])[1])],
+        st.map("Accent.TButton", background=[("active", ACCENT_HI)],
                bordercolor=[("focus", FG)])
         st.configure("TCheckbutton", background=BG, foreground=FG, indicatorbackground=INPUT,
                      indicatorforeground=ACCENT)
@@ -340,12 +400,18 @@ class Companion(tk.Tk):
         self.option_add("*TCombobox*Listbox.background", PANEL)
         self.option_add("*TCombobox*Listbox.foreground", FG)
 
-    def _action(self, parent, text, icon, command, style="TButton"):
+    def px(self, n):
+        """Design pixels (at 100%) to real pixels on this screen. Fonts in points scale by themselves."""
+        return round(n * self.dpi)
+
+    def _action(self, parent, text, icon, command, style="TButton", key=None, mod=True):
         button = ttk.Button(parent, text=text, command=command, style=style)
+        if key:
+            Tooltip(button, ui.tip(text, key) if mod else f"{text} ({ui._NAMES.get(key, key)})")
         zoom = SCALE * float(self.tk.call("tk", "scaling")) / (4 / 3)
         pixels = min((16, 20, 24, 28, 32), key=lambda size: abs(size - 16 * zoom))
         if style == "Accent.TButton":
-            fg, bg, hover = INK, ACCENT, ACCENTS.get(self.s["accent"], ACCENTS["Orange"])[1]
+            fg, bg, hover = INK, ACCENT, ACCENT_HI
         else:
             fg, bg, hover = FG, ACCENT2, HOVER
         normal = ui_icons.icon(self, icon, pixels, fg, bg)
@@ -354,15 +420,15 @@ class Companion(tk.Tk):
             button.configure(image=(normal, "active", active), compound="left")
         return button
 
-    def _label(self, parent, text, size=9, color=FG, bold=False, wrap=False):
-        label = tk.Label(parent, text=text, fg=color, bg=BG, font=(UI_FONT, fs(size), "bold" if bold else "normal"),
+    def _label(self, parent, text, size=9, color=None, bold=False, wrap=False):
+        label = tk.Label(parent, text=text, fg=color or FG, bg=BG, font=(UI_FONT, fs(size), "bold" if bold else "normal"),
                          anchor="w", justify="left")
         if wrap:
             label.bind("<Configure>", lambda e: label.configure(wraplength=max(1, e.width - 4)))
         return label
 
     def _text(self, parent, height=6, mono=False):
-        t = tk.Text(parent, height=height, bg=PANEL, fg=FG, insertbackground=FG, relief="flat", wrap="word",
+        t = tk.Text(parent, height=height, width=10, bg=PANEL, fg=FG, insertbackground=FG, relief="flat", wrap="word",
                     highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
                     font=("Consolas" if mono else UI_FONT, fs(10)), padx=12, pady=10,
                     selectbackground=ACCENT2, selectforeground=FG)
@@ -432,7 +498,7 @@ class Companion(tk.Tk):
         self.chord_roman.pack(fill="x")
 
         self._label(f, "All chords in this key", bold=True).pack(fill="x", pady=(12, 2))
-        self.diatonic_box = self._text(f, height=10, mono=True)
+        self.diatonic_box = self._text(f, height=4, mono=True)
         self.diatonic_box.pack(fill="both", expand=True)
         self.key_var.trace_add("write", lambda *_: self._show_diatonic())
         self.mood_var.trace_add("write", lambda *_: self._show_diatonic())
@@ -487,7 +553,7 @@ class Companion(tk.Tk):
                      state="readonly").pack(side="left", padx=6)
         self._label(row, "Density").pack(side="left")
         self.density = tk.DoubleVar(value=0.6)
-        ttk.Scale(row, from_=0.2, to=1.0, variable=self.density, length=90).pack(side="left", padx=6)
+        ttk.Scale(row, from_=0.2, to=1.0, variable=self.density, length=self.px(90)).pack(side="left", padx=6)
 
         btns = tk.Frame(f, bg=BG)
         btns.pack(fill="x", pady=6)
@@ -496,10 +562,10 @@ class Companion(tk.Tk):
         self._action(btns, "Stop", "stop", stop_audio).pack(side="left")
         self._action(btns, "Export MIDI", "export", self._export_melody).pack(side="right")
 
-        self.roll = tk.Canvas(f, bg=INPUT, height=200, highlightthickness=1, highlightbackground=BORDER)
+        self.roll = tk.Canvas(f, bg=INPUT, height=self.px(120), highlightthickness=1, highlightbackground=BORDER)
         self.roll.pack(fill="both", expand=True, pady=(8, 8))
         self.roll.bind("<Configure>", lambda e: self._draw_roll())
-        self.mel_info = self._text(f, height=5, mono=True)
+        self.mel_info = self._text(f, height=4, mono=True)
         self.mel_info.pack(fill="x")
 
     def _gen_melody(self):
@@ -536,7 +602,7 @@ class Companion(tk.Tk):
                               anchor="e", font=("Consolas", fs(8)))
         for b in range(int(total) + 1):
             x = left + b / total * w
-            c.create_line(x, top, x, top + h, fill=BORDER if b % 4 else "#555861")
+            c.create_line(x, top, x, top + h, fill=BORDER if b % 4 else MUTED)
             if b % 4 == 0 and b < total:
                 c.create_text(x + 5, top / 2, text=str(b // 4 + 1), anchor="w", fill=MUTED,
                               font=("Consolas", fs(8)))
@@ -568,10 +634,10 @@ class Companion(tk.Tk):
         cb.bind("<<ComboboxSelected>>", lambda e: self.bpm_var.set(me.GENRES[self.genre_var.get()][0]))
         self._label(row, "Swing").pack(side="left")
         self.swing = tk.DoubleVar(value=0.0)
-        ttk.Scale(row, from_=0, to=0.6, variable=self.swing, length=70).pack(side="left", padx=4)
+        ttk.Scale(row, from_=0, to=0.6, variable=self.swing, length=self.px(70)).pack(side="left", padx=4)
         self._label(row, "Vary").pack(side="left")
         self.vary = tk.DoubleVar(value=0.5)
-        ttk.Scale(row, from_=0, to=1, variable=self.vary, length=70).pack(side="left", padx=4)
+        ttk.Scale(row, from_=0, to=1, variable=self.vary, length=self.px(70)).pack(side="left", padx=4)
 
         btns = tk.Frame(f, bg=BG)
         btns.pack(fill="x", pady=6)
@@ -583,7 +649,7 @@ class Companion(tk.Tk):
         self._label(f, "Arrows move · Space or click toggles · R or right-click cycles hat rolls",
                     color=MUTED, size=8, wrap=True).pack(fill="x")
         self.drum_focus = (0, 0)
-        self.drum_canvas = tk.Canvas(f, bg=PANEL, height=200, takefocus=True,
+        self.drum_canvas = tk.Canvas(f, bg=PANEL, height=self.px(200), takefocus=True,
                                      highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
         self.drum_canvas.pack(fill="x", pady=6)
         self.drum_canvas.bind("<Button-1>", lambda e: self._drum_click(e, False))
@@ -619,7 +685,7 @@ class Companion(tk.Tk):
             for i, v in enumerate(self.grid_data[row]):
                 x = label_w + i * cw
                 base = ACCENT2 if (i // 4) % 2 == 0 else BORDER
-                fill = ACCENT if v == 1 else ("#ffd166" if v > 1 else base)
+                fill = ACCENT if v == 1 else (MARK if v > 1 else base)
                 c.create_rectangle(x + 1, y, x + cw - 1, y + ch - 6, fill=fill, outline="")
                 if v > 1:
                     c.create_text(x + cw / 2, y + (ch - 6) / 2, text=str(v), fill="#111", font=(UI_FONT, fs(7), "bold"))
@@ -688,7 +754,7 @@ class Companion(tk.Tk):
         self.bind("<space>", lambda e: self._tap() if self.nb.select() == str(f) and self.focus_get() == self.nb else None)
 
         ttk.Button(f, text="Refresh for current Key/BPM", command=self._refresh_tools).pack(anchor="w", pady=6)
-        self.tools_box = self._text(f, height=22, mono=True)
+        self.tools_box = self._text(f, height=6, mono=True)
         self.tools_box.pack(fill="both", expand=True)
         self._refresh_tools()
 
@@ -741,9 +807,9 @@ class Companion(tk.Tk):
         ttk.Button(row, text="Notes folder", command=lambda: open_folder(NOTES_DIR)).pack(side="right")
 
         self._label(f, "Session notes (auto-saved)", bold=True).pack(fill="x", pady=(6, 2))
-        self.notes_box = self._text(f, height=7)
+        self.notes_box = self._text(f, height=4)
         self.notes_box.configure(state="disabled")
-        self.notes_box.pack(fill="x")
+        self.notes_box.pack(fill="both", expand=True)
         self.notes_status = self._label(f, "", color=MUTED, wrap=True)
         self.notes_status.pack(fill="x")
         self._active_notes_path = None
@@ -759,9 +825,27 @@ class Companion(tk.Tk):
 
         self._label(f, "Mix checklist", bold=True).pack(fill="x", pady=(10, 2))
         self.check_vars = []
+        # the list scrolls, so the tab stays usable at small window sizes
+        box = tk.Frame(f, bg=BG)
+        box.pack(fill="both", expand=True)
+        cv = tk.Canvas(box, bg=BG, height=self.px(70), highlightthickness=0)
+        sb = ttk.Scrollbar(box, orient="vertical", command=cv.yview)
+        cv.configure(yscrollcommand=sb.set)
+        sb.pack(side="right", fill="y")
+        cv.pack(side="left", fill="both", expand=True)
+        inner = tk.Frame(cv, bg=BG)
+        cv.create_window((0, 0), window=inner, anchor="nw")
+        inner.bind("<Configure>", lambda e: cv.configure(scrollregion=cv.bbox("all")))
+        wheel = lambda e: cv.yview_scroll(-1 if (e.delta > 0 or e.num == 4) else 1, "units")
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            cv.bind(ev, wheel)
+            inner.bind(ev, wheel)
         for item in me.MIX_CHECKLIST:
             v = tk.BooleanVar()
-            ttk.Checkbutton(f, text=item, variable=v).pack(anchor="w")
+            cb = ttk.Checkbutton(inner, text=item, variable=v)
+            cb.pack(anchor="w")
+            for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                cb.bind(ev, wheel)
             self.check_vars.append(v)
 
     def _notes_path(self):
@@ -811,14 +895,14 @@ class Companion(tk.Tk):
     def _tab_assistant(self, f):
         transcript = tk.Frame(f, bg=BG)
         transcript.pack(fill="both", expand=True, pady=(10, 8))
-        self.console = self._text(transcript, height=20, mono=True)
+        self.console = self._text(transcript, height=6, mono=True)
         scroll = ttk.Scrollbar(transcript, orient="vertical", command=self.console.yview)
         self.console.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.console.pack(side="left", fill="both", expand=True)
         self.console.tag_configure("cmd", foreground=ACCENT, font=("Consolas", fs(9), "bold"))
         self.console.tag_configure("muted", foreground=MUTED)
-        self.console.tag_configure("link", foreground="#7cc4ff", underline=True)
+        self.console.tag_configure("link", foreground=LINK, underline=True)
         self.console.tag_bind("link", "<Button-1>", self._open_link)
         self.console.tag_bind("link", "<Enter>", lambda e: self.console.configure(cursor="hand2"))
         self.console.tag_bind("link", "<Leave>", lambda e: self.console.configure(cursor=""))
@@ -1194,7 +1278,7 @@ class Companion(tk.Tk):
             r.pack(fill="x", pady=2)
             self._label(r, label).pack(side="left")
             v = tk.DoubleVar(value=default)
-            ttk.Scale(r, from_=0, to=1, variable=v, length=220).pack(side="right")
+            ttk.Scale(r, from_=0, to=1, variable=v, length=self.px(220)).pack(side="right")
             self.snd_params[label.split(" ")[0].lower()] = v
 
         btns = tk.Frame(f, bg=BG)
@@ -1204,7 +1288,7 @@ class Companion(tk.Tk):
         ttk.Button(btns, text="Save WAV", command=self._save_sound).pack(side="left")
         ttk.Button(btns, text="Sample pack", command=lambda: self.run_command("/pack")).pack(side="right")
 
-        self.wave = tk.Canvas(f, bg=PANEL, height=150, highlightthickness=0)
+        self.wave = tk.Canvas(f, bg=PANEL, height=self.px(90), highlightthickness=0)
         self.wave.pack(fill="both", expand=True, pady=6)
         self.wave.bind("<Configure>", lambda e: self._draw_wave(self._last_buf) if hasattr(self, "_last_buf") else None)
         self._label(f, "Tips: 808s come out tuned to your Key - set the sample's root note to the same key in FL.\n"
@@ -1258,7 +1342,7 @@ class Companion(tk.Tk):
 
     # ---------------------------------------------------------- lifecycle
     def open_settings(self):
-        """Appearance and folders. Text size applies after reopening; everything is saved right away."""
+        """Appearance and folders. Text size, theme and accent apply after reopening."""
         win = tk.Toplevel(self)
         win.title("FL Companion settings")
         win.configure(bg=BG)
@@ -1274,27 +1358,33 @@ class Companion(tk.Tk):
         scale_var = tk.StringVar(value=min(UI_SCALES, key=lambda x: abs(x[1] - cur))[0])
         ttk.Combobox(body, textvariable=scale_var, values=[n for n, _ in UI_SCALES], state="readonly", width=18).grid(
             row=0, column=1, sticky="w", padx=(10, 0))
-        row(1, "Accent color")
+        row(1, "Theme")
+        theme_names = dict(ui.THEMES)
+        theme_var = tk.StringVar(value=next((n for n, v in ui.THEMES if v == self.s.get("theme")), "Dark"))
+        ttk.Combobox(body, textvariable=theme_var, values=[n for n, _ in ui.THEMES], state="readonly", width=18).grid(
+            row=1, column=1, sticky="w", padx=(10, 0))
+        row(2, "Accent color")
         accent_var = tk.StringVar(value=self.s.get("accent") or "Orange")
         sw_row = tk.Frame(body, bg=BG)
-        sw_row.grid(row=1, column=1, sticky="w", padx=(10, 0))
+        sw_row.grid(row=2, column=1, sticky="w", padx=(10, 0))
         sws = {}
 
         def pick(n):
             accent_var.set(n)
             for k, w in sws.items():
                 w.configure(highlightbackground=FG if k == n else BG)
-        for name, (col, _hi) in ACCENTS.items():
-            w = tk.Frame(sw_row, bg=col, width=20, height=20, highlightthickness=2, cursor="hand2")
+        for name in ACCENTS:
+            col = ui.accent_colors(name, MODE)[0]
+            w = tk.Frame(sw_row, bg=col, width=self.px(20), height=self.px(20), highlightthickness=2, cursor="hand2")
             w.pack(side="left", padx=(0, 5))
             w.bind("<ButtonRelease-1>", lambda e, n=name: pick(n))
             sws[name] = w
         pick(accent_var.get())
-        row(2, "Exports folder")
+        row(3, "Exports folder")
         exp_var = tk.StringVar(value=self.s.get("export_dir") or EXPORT_DIR)
         ef = tk.Frame(body, bg=BG)
-        ef.grid(row=2, column=1, sticky="w", padx=(10, 0))
-        tk.Entry(ef, textvariable=exp_var, width=34, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
+        ef.grid(row=3, column=1, sticky="w", padx=(10, 0))
+        tk.Entry(ef, textvariable=exp_var, width=30, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
                  highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT).pack(side="left", ipady=3)
 
         def browse():
@@ -1303,8 +1393,8 @@ class Companion(tk.Tk):
             if d:
                 exp_var.set(os.path.normpath(d))
         ttk.Button(ef, text="Browse", style="Small.TButton", command=browse).pack(side="left", padx=4)
-        tk.Label(body, text="Text size and accent apply the next time FL Companion opens.", fg=MUTED, bg=BG,
-                 font=(UI_FONT, fs(8))).grid(row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+        tk.Label(body, text="Text size, theme and accent apply the next time FL Companion opens.", fg=MUTED, bg=BG,
+                 font=(UI_FONT, fs(8))).grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
         def save():
             global EXPORT_DIR
@@ -1314,6 +1404,7 @@ class Companion(tk.Tk):
                 messagebox.showerror("Exports folder", "Choose a folder inside this FL Companion profile.", parent=win)
                 return
             self.s["ui_scale"] = dict(UI_SCALES).get(scale_var.get(), 1.0)
+            self.s["theme"] = theme_names.get(theme_var.get(), "dark")
             self.s["accent"] = accent_var.get()
             self.s["export_dir"] = "" if not d or d == os.path.join(DATA_DIR, "Exports") else d
             EXPORT_DIR = d or os.path.join(DATA_DIR, "Exports")
@@ -1322,8 +1413,8 @@ class Companion(tk.Tk):
             win.destroy()
         btns = tk.Frame(win, bg=BG)
         btns.pack(fill="x", padx=16, pady=(0, 14))
-        ttk.Button(btns, text="Save", style="Accent.TButton", command=save).pack(side="right")
-        ttk.Button(btns, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+        ui.pack_buttons(ttk.Button(btns, text="Save", style="Accent.TButton", command=save),
+                        ttk.Button(btns, text="Cancel", command=win.destroy))  # platform order
         win.bind("<Escape>", lambda e: win.destroy())
         return win
 
