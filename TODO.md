@@ -4,6 +4,8 @@ A living list. Add, reorder, or tick items (`- [x]`) as they are done. Nothing h
 Paths are relative to `nova-ai/`. Timings were measured on 2026-12-18 on an RTX 3080 / i7 PC, so treat
 them as rough guides; every change must stay universal (any CPU, AMD/Intel/NVIDIA/no GPU, Windows/macOS/Linux).
 
+Last checked against the code: 2026-12-18 (commit 757ab9c). Every item below still applies.
+
 ## Skin Studio
 
 - [ ] **Pattern seed preview.** CS2 shifts, rotates and scales Hydrographic / Spray-Paint / Anodized patterns per
@@ -13,6 +15,15 @@ them as rough guides; every change must stay universal (any CPU, AMD/Intel/NVIDI
 - [ ] **Knives and gloves.** Valve's Workshop model pack has the 35 guns only. Make importing your own `.obj`
       for knives and gloves easier: a "Load knife / glove OBJ" entry, remember recent files, check that UVs exist,
       and say clearly when a mesh has no UVs.
+
+### Later ideas (not chosen yet)
+
+- [ ] Paint brush and eraser for layers and masks (today: fills, gradients, patterns, images, text only).
+- [ ] Wear in the 3D preview, with quick presets for Factory New, Minimal Wear, Field-Tested, Well-Worn and
+      Battle-Scarred.
+- [ ] GPU 3D viewer for full-speed orbiting (needs an extra library such as an OpenGL binding; keep the
+      current CPU renderer as the fallback).
+- [ ] Stickers / decals placed directly on the 3D model.
 
 ## Speed and lighter impact (algorithms)
 
