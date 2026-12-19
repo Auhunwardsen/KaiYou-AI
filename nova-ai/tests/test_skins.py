@@ -86,6 +86,110 @@ class SkinEngineTests(unittest.TestCase):
         self.assertEqual(wire.mode, "RGBA")
         self.assertGreater(wire.getchannel("A").getbbox()[2], 150)
 
+    @staticmethod
+    def _grid_mesh(side=60):
+        vt = [(j / side, i / side) for i in range(side + 1) for j in range(side + 1)]
+        tris, edges = [], set()
+        for i in range(side):
+            for j in range(side):
+                a = i * (side + 1) + j
+                b, c, d = a + 1, a + side + 1, a + side + 2
+                for t in ((a, b, c), (b, d, c)):
+                    tris.append(t + t)
+                    for x, y in ((t[0], t[1]), (t[1], t[2]), (t[2], t[0])):
+                        edges.add((min(x, y), max(x, y)))
+        return {"v": [(0, 0, 0)] * len(vt), "vt": vt, "tris": tris, "edges": sorted(edges)}
+
+    def test_islands_mask_converts_each_uv_point_once(self):
+        S = self.S
+        mesh = S.parse_obj(self.obj)
+        calls = []
+        real = S._uvxy
+        S._uvxy = lambda uv, w, h: calls.append(1) or real(uv, w, h)
+        try:
+            S.islands_mask(mesh, 64, 64)
+        finally:
+            S._uvxy = real
+        self.assertLessEqual(len(calls), len(mesh["vt"]))
+
+    def test_uv_wire_matches_a_plain_per_edge_drawing(self):
+        S, Image = self.S, self.Image
+        from PIL import ImageDraw
+        mesh = self._grid_mesh()
+        color = (255, 138, 31, 200)
+        for w, h, x0, y0, sx, sy in ((200, 150, 0.0, 0.0, None, None), (200, 150, -300.0, -250.0, 900.0, 700.0),
+                                     (120, 90, 10.0, -5.0, 2000.0, 1500.0)):
+            got = S.uv_wire(mesh, w, h, color, x0, y0, sx, sy)
+            sx_, sy_ = w if sx is None else sx, h if sy is None else sy
+            want = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            d = ImageDraw.Draw(want)
+            for a, b in mesh["edges"]:
+                ua, ub = mesh["vt"][a], mesh["vt"][b]
+                d.line([(x0 + ua[0] * sx_, y0 + (1 - ua[1]) * sy_), (x0 + ub[0] * sx_, y0 + (1 - ub[1]) * sy_)],
+                       fill=color)
+            self.assertEqual(got.tobytes(), want.tobytes())
+            self.assertIsNotNone(got.getchannel("A").getbbox())
+
+    def test_uv_wire_skips_edges_outside_a_zoomed_view(self):
+        S = self.S
+        mesh = self._grid_mesh()
+        drawn = []
+        from PIL import ImageDraw
+        real = ImageDraw.ImageDraw.line
+        ImageDraw.ImageDraw.line = lambda self_, *a, **k: drawn.append(1) or real(self_, *a, **k)
+        try:
+            S.uv_wire(mesh, 100, 100, (1, 2, 3, 255), -4000.0, -4000.0, 8192.0, 8192.0)
+        finally:
+            ImageDraw.ImageDraw.line = real
+        self.assertGreater(len(drawn), 0)
+        self.assertLess(len(drawn), len(mesh["edges"]) // 4)
+
+    def test_drag_scale_after_follows_frame_time(self):
+        S = self.S
+        self.assertEqual(S.drag_scale_after(1.0, 100), 0.8)
+        self.assertEqual(S.drag_scale_after(0.45, 100), 0.4)
+        self.assertEqual(S.drag_scale_after(0.5, 10), 0.55)
+        self.assertEqual(S.drag_scale_after(1.0, 10), 1.0)
+        self.assertEqual(S.drag_scale_after(0.7, 45), 0.7)
+        self.assertEqual(S.drag_scale_after(0.7, None), 0.7)
+
+    def _fake_studio(self, viewable=True, scale=1.0):
+        import threading
+        from types import SimpleNamespace
+        from nova import skinstudio
+        S = SimpleNamespace(
+            has3d=True, tab="3d", m3={"F": [0] * 100}, _last3=0.0, _render3d_id=0, _mesh_revision=1, _tex_color=None,
+            _tex_maps=None, yaw=0.1, pitch=0.2, doc={}, settings={}, _ev3=threading.Event(), _req3=None,
+            _drag_scale=scale, _visible3d=viewable, _retry3d=None, retries=[],
+            cv3=SimpleNamespace(winfo_width=lambda: 2000, winfo_height=lambda: 1500, winfo_viewable=lambda: viewable))
+        S.win = SimpleNamespace(after=lambda ms, fn: S.retries.append(ms) or "job")
+        S._preview_shown = lambda: skinstudio.SkinStudio._preview_shown(S)
+        S._retry_3d_later = lambda: skinstudio.SkinStudio._retry_3d_later(S)
+        S.request = lambda force=False: skinstudio.SkinStudio.request_3d(S, force)
+        return S
+
+    def test_drag_frames_use_the_adaptive_scale_and_release_frames_do_not(self):
+        full = self._fake_studio(scale=1.0)
+        full.request(force=False)
+        small = self._fake_studio(scale=0.5)
+        small.request(force=False)
+        self.assertEqual(full._req3[6:8], (420, 315))
+        self.assertEqual(small._req3[6:8], (210, 157))
+        small._last3 = 0.0
+        small.request(force=True)
+        self.assertEqual(small._req3[6:8], (860, 620))  # the final frame is always full size
+
+    def test_nothing_is_rendered_while_minimized_or_hidden(self):
+        hidden = self._fake_studio(viewable=False)
+        hidden.request(force=True)
+        hidden.request(force=False)
+        self.assertIsNone(hidden._req3)
+        self.assertFalse(hidden._ev3.is_set())
+        self.assertEqual(hidden.retries, [1000])  # one cheap re-check, not one per request
+        shown = self._fake_studio(viewable=True)
+        shown.request(force=True)
+        self.assertIsNotNone(shown._req3)
+
     def test_dilation_bleeds_edge_colors(self):
         S, Image = self.S, self.Image
         mesh = S.parse_obj(self.obj)

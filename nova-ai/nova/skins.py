@@ -513,11 +513,12 @@ def islands_mask(mesh, w, h):
     _need_pil()
     m = Image.new("L", (w, h), 0)
     d = ImageDraw.Draw(m)
-    vt = mesh["vt"]
+    pts = [_uvxy(p, w, h) for p in mesh["vt"]]  # one conversion per UV point instead of three per triangle
+    polygon = d.polygon
     for t in mesh["tris"]:
         if t[3] < 0 or t[4] < 0 or t[5] < 0:
             continue
-        d.polygon([_uvxy(vt[t[3]], w, h), _uvxy(vt[t[4]], w, h), _uvxy(vt[t[5]], w, h)], fill=255)
+        polygon([pts[t[3]], pts[t[4]], pts[t[5]]], fill=255)
     return m
 
 
@@ -528,10 +529,25 @@ def uv_wire(mesh, w, h, color=(255, 138, 31, 200), x0=0.0, y0=0.0, sx=None, sy=N
     sy = h if sy is None else sy
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    vt = mesh["vt"]
-    for a, b in mesh["edges"]:
-        ua, ub = vt[a], vt[b]
-        d.line([(x0 + ua[0] * sx, y0 + (1 - ua[1]) * sy), (x0 + ub[0] * sx, y0 + (1 - ub[1]) * sy)], fill=color)
+    pts = [(x0 + u * sx, y0 + (1 - v) * sy) for u, v in mesh["vt"]]  # one conversion per UV point, not two per edge
+    edges = mesh["edges"]
+    whole = x0 >= -2 and y0 >= -2 and x0 + sx <= w + 2 and y0 + sy <= h + 2  # the whole 0..1 layout is in view
+    if np is not None and not whole and len(edges) > 4000 and len(pts) > 1:
+        # A zoomed view shows a small part of the layout: skip edges that lie wholly outside the image (they draw
+        # nothing; 2 px slack for line width and rounding). Same pixels, far fewer Python calls.
+        try:
+            xy = np.asarray(pts, dtype=np.float64)
+            ed = np.asarray(edges, dtype=np.int64)
+            ax, ay, bx, by = xy[ed[:, 0], 0], xy[ed[:, 0], 1], xy[ed[:, 1], 0], xy[ed[:, 1], 1]
+            keep = ((np.maximum(ax, bx) >= -2) & (np.minimum(ax, bx) <= w + 2) &
+                    (np.maximum(ay, by) >= -2) & (np.minimum(ay, by) <= h + 2))
+            if not keep.all():
+                edges = ed[keep].tolist()
+        except (ValueError, IndexError, TypeError):
+            edges = mesh["edges"]
+    line = d.line
+    for a, b in edges:
+        line([pts[a], pts[b]], fill=color)
     return img
 
 
@@ -1466,6 +1482,18 @@ def _hue_rotate(col, angle):
     ng = (.299 - .299 * c - .328 * s) * r + (.587 + .413 * c + .035 * s) * g + (.114 - .114 * c + .292 * s) * b
     nb = (.299 - .300 * c + 1.25 * s) * r + (.587 - .588 * c - 1.05 * s) * g + (.114 + .886 * c - .203 * s) * b
     return np.concatenate([nr, ng, nb], axis=1)
+
+
+def drag_scale_after(scale, frame_ms):
+    """Next size factor (0.4 to 1.0) for the 3D frames drawn while dragging, from how long the last frame took:
+    over 60 ms shrink by 20%, under 30 ms grow by 10%, otherwise keep."""
+    if frame_ms is None:
+        return scale
+    if frame_ms > 60:
+        return round(max(0.4, scale * 0.8), 3)
+    if frame_ms < 30:
+        return round(min(1.0, scale * 1.1), 3)
+    return scale
 
 
 def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=None, pearl_scale=0.0, cull=False):
