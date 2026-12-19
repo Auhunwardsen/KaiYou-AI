@@ -8,6 +8,10 @@
   Update shortcuts that point into `nova-ai`.
 - Closing KaiYou now stops the Ollama server if KaiYou started it and no other program has a model loaded. Before, that
   server kept running. Generation workers, encoders, decompilers and self-test runs are stopped too (`owned.py`).
+- Answers mark what they use as you, file, learned or web, in that order of trust, and web pages no longer take the place
+  of your own files. `/sources` shows the level. When you ask about your own information and nothing is saved, KaiYou is
+  told to say so instead of guessing.
+- `/clean` and the browser cache clear are listed in `/changes` and say beforehand that they cannot be undone.
 - One `docs` folder replaces `AI_HANDOFF`, `NEXT_STEPS.md` and `DEVELOPMENT_PLAN.md`. Old reports are in `docs/history`,
   which KaiYou no longer indexes as facts about itself.
 

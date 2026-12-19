@@ -81,7 +81,8 @@ Learning adds reference material and preferences. It does not retrain the model,
 
 ## Known gaps, in order
 
-1. **Trust.** Facts need a source and trust level (user, file, web), and web text must not outrank the user.
+1. **Trust.** Built: every passage is marked you, file, learned or web, in that order, and web text cannot push out the
+   user's own. Next: check with a real model, and languages other than English.
 2. **Why.** `/sources` lists references for an answer. It does not yet say which fact supports which claim.
 3. **Undo for learning.** Take a snapshot before a large import or learning run.
 4. **Not sure.** Say so when nothing relevant was found.

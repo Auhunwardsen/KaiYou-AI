@@ -7,7 +7,7 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 1. KaiYou name everywhere, one docs folder, save-first Git rule.
 2. Finish T-09: fault tests for Skin Studio and Editor previews (worker death, timeout, out of memory, closing
    mid-render).
-3. Undo gaps: record the Chrome cache clear and `/clean`.
+3. Undo gaps: `/clean` and the Chrome cache clear are recorded now. Audit the remaining commands.
 4. Closed means closed: also clean up after a crash or a forced end.
 5. Check that every cache, log, backup and test copy has a size limit. Record idle processor and memory use.
 6. Tests for the menu bar, tray and icon rail.
@@ -15,7 +15,7 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 
 ## Next: 1.7, a brain you can trust
 
-1. Source and trust level on every fact; web text never outranks the user.
+1. Trust levels are built; check them with a real model.
 2. "Why did you say that" on top of `/sources`.
 3. Snapshot and undo for learning.
 4. "I am not sure" when nothing relevant was found.

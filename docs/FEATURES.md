@@ -9,7 +9,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Feature | Status | What is left |
 | --- | --- | --- |
 | One app for everything, with icons that open each tool | Built | Test the icon actions |
-| Undo for every PC change, `/revert` | Partial | `/clean` and the Chrome cache clear are not recorded |
+| Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
 | Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
 | Light and dark theme, text size, accent colors | Built | |
@@ -31,9 +31,9 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Agents that review together, `/team` | Built | Choose roles automatically |
 | Fixes and builds itself in a testing copy | Simulated | Watch a real self-build that needs a retry |
 | Removes what is not used, `/tune` | Partial | Switches modules off; does not uninstall plugins |
-| Trust levels and "why did you say that" | Partial | `/sources` exists; no trust levels |
+| Trust levels and "why did you say that" | Partial | Answers use and `/sources` shows you, file, learned or web. It does not link claims to facts |
 | Undo for learned memory | Partial | Export and import only |
-| Says when it is not sure | Partial | Weak matches are filtered; nothing tells the user |
+| Says when it is not sure | Simulated | For questions about the user's own information, English only. Try with a real model |
 | Connected memory: related items linked and strengthened with use | Missing | See [AI.md](AI.md) |
 | Keep learning after the window closes, as a switch | Missing | Small learner with tray icon; off by default |
 | Blackhole / HexBin integration | Built | Check that returning to an older ZIP version restores its content |
@@ -61,8 +61,8 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 
 | Feature | Status | What is left |
 | --- | --- | --- |
-| Optimize and debloat with sources, `/optimize` | Built | Test that a debloat can be undone |
-| Fix Chrome | Built | Record the cache clear |
+| Optimize and debloat with sources, `/optimize` | Built | |
+| Fix Chrome | Built | |
 | Find problems, `/doctor` | Built | |
 | Sort downloads, backups, file tools | Built | |
 | Decompiler, `/decompile` | Built | |
