@@ -117,7 +117,8 @@ def on_battery():
                         ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
         s = SPS()
         if ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(s)):
-            return s.ACLineStatus == 0
+            # Return True when AC is disconnected (ACLineStatus==0) or battery saver mode is active (SystemStatusFlag==1)
+            return s.ACLineStatus == 0 or s.SystemStatusFlag == 1
     except Exception:
         pass
     return False
