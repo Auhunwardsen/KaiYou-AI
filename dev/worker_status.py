@@ -1,4 +1,4 @@
-"""Small status files shared by local_worker.py (writes) and worker_monitor.py (reads).
+"""Small status files shared by local_worker.py (writes) and claude_monitor.py (reads).
 
 Kept in dev/.worker, which is never committed or packaged: status.json, history.json, the diffs and a stop request.
 """

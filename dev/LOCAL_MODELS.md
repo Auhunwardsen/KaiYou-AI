@@ -12,9 +12,8 @@ short diff. The reviewer saves the tokens of writing the code, not the review.
 
 It works in a throwaway copy with an empty profile, stops for games and audio apps, and frees VRAM at the end.
 
-**Monitor:** open `dev/Worker Monitor.bat` (or run `python dev/worker_monitor.py`). It is a small native window,
-separate from KaiYou: current step, try, time, which model holds graphics memory, recent runs, and Stop.
-Double-click a run to read its diff. It only reads `dev/.worker`, so closing it never stops a run.
+The bottom line of the Claude monitor (see [README.md](README.md)) shows a running helper and can stop it. Its last
+30 results and diffs are kept in `dev/.worker`.
 
 Rules for handing out work:
 1. One function per task, with the file and line. Say exactly what must stay the same.

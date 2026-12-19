@@ -9,9 +9,17 @@ This folder is the durable replacement for the supplied handoff ZIP. The reposit
 3. Run the regression suite from `nova-ai/` with `python -m pytest -q`. The Windows setup script installs the desktop runtime libraries; use an isolated Python environment on other platforms.
 4. Record test evidence and environment in [BASELINE.md](BASELINE.md), and update the ledger when task status changes.
 
+## Claude monitor
+
+Open `Claude Monitor.bat` (or run `python dev/claude_monitor.py`) for a small native window that shows what Claude Code
+is doing: current step, time, tokens written, how full its memory is, background jobs, recent steps and errors.
+It follows the most recent session on this PC by reading Claude's own log, so it uses no tokens and sends nothing.
+That log format is internal to Claude Code (checked with 2.1.353); if an update changes it, `claude_log.py` needs
+adjusting. Commands are never shown, only their descriptions. Not part of the app or the portable download.
+
 ## Local model helper
 
-`local_worker.py` drafts small changes with a local model and `Worker Monitor.bat` shows its progress. Development only; see [LOCAL_MODELS.md](LOCAL_MODELS.md).
+`local_worker.py` drafts small changes with a local model. Development only; see [LOCAL_MODELS.md](LOCAL_MODELS.md).
 
 ## Working rules
 
