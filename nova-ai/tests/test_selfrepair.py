@@ -43,6 +43,7 @@ def app(tmp_path, monkeypatch):
     (root / "tests" / "test_mathx.py").write_text(TEST, encoding="utf-8")
     monkeypatch.setenv("NOVA_HOME", str(home))
     monkeypatch.setattr(selfrepair, "APP_ROOT", str(root))
+    monkeypatch.setattr(selfrepair, "_user_busy", lambda: None)  # the real check reads this PC's foreground window
     log = (f"2026-12-18 10:00:00,000 ERROR MainThread: command failed\nTraceback (most recent call last):\n"
            f'  File "{root / "nova" / "mathx.py"}", line 2, in half\nAssertionError: half(8) gave 16\n')
     (home / "data" / "nova.log").write_text(log, encoding="utf-8")
@@ -180,3 +181,27 @@ def test_retry_after_import_error_and_rejected_snippet(app):
 def test_judge_unclean_run_without_ids():
     ok, why = selfrepair.judge({"ok": True, "failed": []}, {"ok": False, "failed": [], "summary": "1 error"})
     assert not ok and "did not run cleanly" in why
+
+
+def test_game_start_stops_attempt_and_requeues_goal(app, monkeypatch):
+    calls = {"n": 0}
+
+    def busy():
+        calls["n"] += 1
+        return "game.exe is fullscreen" if calls["n"] > 1 else None
+    monkeypatch.setattr(selfrepair, "_user_busy", busy)
+    selfrepair.queue_goal("make half correct")
+    ctx = ctx_with(FakeLLM([FIX]))
+    selfrepair.run_cycle(ctx)
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "stopped" and "game.exe" in rec["verdict"]
+    assert selfrepair.load_index()["goals"] == ["make half correct"]
+    ctx.brain._polite_unload.assert_called_once()
+    ctx.brain.add_item.assert_not_called()  # no lesson from an interrupted run
+
+
+def test_run_tests_killed_when_user_busy(tmp_path):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_slow.py").write_text("import time\n\ndef test_slow():\n    time.sleep(60)\n", encoding="utf-8")
+    result = selfrepair.run_tests(str(tmp_path), stop_check=lambda: "game.exe is fullscreen")
+    assert result["failed"] == ["stopped"] and "game.exe" in result["summary"]

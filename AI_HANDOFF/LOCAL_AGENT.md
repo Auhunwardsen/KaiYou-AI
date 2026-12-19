@@ -17,10 +17,10 @@ inner prompt that both the user and KaiYou can update, and tool calling.
 
 - `/model setup` previews the plan. `/model setup yes` pulls the base model, saves a
   variant `<base>-agent` with the larger `num_ctx` (Ollama `/api/create`), and points
-  KaiYou at it with `keep_alive -1` and tools on.
+  KaiYou at it with `keep_alive 10m` and tools on.
 - Use the same variant name in KaiYou, OpenCode and AnythingLLM. Ollama then keeps one
   copy in VRAM. Different names or context sizes would load a second copy or reload it.
-- `/model keepalive yes` sets the per-user `OLLAMA_KEEP_ALIVE=-1` (journaled, `/revert`).
+- `/model keepalive yes` sets the per-user `OLLAMA_KEEP_ALIVE=10m` (journaled, `/revert`).
 - `/model opencode yes` writes `~/.config/opencode/opencode.json` (or `opencode.kaiyou.json`
   if one exists) for `http://127.0.0.1:11434/v1`. `/revert` moves it to quarantine.
 - AnythingLLM: choose Ollama as the provider and select the same `-agent` model.
@@ -30,10 +30,12 @@ inner prompt that both the user and KaiYou can update, and tool calling.
   configs keep their saved model until `/model setup yes`.
 - KaiYou never installs Ollama, OpenCode or AnythingLLM itself.
 
-**Not polite by default:** keep-alive -1 holds VRAM. KaiYou frees it on its own
-(`brain._polite_unload`, setting `polite_unload`) when the polite gate reports FL Studio
-or another audio app, a fullscreen game, or a busy GPU while KaiYou is idle. `/unload`
-still works.
+**Gaming comes first:** keep-alive was -1 (forever) at first, but Ollama then held about 7 GB of VRAM
+even with KaiYou closed and games lagged, so it is now 10m (changed 2026-12-18 at the user's request).
+KaiYou also frees VRAM at once (`brain._polite_unload`, setting `polite_unload`) when the polite gate
+reports FL Studio or another audio app, a fullscreen or borderless-fullscreen game, or a busy GPU.
+`polite.user_busy()` is polled during self-repair: a game starting mid-run kills the test process,
+unloads the model and puts the work back for later. `/unload` still works.
 
 ## 2. Inner prompt (`/prompt`)
 

@@ -364,8 +364,41 @@ def _has_pytest(python):
         return False
 
 
-def run_tests(app_dir, timeout=TEST_TIMEOUT):
-    """{"ran","ok","failed":[ids],"summary"} for the app copy at `app_dir` (separate low-priority process)."""
+class _Stopped(Exception):
+    """The user started a game, fullscreen video or audio app: stop now and try again later."""
+
+
+def _user_busy():
+    try:
+        from . import polite
+        return polite.user_busy()
+    except Exception:
+        return None
+
+
+def _check_busy():
+    why = _user_busy()
+    if why:
+        raise _Stopped(why)
+
+
+def _kill_tree(proc):
+    try:
+        import psutil
+        parent = psutil.Process(proc.pid)
+        for child in parent.children(recursive=True):
+            child.kill()
+        parent.kill()
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+
+
+def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None):
+    """{"ran","ok","failed":[ids],"summary"} for the app copy at `app_dir` (separate low-priority process).
+    `stop_check()` is polled every few seconds; when it returns a reason the run is killed (failed == ["stopped"])."""
     python = sys.executable
     if os.path.basename(python).lower() == "pythonw.exe":
         alt = os.path.join(os.path.dirname(python), "python.exe")
@@ -379,12 +412,23 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT):
         cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE", "tests"]
         mode = "test suite"
     try:
-        r = subprocess.run(cmd, cwd=app_dir, env=env, capture_output=True, text=True, timeout=timeout,
-                           creationflags=NO_WINDOW | BELOW_NORMAL)
-        out = (r.stdout or "") + (r.stderr or "")
-        code = r.returncode
-    except subprocess.TimeoutExpired:
-        return {"ran": mode, "ok": False, "failed": ["timeout"], "summary": f"{mode} timed out"}
+        proc = subprocess.Popen(cmd, cwd=app_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW | BELOW_NORMAL)
+        deadline = time.time() + timeout
+        while True:
+            try:
+                out, _ = proc.communicate(timeout=3)
+                break
+            except subprocess.TimeoutExpired:
+                why = stop_check() if stop_check else None
+                if why or time.time() > deadline:
+                    _kill_tree(proc)
+                    proc.communicate()
+                    if why:
+                        return {"ran": mode, "ok": False, "failed": ["stopped"], "summary": "stopped: " + why}
+                    return {"ran": mode, "ok": False, "failed": ["timeout"], "summary": f"{mode} timed out"}
+        out = out or ""
+        code = proc.returncode
     finally:
         shutil.rmtree(home, ignore_errors=True)
     failed = sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", out, re.M)))
@@ -405,9 +449,11 @@ def baseline(force=False):
         return cached["result"]
     stage = make_stage("_baseline")
     try:
-        result = run_tests(stage)
+        result = run_tests(stage, stop_check=_user_busy)
     finally:
         shutil.rmtree(os.path.join(root(), "_baseline"), ignore_errors=True)
+    if "stopped" in result.get("failed", []):
+        raise _Stopped(result["summary"][len("stopped: "):])  # never cache a half run
     data = load_index()
     data["baseline"] = {"hash": key, "result": result, "time": time.time()}
     save_index(data)
@@ -452,6 +498,7 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
     _state.update(current=attempt_id, step="making the testing version")
     _log(ctx, f"Self-{'repair' if kind == 'repair' else 'build'} started ({attempt_id}): {task[:120]}")
     try:
+        _check_busy()
         stage = make_stage(attempt_id)
         code = "\n\n".join(x for x in (_excerpt(stage, rel, line) for rel, line in files) if x)[:30000]
         _state["step"] = "writing a change"
@@ -467,7 +514,10 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
         rounds = 0
         while True:
             _state["step"] = "testing the new version" + (f" (retry {rounds})" if rounds else "")
-            result = run_tests(stage)
+            _check_busy()
+            result = run_tests(stage, stop_check=_user_busy)
+            if "stopped" in result.get("failed", []):
+                raise _Stopped(result["summary"][len("stopped: "):])
             ok, verdict = judge(base, result)
             _update(attempt_id, tests={k: v for k, v in result.items() if k != "detail"}, retries=rounds)
             if ok or rounds >= MAX_RETRIES or not (result.get("detail") or problems):
@@ -481,6 +531,7 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
                           f"{result.get('detail') or result.get('summary')}{rejected}\n"
                           "Copy each old snippet exactly from the code shown. Fix the code (or a wrong test) so all tests pass.")
             problems = []
+            _check_busy()
             more_summary, edits = ask_patch(ctx.llm, retry_task, code, getattr(ctx, "store", None))
             more, more_problems = apply_edits(stage, edits)
             if not more:
@@ -494,6 +545,8 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
             problems = more_problems
             _update(attempt_id, summary=summary, files=changed, problems=problems, base_hashes=base_hashes)
         return _finish(ctx, attempt_id, "ready" if ok else "failed", verdict, summary)
+    except _Stopped as s:
+        return _stopped(ctx, attempt_id, str(s))
     except Exception as e:
         log.exception("self-repair attempt failed")
         return _finish(ctx, attempt_id, "failed", f"{type(e).__name__}: {e}"[:200], "")
@@ -521,6 +574,26 @@ def _finish(ctx, attempt_id, state, verdict, summary):
         except Exception:
             pass
     _log(ctx, f"Self-repair {attempt_id}: {state} ({verdict[:120]})")
+    return get(attempt_id)
+
+
+def _stopped(ctx, attempt_id, why):
+    """Put the work back so it is tried again later, free the GPU, and keep no lesson (nothing was learned)."""
+    _update(attempt_id, state="stopped", verdict=f"stopped because {why}; will try again later", finished=time.time())
+    rec = get(attempt_id) or {}
+    with _INDEX_LOCK:
+        data = load_index()
+        if rec.get("goal") and rec["goal"] not in data["goals"]:
+            data["goals"].insert(0, rec["goal"])
+        if rec.get("signature") in data["seen"]:
+            data["seen"].remove(rec["signature"])
+        data["last_auto"] = time.time() - (AUTO_EVERY_HOURS - 1) * 3600  # next idle try in about an hour
+        save_index(data)
+    try:
+        ctx.brain._polite_unload(why)
+    except Exception:
+        pass
+    _log(ctx, f"Self-repair {attempt_id}: stopped ({why})")
     return get(attempt_id)
 
 
@@ -607,7 +680,7 @@ def _bg(ctx):
 
 def on_idle(ctx=None):
     """Idle hook: one attempt at most every AUTO_EVERY_HOURS, only when idle and the model is up."""
-    if ctx is None or not ctx.cfg.get("self_repair", True):
+    if ctx is None or not ctx.cfg.get("self_repair", True) or _user_busy():
         return None
     data = load_index()
     if time.time() - float(data.get("last_auto", 0)) < AUTO_EVERY_HOURS * 3600:

@@ -1009,11 +1009,11 @@ def _model_setup(sub, args, ctx):
     rec = model_setup.recommend()
     if sub == "keepalive":
         if not yes:
-            yield ("Sets OLLAMA_KEEP_ALIVE=-1 for your Windows account so OpenCode and AnythingLLM do not reload "
-                   "the model between steps. KaiYou already keeps its own model loaded and frees VRAM by itself "
-                   "for games and FL Studio. Type `/model keepalive yes` to go ahead (`/revert` undoes it).")
+            yield ("Sets OLLAMA_KEEP_ALIVE=10m for your Windows account so OpenCode and AnythingLLM do not reload "
+                   "the model between steps but still free VRAM 10 minutes after use (good for gaming). KaiYou "
+                   "also frees its own model at once for games and FL Studio. Type `/model keepalive yes` to go ahead (`/revert` undoes it).")
             return
-        yield model_setup.set_keep_alive_env("-1")
+        yield model_setup.set_keep_alive_env("10m")
         return
     if sub == "opencode":
         if not yes:

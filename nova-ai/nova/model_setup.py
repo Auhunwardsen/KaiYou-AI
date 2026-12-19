@@ -6,8 +6,9 @@ The plan follows current practice for local agents on Ollama:
   (Ollama defaults to a small context, which makes agents lose instructions);
 - the SAME variant name in KaiYou, OpenCode and AnythingLLM, so Ollama keeps one copy
   in VRAM instead of reloading or loading two copies with different settings;
-- keep_alive so the model is not reloaded between agent steps, with KaiYou freeing
-  VRAM itself when a game or FL Studio needs it (see brain._polite_unload).
+- keep_alive 10m: long enough that agent steps never reload the model, short enough that
+  VRAM is free soon after use even when KaiYou is closed (a game should never have to share it).
+  KaiYou also frees VRAM at once when a game or FL Studio starts (see brain._polite_unload).
 
 Nothing is downloaded and no file or setting outside KaiYou changes until the user
 types "yes". Changes to Windows settings and new files are journaled for /revert.
@@ -69,10 +70,10 @@ def plan_text(rec, cfg):
             f"{rec['num_ctx'] // 1024}K context (now: `{cfg.active_model()}`, {int(cfg.get('num_ctx')) // 1024}K)\n"
             f"- Lite model for music sessions: `{rec['lite']}`\n"
             f"- KaiYou, OpenCode and AnythingLLM should all use `{rec['variant']}` so only one copy sits in VRAM.\n"
-            f"- Keep-alive: KaiYou keeps the model loaded while you work and frees VRAM by itself when a game "
-            f"or FL Studio is running.\n\n"
+            f"- Keep-alive 10 minutes: the model stays loaded while you work and leaves VRAM soon after; KaiYou "
+            f"frees it at once when a game or FL Studio starts.\n\n"
             "`/model setup yes` downloads the model (several GB) and applies this. "
-            "`/model keepalive yes` also sets OLLAMA_KEEP_ALIVE=-1 for other apps (revertible). "
+            "`/model keepalive yes` also sets OLLAMA_KEEP_ALIVE=10m for other apps (revertible). "
             "`/model opencode yes` writes an OpenCode config for the same model (revertible).")
 
 
@@ -89,14 +90,14 @@ def create_variant(llm, base, variant, num_ctx):
 def apply(rec, cfg):
     """Point KaiYou at the variant (one shared model, one context size: no reloads)."""
     cfg.update({"model": rec["variant"], "lite_model": rec["lite"], "num_ctx": rec["num_ctx"], "lite": False,
-                "keep_alive": "-1", "agent_tools": True})
+                "keep_alive": "10m", "agent_tools": True})
 
 
 # ------------------------------------------------------------------ outside-KaiYou changes (journaled)
-def set_keep_alive_env(value="-1"):
+def set_keep_alive_env(value="10m"):
     """Set the per-user OLLAMA_KEEP_ALIVE variable on Windows; journaled for /revert."""
     if sys.platform != "win32":
-        return "Set `export OLLAMA_KEEP_ALIVE=-1` in your shell profile (KaiYou already sends keep_alive itself)."
+        return "Set `export OLLAMA_KEEP_ALIVE=10m` in your shell profile (KaiYou already sends keep_alive itself)."
     import winreg
     from . import journal
     key_path = "Environment"

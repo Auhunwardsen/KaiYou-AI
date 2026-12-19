@@ -5,7 +5,7 @@
     (SetThreadPriority THREAD_MODE_BACKGROUND_BEGIN) - Microsoft documents this as lowering the thread's
     CPU scheduling, disk I/O and memory priority. Only worker threads use it; the window stays snappy.
   * ok_to_work(): False while a game/video is fullscreen or Windows is in "busy"/presentation mode
-    (SHQueryUserNotificationState), while FL Studio or another audio app is open (no risk of audio crackles),
+    (SHQueryUserNotificationState, plus a borderless-fullscreen window check), while FL Studio or another audio app is open (no risk of audio crackles),
     while the CPU is busy (> 40% over a short sample), while another program keeps the GPU busy (> 70%, read
     from nvidia-smi when present), or while on battery.
   * Every reason is reported so the Activity tab can say why KaiYou is waiting.
@@ -167,6 +167,73 @@ def gpu_percent(cache_seconds=20):
     return val
 
 
+SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "Windows.UI.Core.CoreWindow"}
+WS_CAPTION = 0x00C00000
+
+
+class _RECT(ctypes.Structure):
+    _fields_ = [("l", ctypes.c_long), ("t", ctypes.c_long), ("r", ctypes.c_long), ("b", ctypes.c_long)]
+
+
+class _MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_ulong), ("rcMonitor", _RECT), ("rcWork", _RECT), ("dwFlags", ctypes.c_ulong)]
+
+
+def fullscreen_app():
+    """Name of the program whose borderless window fills its whole monitor (most games, fullscreen video), or None.
+    Catches borderless-windowed games that Windows' own fullscreen state misses. Cheap: no subprocess."""
+    if not IS_WIN:
+        return None
+    try:
+        u = ctypes.windll.user32
+        u.GetForegroundWindow.restype = ctypes.c_void_p
+        u.MonitorFromWindow.restype = ctypes.c_void_p
+        hwnd = u.GetForegroundWindow()
+        if not hwnd:
+            return None
+        h = ctypes.c_void_p(hwnd)
+        cls = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(h, cls, 64)
+        if cls.value in SHELL_CLASSES:
+            return None
+        if u.GetWindowLongW(h, -16) & WS_CAPTION == WS_CAPTION:  # normal or maximized window with a title bar
+            return None
+        r, mi = _RECT(), _MONITORINFO()
+        mi.cbSize = ctypes.sizeof(_MONITORINFO)
+        mon = u.MonitorFromWindow(h, 2)
+        if not u.GetWindowRect(h, ctypes.byref(r)) or not mon or not u.GetMonitorInfoW(ctypes.c_void_p(mon), ctypes.byref(mi)):
+            return None
+        m = mi.rcMonitor
+        if not (r.l <= m.l and r.t <= m.t and r.r >= m.r and r.b >= m.b):
+            return None
+        pid = ctypes.c_ulong(0)
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == os.getpid():
+            return None
+        try:
+            import psutil
+            return psutil.Process(pid.value).name()
+        except Exception:
+            return "a fullscreen app"
+    except Exception:
+        return None
+
+
+def user_busy():
+    """Reason the user is gaming, watching fullscreen or making music right now, else None. Cheap enough to poll
+    every few seconds; long background jobs use it to stop mid-way (their own CPU/GPU load is not counted)."""
+    st = _notification_state()
+    if st in (2, 3, 4):
+        return QUNS.get(st, "busy")
+    app = fullscreen_app()
+    if app:
+        return f"{app} is fullscreen"
+    audio = running_audio_app()
+    if audio:
+        return f"{audio} is open (audio)"
+    return None
+
+
 def ok_to_work(allow_with_audio=False, cache_seconds=30, check_gpu=True):
     """(ok: bool, reason: str). Cached briefly so callers can ask often for free."""
     now = time.time()
@@ -177,6 +244,8 @@ def ok_to_work(allow_with_audio=False, cache_seconds=30, check_gpu=True):
     st = _notification_state()
     if st in BUSY_STATES:
         val = (False, f"waiting - {QUNS.get(st, 'busy')}")
+    elif (full := fullscreen_app()):
+        val = (False, f"waiting - {full} is fullscreen")
     elif on_battery():
         val = (False, "waiting - on battery")
     else:

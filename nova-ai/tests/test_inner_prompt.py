@@ -112,7 +112,7 @@ def test_model_setup_preview_and_opencode_config(tmp_path, monkeypatch):
         assert (tmp_path / ".config" / "opencode" / "opencode.kaiyou.json").exists()
         model_setup.apply(rec, svc.cfg)
         assert svc.cfg.active_model() == "qwen3.5-9b-agent" and svc.cfg.get("num_ctx") == 32768
-        assert svc.cfg.get("keep_alive") == "-1"
+        assert svc.cfg.get("keep_alive") == "10m"
     finally:
         svc.shutdown()
 
