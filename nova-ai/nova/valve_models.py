@@ -56,12 +56,24 @@ def _models(archive: ZipFile):
     return dict(sorted(models.items(), key=lambda item: item[1][0].casefold()))
 
 
+@lru_cache(maxsize=4)
+def _catalog(path_text, modified_ns, changed_ns, size):
+    """Open and validate the archive once per archive version (the key changes when the file is replaced or
+    rewritten). Failures raise and are never cached, so a bad archive is re-checked on every call."""
+    with ZipFile(path_text) as archive:
+        return {slug: label for slug, (label, _) in _models(archive).items()}
+
+
+def _version_catalog(path: Path) -> dict[str, str]:
+    stat = path.stat()
+    if stat.st_size > MAX_ARCHIVE_BYTES:
+        raise BadZipFile("Workshop archive exceeds its download size limit")
+    return dict(_catalog(str(path), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size))
+
+
 def _read_cache(path: Path) -> dict[str, str]:
     try:
-        if path.stat().st_size > MAX_ARCHIVE_BYTES:
-            return {}
-        with ZipFile(path) as archive:
-            return {slug: label for slug, (label, _) in _models(archive).items()}
+        return _version_catalog(path)
     except (OSError, BadZipFile):
         return {}
 
@@ -163,9 +175,10 @@ def build(slug):
     stat = path.stat()
     if stat.st_size > MAX_ARCHIVE_BYTES:
         raise BadZipFile("Workshop archive exceeds its download size limit")
-    # Validate the archive and requested member even on a parsed-mesh cache hit.
-    with ZipFile(path) as archive:
-        _models(archive)[slug]
+    # Validate the archive and requested member even on a parsed-mesh cache hit (the archive itself is only
+    # opened again when its size, modified or changed time differ from the last check).
+    if slug not in _version_catalog(path):
+        raise KeyError(slug)
     mesh = _build_cached(str(path), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, slug)
     # Callers are free to edit a loaded mesh; never let those edits corrupt the preview cache.
     return {
