@@ -70,8 +70,7 @@ Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
 
 ## Shared code (from `dev/MODULE_MAP.md`)
 
-- [ ] One strict ZIP unpacker and one downloader for `craft`, `plugins` and `updater`. The updater has no limit on
-      unpacked size today.
+- [x] One strict ZIP unpacker and one downloader for `craft`, `plugins` and `updater` (`nova/safe_archive.py`).
 - [ ] One `creations_dir` and one `_run`, then the 11 copies of `_r` together with T-06.
 
 ## Lighter impact while gaming or making music

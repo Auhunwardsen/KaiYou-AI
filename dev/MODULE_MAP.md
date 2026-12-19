@@ -26,7 +26,7 @@ through strings are not seen.
 
 | What | Where | Suggestion |
 |---|---|---|
-| Unpacking ZIPs safely (`_safe_extract`) | `craft`, `plugins`, `updater` | **Merge first.** The rules differ: `updater` has no limit on unpacked size, `craft` skips bad paths silently while the others refuse the file. One strict function with a size limit |
+| Unpacking ZIPs safely (`_safe_extract`) | `craft`, `plugins`, `updater` | **Done 2026-12-19** in `safe_archive.py`. Before, the rules differed: `updater` has no limit on unpacked size, `craft` skips bad paths silently while the others refuse the file. One strict function with a size limit |
 | Downloading to a file (`_download`) | `craft`, `plugins`, `updater` | Merge with the size limit as an argument. Only `plugins` insists on https itself. `labs._download` is a speed test, not a copy |
 | Building a command answer (`_r`) | 11 modules | One helper, best done with T-06 |
 | Running PowerShell (`_ps`), readable sizes (`_human`), folder size (`_tree_size`), file-safe names (`_slug`), `_num` | 3 or 4 modules each | Merge when the module is being changed anyway; compare behaviour first |

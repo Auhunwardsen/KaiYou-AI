@@ -1,0 +1,48 @@
+# KaiYou: guide for coding agents
+
+KaiYou is a native desktop app (Python, tkinter) with a local, self-learning AI that talks to Ollama. This file is
+read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details are linked.
+
+## Rules that always apply
+
+1. No web GUIs. Native tkinter only. No emojis anywhere.
+2. Never edit `nova-ai/nova/engines/` (the owner's Blackhole/HexBin code). Self-learning stays intact.
+3. Works on any PC: Windows, macOS, Linux; AMD, Intel, NVIDIA, Apple or CPU only. Never assume the owner's hardware.
+4. Gaming first: background work stops for games, fullscreen and audio apps, and frees graphics memory.
+5. Every change to the user's PC is journaled and can be undone. Nothing destructive without a typed "yes".
+   Quarantine, do not delete.
+6. Smallest correct change. Keep existing behaviour and public names. Standard library first; no new dependencies.
+7. Speed work needs a before and after measurement. Same output alone does not prove it got faster.
+8. Local coding models are development helpers only and never run with KaiYou.
+9. Say what was tested and what was not. Never claim a check that did not run.
+10. No tokens, passwords, emails or personal paths in the repo.
+
+## Where things are
+
+- `nova-ai/nova/` the app. `commands.py` loads the command modules by name; a command is `fn(args, ctx)` with `args`
+  as one string. `gui.py` main window, `brain.py` chat and idle work, `llm.py` Ollama, `store.py` database,
+  `polite.py` game and load checks, `journal.py` undo, `safe_archive.py` ZIPs and downloads, `skins.py` and
+  `skinstudio.py` Skin Studio.
+- `nova-ai/tests/` tests. `fl-companion/` separate FL Studio helper. `dev/` development tools, not part of the app.
+- Map of all modules: `dev/MODULE_MAP.md`. UI rules: `AI_HANDOFF/UI_RULES.md`. All rules with reasons:
+  `AI_HANDOFF/03_RULES_AND_DECISIONS.md`.
+
+## Tests
+
+Run from `nova-ai/`, headless so no windows open. Use targeted tests while working and the full suite once at the end.
+
+    KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests/test_skins.py
+    KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests ../project-board ../dev
+
+On the owner's PC `python` is `../../test-runtime/python/python.exe`. New behaviour needs a test.
+
+## Git
+
+- Work on `development`. `main` only when the owner asks. Never force-push. Push only when asked.
+- Use the repo's configured no-reply identity; never put another email in a commit.
+- After changing files listed in `SHA256SUMS.txt`, update their hashes; `python verify.py` must pass.
+
+## What is next
+
+`dev/task_ledger.json` has the order (T-06, one shared command list, is next), `TODO.md` the backlog,
+`NEXT_STEPS.md` the plan. Update them when a task is done, with evidence.
