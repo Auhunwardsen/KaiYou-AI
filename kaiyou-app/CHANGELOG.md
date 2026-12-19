@@ -6,6 +6,8 @@
   settings variables start with `KAIYOU_`. Plugins that import `nova`, `NOVA_*` variables, saved settings, backups and
   undo entries from older versions keep working. The database keeps its file name, `nova.db`, so a rollback can open it.
   Update shortcuts that point into `nova-ai`.
+- Closing KaiYou now stops the Ollama server if KaiYou started it and no other program has a model loaded. Before, that
+  server kept running. Generation workers, encoders, decompilers and self-test runs are stopped too (`owned.py`).
 - One `docs` folder replaces `AI_HANDOFF`, `NEXT_STEPS.md` and `DEVELOPMENT_PLAN.md`. Old reports are in `docs/history`,
   which KaiYou no longer indexes as facts about itself.
 

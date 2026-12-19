@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 
+from kaiyou import owned
 from kaiyou import powertools as pt
 from kaiyou import timebase as tb
 
@@ -272,6 +273,7 @@ def run_ffmpeg(args, out, length, cancel=None):
     t0 = time.time()
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          creationflags=NO_WINDOW | BELOW_NORMAL)
+    owned.track(p)
     last = 0
     try:
         for line in p.stdout:

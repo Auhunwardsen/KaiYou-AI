@@ -111,7 +111,7 @@ class GuideWorkers:
                 elif stem[:2].isdigit():
                     domain = "Handoff"
                 else:
-                    domain = "Suite guides" if folder == handoff else "Creative"
+                    domain = "Suite guides" if folder in (project_docs, project_docs / "reference") else "Creative"
                 groups.setdefault(domain, []).append(path)
         return groups
 

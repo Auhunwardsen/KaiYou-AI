@@ -3,14 +3,13 @@ import json
 import os
 from pathlib import Path
 import shutil
-import subprocess
 import threading
 import tkinter as tk
 from tkinter import ttk
 from urllib.parse import urlsplit
 from urllib.request import ProxyHandler, build_opener
 
-from kaiyou import config, winplace
+from kaiyou import config, owned, winplace
 from kaiyou.hub import Hub
 from kaiyou.guide_index import GuideWorkers
 from kaiyou.dashboard import LearningDashboard
@@ -44,13 +43,8 @@ def _ensure_ollama_server():
     env = os.environ.copy()
     env.setdefault("OLLAMA_FLASH_ATTENTION", "1")
     env.setdefault("OLLAMA_KV_CACHE_TYPE", "q8_0")
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
     try:
-        subprocess.Popen(
-            [executable, "serve"], stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            cwd=str(Path(executable).parent), env=env, creationflags=flags,
-        )
+        owned.start_ollama(executable, env)  # stopped again when KaiYou closes
     except OSError:
         # The GUI remains usable and reports the normal Ollama-unavailable message.
         return

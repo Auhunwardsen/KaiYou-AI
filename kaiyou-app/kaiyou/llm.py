@@ -237,6 +237,10 @@ class LLM:
         data = self._json("/api/tags", timeout=5)
         return sorted(m.get("name", "") for m in data.get("models", []))
 
+    def loaded_models(self) -> list:
+        """Models in memory right now, whichever program loaded them."""
+        return [m.get("name", "") for m in self._json("/api/ps", timeout=5).get("models", [])]
+
     def has_model(self, name: str) -> bool:
         """True if `name` (with or without ':latest') is installed."""
         try:

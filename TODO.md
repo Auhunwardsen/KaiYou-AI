@@ -87,7 +87,7 @@ Rules, current status and build order: `docs/reference/UI_RULES.md`.
       full suite, so a stopped run wastes less CPU.
 - [x] 3D preview: lower the drag-frame size automatically when a frame takes longer than ~60 ms, and pause
       rendering while the window is minimized or hidden.
-- [ ] Background learning: skip embedding work when on battery saver, not only on battery.
+- [x] Background learning: skip embedding work when on battery saver, not only on battery (`polite.on_battery`).
 - [x] Battery check on macOS and Linux (`polite.on_battery` only works on Windows).
 - [ ] (Linux X11 done, macOS open) Borderless-fullscreen detection on Linux (X11 `_NET_WM_STATE_FULLSCREEN`) and macOS. Today only the
       GPU-load check covers games there.

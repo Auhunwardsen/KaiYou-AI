@@ -8,9 +8,10 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 2. Finish T-09: fault tests for Skin Studio and Editor previews (worker death, timeout, out of memory, closing
    mid-render).
 3. Undo gaps: record the Chrome cache clear and `/clean`.
-4. Battery saver stops embedding work.
-5. Tests for the menu bar, tray and icon rail.
-6. Review the saved branches below, keep what is better, delete the rest.
+4. Closed means closed: also clean up after a crash or a forced end.
+5. Check that every cache, log, backup and test copy has a size limit. Record idle processor and memory use.
+6. Tests for the menu bar, tray and icon rail.
+7. Review the saved branches below, keep what is better, delete the rest.
 
 ## Next: 1.7, a brain you can trust
 
@@ -18,7 +19,9 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 2. "Why did you say that" on top of `/sources`.
 3. Snapshot and undo for learning.
 4. "I am not sure" when nothing relevant was found.
-5. Larger answer evaluation, run before each release.
+5. Larger answer evaluation, run before each release. It comes first, because item 6 is judged by it.
+6. Links between related items, so memory works as one connected network ([AI.md](AI.md)).
+7. The switch for learning after the window closes.
 
 ## Then: 1.8, studios
 

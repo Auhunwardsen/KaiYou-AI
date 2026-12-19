@@ -16,6 +16,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Menu bar built from the command registry | Partial | Works in the Hub; needs tests. Alternative on `work-menu` |
 | Tray icon | Partial | Works on Windows; needs tests |
 | Collapsible right-hand panel | Missing | |
+| Closing stops everything KaiYou started | Built | Cleanup after a crash or forced end |
 | Works on any GPU or none | Built | Real AMD and Intel checks |
 
 ## Brain
@@ -33,6 +34,8 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Trust levels and "why did you say that" | Partial | `/sources` exists; no trust levels |
 | Undo for learned memory | Partial | Export and import only |
 | Says when it is not sure | Partial | Weak matches are filtered; nothing tells the user |
+| Connected memory: related items linked and strengthened with use | Missing | See [AI.md](AI.md) |
+| Keep learning after the window closes, as a switch | Missing | Small learner with tray icon; off by default |
 | Blackhole / HexBin integration | Built | Check that returning to an older ZIP version restores its content |
 
 ## Studios

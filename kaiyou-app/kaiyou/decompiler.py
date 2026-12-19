@@ -534,6 +534,8 @@ def run_tool(cmd: list[str], log_path: str, timeout: int = TOOL_TIMEOUT, cwd: st
         except Exception as e:
             log.write(f"failed to start: {e}".encode())
             return -1, f"failed to start: {e}"
+        from kaiyou import owned
+        owned.track(proc)
         try:
             rc = proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:

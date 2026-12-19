@@ -17,6 +17,23 @@ Set by the owner. They apply to the app, to KaiYou's own AI and to anyone workin
    hobby or PC. Detect hardware, because parts get swapped.
 8. **Free and private.** Core features work offline with local models and no credits.
 
+## Running, closing and learning
+
+1. **Closed means closed.** Closing KaiYou stops everything it started: workers, encoders, test runs, downloads and an
+   Ollama server it launched. It never stops an Ollama that was already running or that another program is using, or a
+   program it opened for the user.
+2. **Learning after closing is a choice.** It is planned as a switch that starts off. When on, one small learner stays
+   with a tray icon that says what it is doing and offers Pause and Quit. Quit stops everything.
+3. **The learner stays light.** It pauses for games, audio work, battery and a busy PC, and has limits on processor,
+   memory, internet and disk use.
+4. **No bloat.** Memory, caches, logs, backups and test copies each have a size limit and clean up after themselves.
+   Nothing the user taught KaiYou is removed without asking.
+5. **Improves itself safely.** It may find, build and test improvements alone. Installing one needs a yes, and it can
+   be undone.
+6. **One system.** Every part uses the same memory, job queue, game check, undo log and process list (`owned.py`). No
+   feature adds its own background loop.
+7. **Prove it.** Tests check that nothing is left running. Measure idle processor and memory use before each release.
+
 ## Names
 
 - The product, the main app and its AI are **KaiYou**. "Nova" was a placeholder: do not use it in new code or text.

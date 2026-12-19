@@ -19,6 +19,38 @@ flowchart TD
   W --> L
 ```
 
+## The idea: one connected network
+
+The owner's goal is for KaiYou to work like a neural network: every part is connected, what one part learns helps the
+others, and useful connections get stronger. In KaiYou that means:
+
+| In a neural network | In KaiYou | State |
+| --- | --- | --- |
+| Neurons | Facts, files, preferences, commands and results | Built |
+| Signals | Events each part reports when something works or fails (`learn.note`) | Built, not in every part |
+| Weights | How strongly an item counts: use and confirmation raise it, time lowers it (`store.strength`) | Built for facts |
+| Connections | Links between items that are used together, such as a song, its export preset and a note about it | Planned |
+| Activation | A question wakes the closest items, then follows their links | Partial: closest items only |
+| Learning from error | Corrections and failures lower what caused them | Partial |
+
+This is a network of knowledge around the language model. It is not training the language model itself, which needs a
+far larger computer than most users have. Small, optional fine-tuning is a later research item in the
+[master plan](reference/MASTER_PLAN.md).
+
+The missing piece is the links. Plan: one small `links` table in the existing database (from, to, weight, last used).
+A link grows when two items help the same accepted answer or task, fades when unused, is removed when weak, and has a
+size limit. Search follows strong links one step. It ships only if `dev/answer_eval.py` scores better with links than
+without, at no noticeable cost in speed. Web items may not strengthen links by themselves, so a bad page cannot spread.
+
+## When it runs
+
+| State | What runs |
+| --- | --- |
+| Open and in use | Chat first. Background work waits |
+| Open and idle | One learning step at a time, if the PC is free |
+| Game, audio work, battery or busy PC | Learning pauses and the model leaves graphics memory |
+| Closed | Nothing. Learning after closing is planned as a switch that starts off |
+
 ## Who decides what
 
 1. **The user** approves anything that changes the PC, downloads something or changes KaiYou's code.

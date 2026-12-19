@@ -182,3 +182,16 @@ def test_admitted_jobs_follow_the_slot_setting(guides, monkeypatch, slots):
         cycle.join(timeout=5)
     assert not cycle.is_alive()
     assert len(updates) == MAX_JOBS + 1
+
+
+def test_old_plans_are_not_indexed_as_facts(tmp_path):
+    from pathlib import Path
+    from kaiyou.guide_index import GuideWorkers
+    suite = Path(tmp_path).resolve()
+    for folder in ("docs", "docs/reference", "docs/history"):
+        (suite / folder).mkdir()
+        (suite / folder / "X.md").write_text("x", encoding="utf-8")
+    worker = GuideWorkers.__new__(GuideWorkers)
+    worker.suite = suite
+    text = str(worker.plans()).replace("\\\\", "/")
+    assert "docs/X.md" in text and "docs/reference/X.md" in text and "docs/history" not in text

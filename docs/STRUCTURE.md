@@ -25,7 +25,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | --- | --- | --- |
 | Core: window | Hub, chat window, menus, theme, icons | `hub.py`, `hub_menu.py`, `hub_desktop.py`, `live_center.py`, `gui.py`, `theme.py`, `uikit.py`, `icons.py`, `winplace.py`, `winstyle.py`, `profiles.py` |
 | Core: commands | Every feature is a command; one registry feeds help, menus and routing | `commands.py`, `capabilities.py`, `intent.py`, `service.py`, `server.py`, `cli.py`, `plugins.py` |
-| Core: safety | Undo, crash recovery, game and audio checks, safe downloads | `journal.py`, `safemode.py`, `polite.py`, `safe_archive.py`, `updater.py` |
+| Core: safety | Undo, crash recovery, game and audio checks, safe downloads | `journal.py`, `safemode.py`, `polite.py`, `owned.py`, `safe_archive.py`, `updater.py` |
 | Core: storage | Settings, database, caches, shared formats | `config.py`, `store.py`, `memory_io.py`, `diskcache.py`, `shared_contracts.py` |
 | Brain | Chat, memory, learning, agents, self-repair. See [AI.md](AI.md) | `brain.py`, `llm.py`, `learn.py`, `absorb.py`, `webmind.py`, `web_index.py`, `study*.py`, `agent_tools.py`, `agent_runtime/`, `evolve.py`, `selfrepair.py`, `engines/` |
 | Studio: media | Video, photo and audio editing, export | `editor.py`, `editlog.py`, `export_presets.py`, `timebase.py`, `hwenc.py`, media commands in `powertools.py` |
@@ -63,7 +63,7 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 1. Choose the area above. Use an existing module unless the feature is clearly its own thing.
 2. Expose it as a command: `COMMANDS` plus `run()`, and register the module in `commands.py`. Menus, help and routing
    pick it up from the registry.
-3. Use `journal` for changes to the PC, `polite` before background work, `jobs` for heavy generation and `learn` to
+3. Use `journal` for changes to the PC, `polite` before background work, `jobs` for heavy generation, `owned.track` for a helper process and `learn` to
    record what worked.
 4. Add a test, then update FEATURES.md and `kaiyou-app/docs/KAIYOU_SELF.md`.
 

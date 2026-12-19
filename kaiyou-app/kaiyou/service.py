@@ -380,9 +380,15 @@ class KaiYouService:
             self.brain._worker.join(timeout=2)
         try:
             if self.llm.is_up(max_age=0):
-                self.llm.unload(self.cfg.active_model())  # give the VRAM back (FL Studio etc.)
+                loaded = self.llm.loaded_models()
+                for name in (self.cfg.active_model(), self.cfg.get("embed_model")):
+                    if name in loaded or f"{name}:latest" in loaded:
+                        self.llm.unload(name)  # give the VRAM back (FL Studio etc.)
         except Exception:
             pass
+        from . import owned
+        owned.stop_ollama(self.llm.loaded_models)
+        owned.stop_all()
         try:
             self.store.close()
             from . import learn

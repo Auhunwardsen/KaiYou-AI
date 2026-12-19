@@ -7,7 +7,7 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
-from kaiyou import learn, theme, uikit
+from kaiyou import learn, owned, theme, uikit
 from kaiyou.hub_icons import symbol
 from kaiyou.guide_index import MAX_JOBS
 
@@ -469,9 +469,9 @@ class Hub:
         if self.fl and self.fl.poll() is None:
             self.fl.stdin.close()
             try:
-                self.fl.wait(timeout=2)
+                self.fl.wait(timeout=5)  # it saves its work first
             except subprocess.TimeoutExpired:
-                pass
+                owned.kill_tree(self.fl)
         for app in self.apps.values():
             if app is not None and getattr(app, "win", app.root).winfo_exists():
                 app.close()

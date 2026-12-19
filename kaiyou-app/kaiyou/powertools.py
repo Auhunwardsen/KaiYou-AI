@@ -31,6 +31,8 @@ import zlib
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 
+from kaiyou import owned
+
 try:
     from . import journal
 except Exception:  # pragma: no cover
@@ -411,7 +413,7 @@ def _ff_progress(args, duration=None, label="Working", timeout=None):
     cmd = [ff, "-hide_banner", "-nostdin", "-n", "-loglevel", "error", "-progress", "pipe:1", "-nostats"] + list(args)
     errf = tempfile.TemporaryFile()
     try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errf, stdin=subprocess.DEVNULL, creationflags=LOW_PRIO)
+        proc = owned.track(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=errf, stdin=subprocess.DEVNULL, creationflags=LOW_PRIO))
     except Exception as e:
         errf.close()
         return -1, str(e)
@@ -2654,7 +2656,7 @@ def cmd_blender(args):
         os.makedirs(outdir)
         cmd = _blender_cmd(exe, blend, outdir, frames)
         yield f"Rendering {'frames ' + str(frames[0]) + '-' + str(frames[1]) if frames and frames[0] != frames[1] else ('frame ' + str(frames[0]) if frames else 'the whole animation')} headless (auto-run scripts disabled)…\n"
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=LOW_PRIO)
+        proc = owned.track(subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, creationflags=LOW_PRIO))
         fps, saved, last, tail = 24, 0, 0.0, []
         try:
             for raw in proc.stdout:

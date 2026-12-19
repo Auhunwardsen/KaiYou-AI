@@ -33,7 +33,7 @@ import tempfile
 import threading
 import time
 
-from . import config
+from . import config, owned
 
 log = logging.getLogger("kaiyou")
 
@@ -534,6 +534,7 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT, stop_check=None, targets=None):
         proc = subprocess.Popen(cmd, cwd=app_dir, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, encoding="utf-8", errors="replace", creationflags=NO_WINDOW | BELOW_NORMAL,
                                 preexec_fn=None if IS_WIN else (lambda: os.nice(10)))  # low priority on every OS
+        owned.track(proc)
         deadline = time.time() + timeout
         while True:
             try:

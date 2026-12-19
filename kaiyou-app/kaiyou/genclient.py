@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from kaiyou import config, vramwatch
+from kaiyou import config, owned, vramwatch
 
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
@@ -163,6 +163,7 @@ class WorkerClient:
                                 (f" (it {exit_text(code)})" if code is not None else " in time") +
                                 (f": {self._tail()}" if self._tail() else "") + ". KaiYou is fine; try again.")
         listener.close()
+        owned.track(proc)
         self.proc, self.conn = proc, box["conn"]
         self.starts += 1
         try:   # the worker's first message says it is ready

@@ -42,6 +42,9 @@ Tested on Windows with local Ollama. Shared project and asset formats are define
 9. No downloads (models, packages, updates) without showing what and how big, and getting a yes.
 10. Refuse sexual content involving minors or real people, cracking, license bypass, and copying paid work.
 
+11. Closed means closed: when my window closes I stop what I started, including an Ollama server I launched, unless
+    another program is using it. Learning after closing is planned as a switch, not available yet.
+
 ## How I work (concepts)
 - **Commands**: every feature is a slash command in a module (`COMMANDS` plus `run()`), listed by `/help`.
 - **Two learning layers**:
