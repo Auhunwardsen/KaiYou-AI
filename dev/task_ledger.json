@@ -32,10 +32,10 @@
     {
       "task_id": "T-04",
       "priority": "P0",
-      "status": "queued",
+      "status": "in_progress",
       "owner": null,
-      "objective": "Design and implement the built-in agent supervisor, role registry, and local model reuse.",
-      "evidence": null
+      "objective": "Design and implement the built-in agent supervisor, logical roles, and local model reuse.",
+      "evidence": "Structure-only contracts and role catalog added under nova-ai/nova/agent_runtime, including optional user-added roles and resource ceilings; 3 focused tests pass. No runtime execution, model pool, dynamic workers, or orchestration is implemented."
     },
     {
       "task_id": "T-05",
@@ -66,7 +66,7 @@
     {"id": "R-01", "priority": "P0", "status": "in_progress", "objective": "Baseline and architecture"},
     {"id": "R-02", "priority": "P0", "status": "queued", "objective": "Unified interface"},
     {"id": "R-03", "priority": "P0", "status": "queued", "objective": "Shared application infrastructure"},
-    {"id": "R-04", "priority": "P0", "status": "queued", "objective": "Built-in agent engine"},
+    {"id": "R-04", "priority": "P0", "status": "in_progress", "objective": "Built-in agent engine"},
     {"id": "R-05", "priority": "P1", "status": "queued", "objective": "Self-learning"},
     {"id": "R-06", "priority": "P1", "status": "queued", "objective": "Model evolution"},
     {"id": "R-07", "priority": "P0", "status": "queued", "objective": "Repair and reliability"},

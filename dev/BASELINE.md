@@ -20,6 +20,10 @@
 
 Tests ran in a disposable virtual environment with pytest and the desktop runtime packages (`numpy`, Pillow, `mido`, `requests`, `psutil`). No project dependency manifest was changed. The 11 skips are reported by pytest; platform-specific behavior and real-device integrations remain outside this headless Linux run.
 
+## Agent-runtime scaffold check
+
+The structure-only additions passed **3 focused tests** (`tests/test_agent_runtime_contracts.py`). The full application suite was not rerun because the scaffold is not wired into chat, jobs, or application execution.
+
 ## Limits
 
 - This validates the supplied 1.5.1 source, not the 1.5.2 candidate mentioned in the development plan.

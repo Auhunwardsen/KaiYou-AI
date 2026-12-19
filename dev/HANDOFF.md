@@ -16,6 +16,8 @@ This is a source/test baseline, not a Windows portable release or real-device va
 
 ## Resume
 
-Continue with `T-02`: produce the dependency/module map and reconcile the original TODO against the actual 1.5.1 source. Checkpoint 1 is the development-branch source-baseline commit. The next implementation items are the capability registry and shared application infrastructure (`T-06` and `T-07`); the runtime-agent work (`T-04` and `T-05`) remains queued until its acceptance criteria and dependencies are clear.
+The structure-only runtime-agent scaffold is in `nova-ai/nova/agent_runtime/`, with its scope and intended implementation order in `nova-ai/docs/AGENT_RUNTIME.md`. A task plan can record user-added roles and requested resource ceilings, but this adds no task execution, model pooling, dynamic workers, or autonomy. Its three focused contract tests pass. `T-04` is in progress for architecture and contract work; the functional supervisor and delegation (`T-05`) remain queued. Preserve response time by treating requested parallelism as an upper bound and prioritizing foreground responsiveness.
+
+Continue with `T-02`: produce the dependency/module map and reconcile the original TODO against the actual 1.5.1 source. Checkpoint 1 is the development-branch source-baseline commit. The capability registry and shared application infrastructure (`T-06` and `T-07`) remain queued.
 
 Use the [task ledger](task_ledger.json) as the current status record and the [master plan](../DEVELOPMENT_PLAN.md) as the roadmap. The 1.5.2 statements and agent assignments in the original handoff are historical, user-reported context only.

@@ -2,7 +2,7 @@
 
 KaiYou is a private desktop assistant for anyone: a local chat model (Ollama), knowledge search, PC tools, media editing and optional music tools and a CS2 finish designer, in one native app. It runs on any hardware (NVIDIA, AMD, Intel, Apple or CPU only). Windows has the most features; macOS and Linux run the core app.
 
-[Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](AI_HANDOFF/STRUCTURE.md) · [Development plan](DEVELOPMENT_PLAN.md) · [Development handoff](dev/HANDOFF.md) · [Latest reported status](project-board/STATUS.md)
+[Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](AI_HANDOFF/STRUCTURE.md) · [Runtime-agent scaffold](nova-ai/docs/AGENT_RUNTIME.md) · [Development plan](DEVELOPMENT_PLAN.md) · [Development handoff](dev/HANDOFF.md) · [Latest reported status](project-board/STATUS.md)
 
 ![KaiYou command center](Screenshots/KaiYou%20-%20Hub.png)
 

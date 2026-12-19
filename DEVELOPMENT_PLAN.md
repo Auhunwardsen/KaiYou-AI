@@ -83,14 +83,19 @@ Acceptance gate: Two or more apps exchange validated assets through a common pro
 
 **Priority:** P0 • Sol 1 + Sol 2
 
-- [ ]  Implement supervisor, role registry and local model reuse
-- [ ]  Dynamic delegation, task DAG and hardware-aware scheduling
-- [ ]  Shared working memory and bounded peer collaboration
-- [ ]  Deduplicate tasks; enforce context, token, time and retry budgets
-- [ ]  Prevent recursion and detect loops
-- [ ]  Checkpoint, cancel, resume and escalate tasks
-- [ ]  Test concurrency, failures and permissions
-Acceptance gate: End-to-end local multi-agent task with measurable cost and recovery.
+- [ ]  Establish KaiYou as the primary intelligence and supervisor, with logical Research, Learning, Developer, Creative, Optimization, Repair, Testing, and Deployment roles.
+- [ ]  Dynamically create bounded workers from role definitions; roles must not require separate always-loaded models.
+- [ ]  Reuse loaded local models through a shared model pool and choose sequential or concurrent work from measured hardware capacity.
+- [ ]  Define task contracts with dependencies, acceptance criteria, scoped capabilities, budgets, deadlines, status, evidence, and escalation.
+- [ ]  Share memory and knowledge by reference with provenance; validate proposed learning before it becomes shared knowledge.
+- [ ]  Support bounded collaboration and independent verification without duplicating full context or recursively delegating.
+- [ ]  Let users optionally add logical roles to a task; scale only when work is independent enough to benefit.
+- [ ]  Add cancellation, checkpoint/resume, failure recovery, and idle-worker termination.
+- [ ]  Route work across built-in applications through explicit capability boundaries and approval for risky effects.
+- [ ]  Measure model/tool calls, context use, elapsed time, memory, success, and recovery; improve workflows from verified outcomes.
+- [ ]  Protect foreground responsiveness with hardware-aware concurrency caps, resource reserves, and graceful queue/throttle behavior.
+- [ ]  Reuse the same engine for Game Studio, self-learning, self-repair, and cross-application automation.
+Acceptance gate: A user can add agents to a local multi-app task; it completes with bounded resources, responsive foreground use, scoped permissions, independent evidence, cancellation/recovery, and measured quality/cost.
 
 
 ## 05 | Self-learning
