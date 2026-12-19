@@ -87,6 +87,37 @@ def test_interrupted_turn_and_step_names():
     assert "secret" not in cl.step_text("Bash", {"command": "secret"})
 
 
+def test_friendly_model():
+    for name, want in (("claude-opus-5-5", "Opus 5.5"), ("claude-sonnet-5", "Sonnet 5"), (None, ""),
+                       ("claude-haiku-4-5-20251001", "Haiku 4.5"), ("claude-sonnet-5-20260101", "Sonnet 5"),
+                       ("qwen3.5-9b-agent:latest", "qwen3.5-9b-agent"), ("claude-3-5-sonnet-20241022",) * 2):
+        assert cl.friendly_model(name) == want
+
+
+def make_agent(tmp_path, name, finished, *events):
+    folder = tmp_path / "s" / "subagents"
+    folder.mkdir(parents=True, exist_ok=True)
+    meta = {"description": name, "model": "sonnet", **({"finished": True} if finished else {})}
+    (folder / f"agent-{name}.meta.json").write_text(json.dumps(meta), encoding="utf-8")
+    add(folder / f"agent-{name}.jsonl", *({**e, "isSidechain": True} for e in events))
+
+
+def test_team_lists_helpers(tmp_path):
+    log = tmp_path / "s.jsonl"
+    add(log, ask(0, "Go"), {**said(1, call("x", "Not mine")), "isSidechain": True})
+    edit = {"type": "tool_use", "id": "e", "name": "Edit", "input": {"file_path": r"C:\x\craft.py"}}
+    make_agent(tmp_path, "running", False, ask(1, "Merge it"), said(2, edit), result(3, "e", True), said(4, call("t", "Test")))
+    make_agent(tmp_path, "finished", True, ask(1, "Review"), said(2, call("r", "Look")), result(3, "r"))
+    team = cl.Team(str(log))
+    team.read()
+    now = cl._time(at(5))
+    first, second = team.listed(now)
+    assert (first.name, first.status(now)[:2], first.files, first.errors, first.count) == (
+        "running", ("working", "Test"), ["craft.py"], 1, 2)
+    assert second.name == "finished" and not second.active and not team.main.steps
+    assert team.listed(now + cl.SHOW_FINISHED + 10) == []
+
+
 def test_newest_log(tmp_path):
     assert cl.newest_log(str(tmp_path)) is None
     for i, name in enumerate(("old", "new")):
@@ -133,15 +164,29 @@ def test_window(tmp_path, monkeypatch):
     except tk.TclError:
         pytest.skip("no display")
     root.withdraw()
-    mon = cm.Monitor(root, str(tmp_path), helper=lambda: "Local helper: Testing, 0:03")
+    monkeypatch.setattr(cl, "SHOW_FINISHED", 10 ** 12)  # the sample log is from a fixed date
+    ws.Run("Draft a function", "qwen:latest", 1).update(step="Writing code")
+    make_agent(log.parent, "merge", False, ask(1, "Merge it"), said(2, call("t", "Test the merge")))
+    mon = cm.Monitor(root, str(tmp_path), loaded=lambda: "No local model loaded")
     end = time.time() + 5
-    while mon.snap is None and time.time() < end:
+    while not mon.rows and time.time() < end:
         root.update()
         time.sleep(0.02)
-    assert mon.state["text"] == "Working" and "Run tests" in mon.doing["text"] and "Build it" in mon.request["text"]
-    assert len(mon.tree.get_children()) == 1 and mon.stop.winfo_manager() == "pack"
+    root.after_cancel(mon.job)
+    mon.draw()
+    assert mon.state["text"] == "Working" and "Run tests" in mon.lines["doing"]["text"]
+    assert "Build it" in mon.lines["task"]["text"] and mon.stop.winfo_manager() == "pack"
+    who = [mon.agents.item(i, "values")[0] for i in mon.agents.get_children()]
+    assert who == ["Claude", "m: merge", "Local model"]
+    mon.agents.selection_set(mon.agents.get_children()[1])
+    mon._pick()
+    assert "Merge it" in mon.lines["task"]["text"]
+    assert mon.steps.item(mon.steps.get_children()[0], "values")[1] == "Test the merge"
+    root.after_cancel(mon.job)
+    mon.draw()
+    assert "Merge it" in mon.lines["task"]["text"]  # the choice stays after a refresh
     mon.stop.invoke()
     assert os.path.exists(tmp_path / "w" / "stop.json")
     assert mon._on_screen("430x310+99999+0") == "" and mon._on_screen("junk") == ""
     mon.close()
-    assert ws.read("monitor.json", {})["geometry"]
+    assert ws.read("monitor2.json", {})["geometry"]

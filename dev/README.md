@@ -12,7 +12,8 @@ This folder is the durable replacement for the supplied handoff ZIP. The reposit
 ## Claude monitor
 
 Open `Claude Monitor.bat` (or run `python dev/claude_monitor.py`) for a small native window that shows what Claude Code
-is doing: current step, time, tokens written, how full its memory is, background jobs, recent steps and errors.
+is doing. The top list has Claude, every helper agent it started and the local model, each with its current step. Click
+one to see its task, latest words, changed files, steps, errors, time and tokens. Finished helpers stay for 2 hours.
 It follows the most recent session on this PC by reading Claude's own log, so it uses no tokens and sends nothing.
 That log format is internal to Claude Code (checked with 2.1.353); if an update changes it, `claude_log.py` needs
 adjusting. Commands are never shown, only their descriptions. Not part of the app or the portable download.

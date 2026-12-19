@@ -12,6 +12,8 @@ from datetime import datetime
 
 TAIL = 12_000_000  # bytes read when opening a long log; after that only new lines are read
 STEPS = 60
+SHOW_FINISHED = 2 * 3600  # seconds a finished helper agent stays in the list
+MAX_AGENTS = 8
 QUIET_AFTER = 300  # seconds without any event in an unfinished turn
 _TASK = re.compile(r"<task-id>([^<]+)</task-id>.*?<status>([^<]+)</status>", re.S)
 
@@ -57,10 +59,20 @@ def step_text(name, args):
     return str(name or "Working").split("__")[-1].replace("_", " ")
 
 
-class Session:
-    """Follows one log file. Call read() now and then; the fields describe the current turn."""
+def friendly_model(name):
+    """claude-opus-5-5 -> Opus 5.5; other names stay as they are. First draft by the local model."""
+    name = re.sub(r":latest$", "", str(name or ""))
+    m = re.match(r"claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?!\d)", name)
+    return f"{m[1].capitalize()} {m[2]}{'.' + m[3] if m[3] else ''}" if m else name
 
-    def __init__(self, path):
+
+class Session:
+    """Follows one log file. Call read() now and then; the fields describe the current turn.
+
+    With `agent`, the file is a helper agent's own log and the whole file is one piece of work."""
+
+    def __init__(self, path, agent=False):
+        self.agent, self.name, self.count, self.errors, self.files = agent, "", 0, 0, []
         self.path, self.pos, self.rest = path, None, b""
         self.title = self.request = self.model = self.said = ""
         self.active, self.started, self.ended, self.last = False, None, None, None
@@ -86,7 +98,7 @@ class Session:
         for line in lines[1:] if skip else lines:
             try:
                 event = json.loads(line)
-                if isinstance(event, dict) and not event.get("isSidechain"):
+                if isinstance(event, dict) and (self.agent or not event.get("isSidechain")):
                     self._event(event)
             except (ValueError, TypeError, AttributeError, KeyError):
                 continue
@@ -115,6 +127,10 @@ class Session:
             step["state"] = "stopped"
         self.open = {}
 
+    def _begin(self, when):
+        self.active, self.started, self.ended, self.tokens = True, when, None, {}
+        self.count, self.errors, self.files = 0, 0, []
+
     def _user(self, e, when):
         content = (e.get("message") or {}).get("content")
         parts = content if isinstance(content, list) else [{"type": "text", "text": str(content or "")}]
@@ -123,6 +139,7 @@ class Session:
             step = self.open.pop(r.get("tool_use_id"), None)
             if step:
                 step.update(state="failed" if r.get("is_error") else "done", ended=when)
+                self.errors += bool(r.get("is_error"))
         extra = e.get("toolUseResult")
         if results and isinstance(extra, dict) and extra.get("backgroundTaskId"):
             self.background[extra["backgroundTaskId"]] = {
@@ -139,14 +156,15 @@ class Session:
             if status != "running":
                 self.background.pop(task, None)
         if not self.active:
-            self.active, self.started, self.ended, self.tokens, self.said = True, when, None, {}, ""
+            self._begin(when)
+            self.said = ""
         if text and (e.get("origin") or {"kind": "human"}).get("kind") == "human" and not text.startswith("<"):
             self.request = text
 
     def _assistant(self, e, when):
         message = e.get("message") or {}
         if not self.active:
-            self.active, self.started, self.ended, self.tokens = True, when, None, {}
+            self._begin(when)
         usage = message.get("usage") or {}
         self.model = message.get("model") or self.model
         self.tokens[message.get("id")] = usage.get("output_tokens") or 0  # one answer is logged in several lines
@@ -161,6 +179,11 @@ class Session:
                 if part.get("name") == "TaskStop":  # a stopped task sends no "finished" notice
                     self.background.pop((part.get("input") or {}).get("task_id"), None)
                 self.names[part.get("id")] = step["text"]
+                self.count += 1
+                changed = (part.get("input") or {}).get("file_path")
+                if part.get("name") in ("Edit", "Write") and changed:
+                    changed = re.split(r"[\\/]", changed)[-1]
+                    self.files = [f for f in self.files if f != changed] + [changed]
                 self.open[part.get("id")] = step
                 self.steps = (self.steps + [step])[-STEPS:]
 
@@ -176,3 +199,39 @@ class Session:
         if self.last and now - self.last > QUIET_AFTER:
             return "quiet", "No activity. It may have been closed or lost its connection.", self.last
         return "thinking", "Thinking about the next step", self.last
+
+
+class Team:
+    """The main session and the helper agents it started."""
+
+    def __init__(self, path):
+        self.main, self.agents = Session(path), {}
+        self.main.name = "Claude"
+        self.folder = os.path.join(os.path.splitext(path)[0], "subagents")
+
+    def read(self):
+        self.main.read()
+        for meta_path in glob.glob(os.path.join(glob.escape(self.folder), "agent-*.meta.json")):
+            log = meta_path[:-len(".meta.json")] + ".jsonl"
+            try:
+                agent = self.agents.get(log)
+                if agent is None and time.time() - os.path.getmtime(log) > SHOW_FINISHED:
+                    continue  # old work: do not even open the log
+                if agent is None:
+                    agent = self.agents[log] = Session(log, agent=True)
+                agent.read()
+                if agent.active:
+                    with open(meta_path, encoding="utf-8") as f:
+                        meta = json.load(f)
+                    agent.name = str(meta.get("description") or "Helper agent")
+                    agent.model = agent.model or str(meta.get("model") or "")
+                    if meta.get("finished"):
+                        agent._finish(agent.last)
+            except (OSError, ValueError, AttributeError):
+                continue  # being written, or not there yet
+
+    def listed(self, now=None):
+        """Running helpers first, then the ones that finished lately, newest first."""
+        now = now or time.time()
+        recent = [a for a in self.agents.values() if now - (a.last or now) < SHOW_FINISHED]
+        return sorted(recent, key=lambda a: (not a.active, -(a.started or 0)))[:MAX_AGENTS]

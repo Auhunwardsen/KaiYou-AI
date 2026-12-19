@@ -1,7 +1,8 @@
 """Tiny native window that shows what Claude Code is doing right now. Separate from KaiYou and from Claude.
 
-It reads Claude's session log on this PC and costs no tokens. The bottom line shows the local model helper
-(local_worker.py), which can be stopped from here. Closing the window stops nothing.
+Lists Claude, the helper agents it started and the local model. Click one to see its task, its latest words, the
+files it changed and its steps. It reads Claude's logs on this PC and costs no tokens. The local model can be stopped
+from here; closing the window stops nothing.
 """
 import json
 import os
@@ -21,7 +22,7 @@ import worker_status as ws  # noqa: E402
 BG, PANEL, LINE, TEXT, DIM = "#16171a", "#1f2125", "#2c2e33", "#e8e8ea", "#9a9ca3"
 GREEN, ORANGE, RED, YELLOW = "#5fbf7f", "#e8833a", "#d9635f", "#d0a850"
 STATE = {"working": ("Working", ORANGE), "thinking": ("Thinking", ORANGE), "waiting": ("Waiting for you", GREEN),
-         "quiet": ("Quiet", YELLOW)}
+         "quiet": ("Quiet", YELLOW), "finished": ("Finished", GREEN)}
 MARK = {"running": "Now", "done": "Done", "failed": "Error", "stopped": "Stopped"}
 READ_EVERY, DRAW_MS = 1.5, 500
 
@@ -40,42 +41,55 @@ def count(n):
     return f"{n / 1000:.0f}k" if n >= 10_000 else f"{n / 1000:.1f}k" if n >= 1000 else str(n)
 
 
-def helper_text(url="http://127.0.0.1:11434/api/ps"):
-    """The local helper's run, else which model holds graphics memory."""
-    run = ws.current()
-    if run.get("state") == "running":
-        return f"Local helper: {run.get('step')}, {clock(time.time() - run.get('started', 0))}"
+def loaded_text(url="http://127.0.0.1:11434/api/ps"):
+    """Which local model holds graphics memory right now."""
     try:
         with urllib.request.urlopen(url, timeout=1.5) as r:
             models = json.load(r).get("models") or []
     except (OSError, ValueError):
-        return "Local helper: off"
+        return "Ollama is not running"
     if not models:
-        return "Local helper: idle, no model loaded"
-    return "Local model loaded: " + ", ".join(
-        f"{str(m.get('name', '?')).removesuffix(':latest')} ({(m.get('size_vram') or 0) / 1e9:.1f} GB graphics memory)"
-        for m in models)
+        return "No local model loaded"
+    return "Loaded: " + ", ".join(f"{claude_log.friendly_model(m.get('name'))} "
+                                  f"({(m.get('size_vram') or 0) / 1e9:.1f} GB graphics memory)" for m in models)
 
 
-def snapshot(session, now=None):
-    """Everything the window shows, as plain values (made on the reader thread)."""
-    state, doing, since = session.status(now)
-    return {"state": state, "doing": doing, "since": since, "title": session.title, "request": session.request,
-            "active": session.active, "started": session.started, "ended": session.ended,
-            "tokens": sum(session.tokens.values()), "context": session.context,
-            "steps": [dict(s) for s in session.steps], "background": [dict(b) for b in session.background.values()]}
+def agent_row(key, s, now=None):
+    """One agent as plain values for the window."""
+    state, doing, since = s.status(now)
+    if s.agent and state == "waiting":
+        state, doing = "finished", "Finished its work"
+    return {"key": key, "name": s.name, "model": claude_log.friendly_model(s.model), "state": state, "doing": doing,
+            "since": since if s.active else None, "started": s.started, "ended": None if s.active else s.ended,
+            "tokens": sum(s.tokens.values()), "context": s.context, "task": s.request, "said": s.said,
+            "count": s.count, "errors": s.errors, "files": list(s.files), "steps": [dict(x) for x in s.steps],
+            "background": [dict(b) for b in s.background.values()]}
+
+
+def local_row(run, now=None):
+    """The local model's latest job, or None when it has not worked lately."""
+    now = now or time.time()
+    if not run or now - run.get("beat", 0) > claude_log.SHOW_FINISHED:
+        return None
+    state = {"running": "working", "lost": "quiet"}.get(run.get("state"), "finished")
+    doing = run.get("step", "") if state != "finished" else str(run.get("result", ""))
+    return {"key": "local", "name": "Local model", "model": claude_log.friendly_model(run.get("model")), "state": state,
+            "doing": doing, "since": None, "started": run.get("started"), "ended": run.get("ended"), "tokens": 0,
+            "context": 0, "task": run.get("task", ""), "said": "", "count": 0, "errors": run.get("state") == "failed",
+            "files": [], "steps": [], "background": []}
 
 
 class Monitor:
-    def __init__(self, root, base=None, helper=helper_text):
-        self.root, self.base, self.helper = root, base, helper
+    def __init__(self, root, base=None, loaded=loaded_text):
+        self.root, self.base, self.loaded = root, base, loaded
         self.news, self.closing, self.job = queue.Queue(), threading.Event(), None
-        self.snap, self.helper_line, self.shown = None, "", None
+        self.rows, self.loaded_line, self.picked = [], "", "main"
+        self.shown = {}  # what each table shows now, so only real changes are drawn
         root.title("Claude | Live monitor")
         root.configure(bg=BG)
-        root.minsize(380, 280)
-        saved = ws.read("monitor.json", {})
-        root.geometry(self._on_screen(str(saved.get("geometry", ""))) or "460x380")
+        root.minsize(460, 400)
+        saved = ws.read("monitor2.json", {})
+        root.geometry(self._on_screen(str(saved.get("geometry", ""))) or "600x560")
         self.on_top = tk.BooleanVar(root, value=bool(saved.get("on_top")))
         self._pin()
         self._build()
@@ -99,32 +113,46 @@ class Monitor:
             return tk.Label(parent, bg=BG, fg=color, anchor="w", justify="left", padx=0, **kw)
 
         head = tk.Frame(body, bg=BG)
-        head.pack(fill="x")
+        head.pack(fill="x", pady=(0, 8))
         self.state = label(head, DIM, text="Looking for Claude", font=("TkDefaultFont", 14, "bold"))
         self.state.pack(side="left")
-        self.turn = label(head, DIM)
-        self.turn.pack(side="right")
-        self.doing = label(body)
-        self.doing.pack(fill="x", pady=(3, 0))
-        self.request = label(body, DIM)
-        self.request.pack(fill="x", pady=(3, 8))
+        self.summary = label(head, DIM)
+        self.summary.pack(side="right")
+
+        self.agents = self._table(body, 4, (("who", 215), ("state", 92), ("doing", 220), ("time", 56)))
+        self.agents.pack(fill="x")
+        self.agents.bind("<<TreeviewSelect>>", self._pick)
+
         foot = tk.Frame(body, bg=BG)
         foot.pack(side="bottom", fill="x", pady=(8, 0))
-        self.stop = tk.Button(foot, text="Stop helper", command=self.stop_helper, bg=PANEL, fg=TEXT, relief="flat",
+        self.stop = tk.Button(foot, text="Stop local model", command=self.stop_local, bg=PANEL, fg=TEXT, relief="flat",
                               activebackground="#3a3026", activeforeground=TEXT, padx=8)
         tk.Checkbutton(foot, text="Keep on top", variable=self.on_top, command=self._pin, bg=BG, fg=DIM,
                        selectcolor=PANEL, activebackground=BG, activeforeground=TEXT, bd=0,
                        highlightthickness=0).pack(side="right")
         self.foot = label(foot, DIM)
         self.foot.pack(side="left", fill="x", expand=True)
-        self.background = label(body, YELLOW)
-        self.tree = ttk.Treeview(body, columns=("state", "step", "time"), show="", height=5, style="M.Treeview",
-                                 selectmode="browse")
-        for col, width in (("state", 62), ("step", 280), ("time", 56)):
-            self.tree.column(col, width=width, minwidth=45, stretch=col == "step", anchor="e" if col == "time" else "w")
-        for tag, color in (("failed", RED), ("running", ORANGE), ("done", TEXT), ("stopped", DIM)):
-            self.tree.tag_configure(tag, foreground=color)
-        self.tree.pack(fill="both", expand=True)
+
+        self.title = label(body, font=("TkDefaultFont", 11, "bold"))
+        self.title.pack(fill="x", pady=(10, 0))
+        self.stats = label(body, DIM)
+        self.stats.pack(fill="x")
+        self.lines = {}
+        for key, color in (("task", DIM), ("doing", TEXT), ("said", DIM), ("files", DIM), ("background", YELLOW)):
+            self.lines[key] = label(body, color)
+        self.steps = self._table(body, 6, (("state", 62), ("step", 430), ("time", 56)))
+        self.steps.pack(side="bottom", fill="both", expand=True, pady=(8, 0))
+
+    def _table(self, parent, height, columns):
+        tree = ttk.Treeview(parent, columns=[c for c, _ in columns], show="", height=height, style="M.Treeview",
+                            selectmode="browse")
+        widest = max(columns, key=lambda c: c[1])[0]
+        for col, width in columns:
+            tree.column(col, width=width, minwidth=45, stretch=col == widest, anchor="e" if col == "time" else "w")
+        for tag, color in (("failed", RED), ("running", ORANGE), ("working", ORANGE), ("thinking", ORANGE),
+                           ("quiet", YELLOW), ("waiting", GREEN), ("finished", DIM), ("done", TEXT), ("stopped", DIM)):
+            tree.tag_configure(tag, foreground=color)
+        return tree
 
     def _on_screen(self, geometry):
         """The saved position, or "" when it would open outside every monitor."""
@@ -155,75 +183,118 @@ class Monitor:
 
     # ---- reading, off the window thread
     def _read_loop(self):
-        session = None
+        team = None
         while not self.closing.is_set():
             try:
                 path = claude_log.newest_log(self.base)
-                if path and (session is None or session.path != path):
-                    session = claude_log.Session(path)
-                if session is not None:
-                    session.read()
-                self.news.put((snapshot(session) if session else None, self.helper()))
+                if path and (team is None or team.main.path != path):
+                    team = claude_log.Team(path)
+                rows = []
+                if team is not None:
+                    team.read()
+                    rows = [agent_row("main", team.main)] + [agent_row(a.path, a) for a in team.listed()]
+                local = local_row(ws.current())
+                self.news.put((rows + ([local] if local else []), self.loaded()))
             except OSError:
-                pass  # the log was moved or is locked for a moment: try again
+                pass  # a log was moved or is locked for a moment: try again
             self.closing.wait(READ_EVERY)
 
     # ---- drawing
     def draw(self):
         while not self.news.empty():
-            self.snap, self.helper_line = self.news.get()
-        now, s = time.time(), self.snap
-        self.foot.configure(text=short(self.helper_line, 58))
-        if self.helper_line.startswith("Local helper: ") and "," in self.helper_line and "idle" not in self.helper_line:
+            self.rows, self.loaded_line = self.news.get()
+        now, rows = time.time(), self.rows
+        self.foot.configure(text=self.loaded_line)
+        if any(r["key"] == "local" and r["state"] == "working" for r in rows):
             self.stop.pack(side="right", padx=(0, 8))
         else:
             self.stop.pack_forget()
-        if s:
-            name, color = STATE[s["state"]]
+        if rows and rows[0]["key"] == "main":
+            name, color = STATE[rows[0]["state"]]
+            busy = sum(r["state"] in ("working", "thinking") for r in rows)
             self.state.configure(text=name, fg=color)
-            end = now if s["active"] else s["ended"] or now
-            self.turn.configure(text=f"{clock(end - (s['started'] or end))}   {count(s['tokens'])} tokens written   "
-                                     f"{count(s['context'])} in memory")
-            since = f"  ({clock(now - s['since'])})" if s["since"] and s["active"] else ""
-            wrap = max(220, self.root.winfo_width() - 32)
-            self.doing.configure(text=short(s["doing"], 120) + since, wraplength=wrap)
-            self.request.configure(text="You asked: " + short(s["request"], 130) if s["request"] else s["title"],
-                                   wraplength=wrap)
-            jobs = [f"{short(b['text'], 60)} ({clock(now - (b['started'] or now))})" for b in s["background"]]
-            if jobs:
-                self.background.configure(text="In the background: " + "; ".join(jobs[-2:]), wraplength=wrap)
-                self.background.pack(fill="x", pady=(0, 6), before=self.tree)
-            else:
-                self.background.pack_forget()
-            self._draw_steps(s["steps"], now)
-        elif self.helper_line:
+            self.summary.configure(text=f"{busy} of {len(rows)} working" if len(rows) > 1 else "No helpers right now")
+        elif self.loaded_line:
             self.state.configure(text="No Claude session found", fg=DIM)
+        self._fill(self.agents, [(r["key"], r["state"], (
+            r["name"] if r["key"] in ("main", "local") else f"{r['model'] or 'Agent'}: {r['name']}", STATE[r["state"]][0],
+            short(r["doing"], 90), clock(self._took(r, now)))) for r in rows])
+        if rows:
+            picked = next((r for r in rows if r["key"] == self.picked), rows[0])
+            self.picked = picked["key"]
+            if self.agents.selection() != (self.picked,):
+                self.agents.selection_set(self.picked)
+            self._details(picked, now)
         self.job = self.root.after(DRAW_MS, self.draw)
 
-    def _draw_steps(self, steps, now):
-        rows = [(x["state"], (MARK[x["state"]], x["text"], clock((x["ended"] or now) - x["started"])
-                              if x["started"] and x["state"] != "stopped" else "")) for x in reversed(steps)]
-        if rows == self.shown:
-            return
-        old = self.shown or []
-        self.shown = rows
-        if len(old) == len(rows) and [r[1][1] for r in old] == [r[1][1] for r in rows]:  # only times or marks changed
-            for item, row, before in zip(self.tree.get_children(), rows, old):
-                if row != before:
-                    self.tree.item(item, values=row[1], tags=(row[0],))
-            return
-        self.tree.delete(*self.tree.get_children())
-        for state, values in rows:
-            self.tree.insert("", "end", values=values, tags=(state,))
+    @staticmethod
+    def _took(row, now):
+        return (row["ended"] or now) - (row["started"] or now)
 
-    def stop_helper(self):
+    def _pick(self, _event=None):
+        chosen = self.agents.selection()
+        if chosen and chosen[0] != self.picked:
+            self.picked = chosen[0]
+            row = next((r for r in self.rows if r["key"] == self.picked), None)
+            if row:
+                self._details(row, time.time())
+
+    def _details(self, r, now):
+        self.title.configure(text=f"{r['name']}  -  {r['model']}" if r["model"] else r["name"])
+        parts = [f"Time {clock(self._took(r, now))}"]
+        if r["count"]:
+            parts.append(f"{r['count']} steps")
+        if r["errors"]:
+            parts.append(f"{int(r['errors'])} with errors")
+        if r["tokens"]:
+            parts.append(f"{count(r['tokens'])} tokens written")
+        if r["context"]:
+            parts.append(f"{count(r['context'])} in memory")
+        self.stats.configure(text="   ".join(parts))
+        since = f"  ({clock(now - r['since'])})" if r["since"] else ""
+        jobs = [f"{short(b['text'], 60)} ({clock(now - (b['started'] or now))})" for b in r["background"]]
+        files = r["files"][-6:]
+        text = {"task": r["task"] and "Task: " + short(r["task"], 220), "doing": "Now: " + short(r["doing"], 160) + since,
+                "said": r["said"] and "Says: " + short(r["said"], 260),
+                "files": files and f"Changed {len(r['files'])} file{'s' * (len(r['files']) != 1)}: " + ", ".join(files),
+                "background": jobs and "In the background: " + "; ".join(jobs[-2:])}
+        wrap, above = max(260, self.root.winfo_width() - 32), self.stats
+        for key, widget in self.lines.items():
+            if text[key]:
+                widget.configure(text=text[key], wraplength=wrap)
+                widget.pack(fill="x", pady=(4, 0), after=above)
+                above = widget
+            else:
+                widget.pack_forget()
+        self._fill(self.steps, [(str(i), x["state"], (MARK[x["state"]], x["text"], clock((x["ended"] or now) - x["started"])
+                                if x["started"] and x["state"] != "stopped" else ""))
+                                for i, x in reversed(list(enumerate(r["steps"])))], owner=self.picked)
+
+    def _fill(self, tree, rows, owner=""):
+        """Show rows of (id, tag, values). Unchanged rows are left alone, so nothing flickers."""
+        key = str(tree)
+        old_owner, old = self.shown.get(key, ("", []))
+        if (owner, rows) == (old_owner, old):
+            return
+        self.shown[key] = (owner, rows)
+        if owner == old_owner and [(r[0], r[2][1] if owner else "") for r in old] == [
+                (r[0], r[2][1] if owner else "") for r in rows]:
+            for row, before in zip(rows, old):
+                if row != before:
+                    tree.item(row[0], values=row[2], tags=(row[1],))
+            return
+        tree.delete(*tree.get_children())
+        for iid, tag, values in rows:
+            tree.insert("", "end", iid=iid, values=values, tags=(tag,))
+
+    def stop_local(self):
         ws.request_stop()
 
     def close(self):
         self.closing.set()
         if self.job is not None:
             self.root.after_cancel(self.job)
-        ws.write("monitor.json", {"geometry": self.root.geometry(), "on_top": self.on_top.get()})
+        ws.write("monitor2.json", {"geometry": self.root.geometry(), "on_top": self.on_top.get()})
         self.root.destroy()
 
 

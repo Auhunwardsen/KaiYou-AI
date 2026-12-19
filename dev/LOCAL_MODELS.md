@@ -12,7 +12,10 @@ short diff. The reviewer saves the tokens of writing the code, not the review.
 
 It works in a throwaway copy with an empty profile, stops for games and audio apps, and frees VRAM at the end.
 
-The bottom line of the Claude monitor (see [README.md](README.md)) shows a running helper and can stop it. Its last
+For a standalone snippet, `python dev/ask_local.py "..."` prints a draft and edits nothing. First use: a small naming
+function for the monitor. It got 9 of 11 cases right, missed minor versions ("Opus 5" for 5.5), and was corrected.
+
+The Claude monitor (see [README.md](README.md)) shows a running local model and can stop it. Its last
 30 results and diffs are kept in `dev/.worker`.
 
 Rules for handing out work:
