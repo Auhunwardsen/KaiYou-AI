@@ -29,7 +29,8 @@ def system(brain, text):
 
 def test_trust_levels_from_stored_data():
     assert trust_level({"kind": "memory", "meta": {"source": "user"}}) == "you"
-    assert trust_level({"kind": "memory", "meta": {}}) == "you"
+    assert trust_level({"kind": "note", "meta": {"title": "a saved answer", "conv_id": 3}}) == "learned"
+    assert trust_level({"kind": "memory", "meta": {}}) == "learned"
     assert trust_level({"kind": "note", "meta": {"source": "reflect"}}) == "learned"
     assert trust_level({"kind": "memory", "meta": {"auto": True}}) == "learned"
     assert trust_level({"path": "C:/docs/a.md", "text": "x"}) == "file"
@@ -67,6 +68,10 @@ def test_nothing_found_only_for_personal_questions(brain):
     assert "Nothing relevant was found" in system(brain, "What files did I download last week?")
     assert "Nothing relevant was found" not in system(brain, "How does a compressor work?")
     assert "Nothing relevant was found" not in system(brain, "hello there")
+    for recall in ("What is my dog's name?", "Where are my exports?", "Do I have a backup drive?", "When did I start?"):
+        assert Brain.personal_question(recall), recall
+    for advice in ("How do I make my snare punchier?", "Fix my code", "Can you write my essay intro?", "Do I need a VPN?"):
+        assert not Brain.personal_question(advice), advice
     brain.store.add_item("memory", "downloaded files go to D:/dl", meta={"source": "user"})
     assert "Nothing relevant was found" not in system(brain, "which downloaded files do I have")
 

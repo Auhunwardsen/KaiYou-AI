@@ -248,8 +248,6 @@ def trust_level(entry):
 
     Derived only from stored data: an item's meta source, a chunk's path (web inbox folder) and its web marker.
     """
-    if not isinstance(entry, dict):
-        return "you"
     if "path" in entry:  # file chunk
         path = str(entry.get("path") or "").replace("\\", "/").lower()
         if str(entry.get("text") or "").startswith(WEB_MARK) or "/inbox/web/" in path:
@@ -259,11 +257,11 @@ def trust_level(entry):
     source = str(meta.get("source") or "").lower()
     if source == "web" or meta.get("web"):
         return "web"
-    if source in ("auto", "reflect") or meta.get("auto"):
-        return "learned"
     if source in ("decompile", "file", "absorb"):
         return "file"
-    return "you"
+    if source == "user" and not meta.get("auto"):
+        return "you"
+    return "learned"  # unknown origin, for example a saved answer: never presented as the user's own words
 
 
 def trust_rank(entry):
