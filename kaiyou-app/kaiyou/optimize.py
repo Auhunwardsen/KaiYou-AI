@@ -585,13 +585,20 @@ def chrome_check(args, confirm):
         if not confirm:
             total = sum(s for _, _, s in clear_targets)
             return {"text": "\n".join(lines) + f"\n\nWill delete {total / 1e9:.2f} GB of browser cache (not history, "
-                            "passwords, cookies or tabs).", "needs_confirm": True, "confirm_cmd": "/optimize chrome clear yes"}
+                            "passwords, cookies or tabs). This cannot be undone: the cache rebuilds itself as you "
+                            "browse. /changes will list it.", "needs_confirm": True, "confirm_cmd": "/optimize chrome clear yes"}
         freed = 0
         for _, dirs, size in clear_targets:
             for d in dirs:
                 if os.path.isdir(d) and not os.path.islink(d):
                     shutil.rmtree(d, ignore_errors=True)
             freed += size
+        try:
+            from kaiyou import journal
+            journal.record("browser-cache", f"Cleared {freed / 1e9:.2f} GB of browser cache (Cache, Code Cache, GPUCache); "
+                           "cannot be undone, it rebuilds itself", {"type": "cleared", "what": "browser cache", "bytes": int(freed)})
+        except Exception:
+            pass
         return _r(f"Cleared about {freed / 1e9:.2f} GB of browser cache.")
     lines.append("Clear caches with `/optimize chrome clear` (browser must be closed).")
     return _r("\n".join(lines))
