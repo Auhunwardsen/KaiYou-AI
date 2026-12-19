@@ -1,0 +1,61 @@
+# KaiYou TODO
+
+A living list. Add, reorder, or tick items (`- [x]`) as they are done. Nothing here is implemented yet.
+Paths are relative to `nova-ai/`. Timings were measured on 2026-12-18 on an RTX 3080 / i7 PC, so treat
+them as rough guides; every change must stay universal (any CPU, AMD/Intel/NVIDIA/no GPU, Windows/macOS/Linux).
+
+## Skin Studio
+
+- [ ] **Pattern seed preview.** CS2 shifts, rotates and scales Hydrographic / Spray-Paint / Anodized patterns per
+      seed. Add a seed slider that previews that placement in 2D and 3D, plus "show 4 random seeds" thumbnails.
+- [ ] **Smoother 3D surfaces.** Per-vertex normals (smooth shading with a crease angle) instead of flat faces,
+      and apply the Height / Normal map in the 3D preview so bumps, brushed lines and flakes show.
+- [ ] **Knives and gloves.** Valve's Workshop model pack has the 35 guns only. Make importing your own `.obj`
+      for knives and gloves easier: a "Load knife / glove OBJ" entry, remember recent files, check that UVs exist,
+      and say clearly when a mesh has no UVs.
+
+## Speed and lighter impact (algorithms)
+
+Measured hot spots first, then smaller ones.
+
+- [ ] `nova/skins.py` `render_3d`: per-triangle bounding-box rasterizing generates every pixel of each box
+      (~80% of a frame). Options: scanline spans per triangle, int32 index arrays instead of int64, and skip
+      triangles under one pixel early. Replace `np.lexsort` + `np.unique` z-buffering with depth-sorted faces and
+      a single pass (O(F log F) on faces instead of O(P log P) on all fragments).
+- [ ] `nova/skins.py` `parse_obj`: ~280 ms for a 59k-triangle Valve model in pure Python. Parse with numpy
+      (`np.loadtxt`-style on the v/vt/f lines) and cache the parsed mesh as `.npz` next to the workshop zip.
+- [ ] `nova/skins.py` `uv_wire` / `islands_mask`: one Python call per edge / triangle (110k edges ~70 ms).
+      Batch the drawing (one `ImageDraw.line` call per chunk of segments) or rasterize with numpy.
+- [ ] `nova/finish_library.py` `_field`: a Python loop over every pixel of a 384x384 field (147k iterations).
+      Vectorize with numpy (meshgrid + the same formula), Pillow fallback unchanged.
+- [ ] `nova/skins.py` `composite`: `alpha.point(lambda ...)` per layer with opacity < 1. Use a precomputed
+      256-entry lookup table (`alpha.point(table)`), which is the C path in Pillow.
+- [ ] `nova/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
+      Build one 32 px tile and expand it with `Image.resize(..., NEAREST)` or numpy `tile` (O(1) Python calls).
+- [ ] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
+      validate it. Cache the member list keyed by the archive's size and mtime.
+- [ ] `nova/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
+      every query. Keep a per-tag numpy index (updated on insert) so tagged search stays a single vector op.
+- [ ] `nova/selfrepair.py` `tree_hash` / `make_stage`: hashes every `.py` file and copies the whole tree per
+      attempt. Cache file hashes by (size, mtime) and hard-link unchanged files into the testing copy where the
+      filesystem allows it (fall back to copy).
+- [ ] `nova/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
+      sampler (or psutil's non-blocking `cpu_percent(None)`) and read the latest value.
+- [ ] `nova/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"
+      flag or the archive path in its own indexed column.
+
+## Lighter impact while gaming or making music
+
+- [ ] Self-repair test runs: run only the tests that import the changed modules first (fast fail), then the
+      full suite, so a stopped run wastes less CPU.
+- [ ] 3D preview: lower the drag-frame size automatically when a frame takes longer than ~60 ms, and pause
+      rendering while the window is minimized or hidden.
+- [ ] Background learning: skip embedding work when on battery saver, not only on battery.
+- [ ] Borderless-fullscreen detection on Linux (X11 `_NET_WM_STATE_FULLSCREEN`) and macOS. Today only the
+      GPU-load check covers games there.
+
+## Still open from earlier work
+
+- [ ] Watch a live self-build with the real model that needs a retry (only tested with simulated replies).
+- [ ] Test the create/videogen GPU speedups against real torch workloads.
+- [ ] Decide whether the portable download should offer ffmpeg (large) as an optional add-on.
