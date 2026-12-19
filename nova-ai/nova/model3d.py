@@ -17,8 +17,9 @@ import os
 import re
 import subprocess
 import sys
-from nova.videogen import creations_dir
 import time
+
+from nova.videogen import creations_dir
 
 IS_WIN = sys.platform == "win32"
 TIMEOUT = 120
@@ -117,7 +118,6 @@ def extract_code(text):
 
 
 # ------------------------------------------------------------------ paths and naming
-
 def slugify(text, maxlen=32):
     s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:maxlen].strip("-")
     return s or "model"

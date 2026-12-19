@@ -40,7 +40,7 @@ f 5/5/1 6/6/1 7/7/1
 
 
 def px(img):
-    """Convert image to a flat list of pixel values."""
+    """Pixel tuples (getdata() is deprecated in Pillow 13)."""
     b, n = img.tobytes(), len(img.getbands())
     if n == 1:
         return list(b)
