@@ -17,6 +17,7 @@ import os
 import re
 import subprocess
 import sys
+from nova.videogen import creations_dir
 import time
 
 IS_WIN = sys.platform == "win32"
@@ -116,12 +117,6 @@ def extract_code(text):
 
 
 # ------------------------------------------------------------------ paths and naming
-def creations_dir():
-    nh = os.environ.get("NOVA_HOME")
-    d = os.path.join(nh, "creations") if nh else os.path.join(os.path.expanduser("~"), "Pictures", "KaiYou")
-    os.makedirs(d, exist_ok=True)
-    return d
-
 
 def slugify(text, maxlen=32):
     s = re.sub(r"[^a-z0-9]+", "-", (text or "").lower()).strip("-")[:maxlen].strip("-")
