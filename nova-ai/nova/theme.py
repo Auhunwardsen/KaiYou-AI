@@ -171,6 +171,27 @@ def resolve_mode(choice, system_dark=None) -> str:
     return "dark"
 
 
+def active(gui_cfg=None) -> dict:
+    """Palette every KaiYou window should use now: palette() plus "MODE" ("dark" or "light"), from the saved
+    Settings (`gui` section: theme, accent). Pass `gui_cfg` when it is already at hand. Never raises."""
+    if gui_cfg is None:
+        try:
+            from nova import config
+            gui_cfg = config.Config().get("gui")
+        except Exception:
+            gui_cfg = None
+    gui_cfg = gui_cfg if isinstance(gui_cfg, dict) else {}
+    choice = str(gui_cfg.get("theme") or "dark").lower()
+    mode = resolve_mode(choice, system_prefers_dark() if choice == "system" else None)
+    return dict(palette(mode, gui_cfg.get("accent") or "Orange"), MODE=mode)
+
+
+def pick_font(families, names, fallback="TkDefaultFont") -> str:
+    """First of `names` that is installed (`families` from tkinter.font.families())."""
+    have = {f.lower() for f in families}
+    return next((n for n in names if n.lower() in have), fallback)
+
+
 # ---- spacing and fonts ------------------------------------------------------
 SPACE = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24}  # the only paddings the main window uses (pixels at 100%)
 

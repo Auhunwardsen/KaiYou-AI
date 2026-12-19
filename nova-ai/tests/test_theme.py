@@ -104,3 +104,15 @@ def test_system_theme_never_raises():
 def test_spacing_scale_is_ordered():
     vals = [theme.SPACE[k] for k in ("xs", "sm", "md", "lg", "xl")]
     assert vals == sorted(vals) and len(set(vals)) == 5
+
+
+def test_active_palette_reads_the_saved_choice_and_never_raises(monkeypatch):
+    from nova import config, theme
+    light = theme.active({"theme": "light", "accent": "Blue"})
+    assert light["MODE"] == "light" and light["BG"] == theme.LIGHT["BG"]
+    assert theme.active({})["BG"] == theme.DARK["BG"] and theme.active("junk")["MODE"] == "dark"
+    monkeypatch.setattr(theme, "system_prefers_dark", lambda: False)
+    assert theme.active({"theme": "system"})["MODE"] == "light"
+    monkeypatch.setattr(config, "Config", lambda: 1 / 0)
+    assert theme.active()["MODE"] == "dark"
+    assert theme.pick_font(("Inter", "Arial"), ["segoe ui", "inter"]) == "inter" and theme.pick_font((), ["x"]) == "TkDefaultFont"

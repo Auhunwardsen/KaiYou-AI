@@ -6,7 +6,7 @@ Pure functions where possible so they test without opening a window. Nothing her
   `tip()` to show the same shortcut in tooltips, so the binding and the text can never disagree.
 * Dialog buttons: macOS and Linux put Cancel to the left of the main button; Windows puts the main button first and
   Cancel last. `button_order()` is the single place that knows.
-* Window placement: `clamp_geometry()` pulls a saved window back onto a monitor that still exists.
+* Right click: `bind_context()` opens a context menu the way each system expects.
 """
 from __future__ import annotations
 
@@ -80,3 +80,19 @@ def pack_buttons(ok, cancel, platform: str | None = None, gap: int = 6):
     return order
 
 
+# --------------------------------------------------------------------------- #
+# Right click
+# --------------------------------------------------------------------------- #
+
+
+def context_sequences(platform: str | None = None) -> list[str]:
+    """Events that open a context menu. macOS reports the right button as button 2 and also uses Ctrl+click."""
+    return ["<Button-2>", "<Button-3>", "<Control-Button-1>"] if is_mac(platform) else ["<Button-3>"]
+
+
+def bind_context(widget, handler, platform: str | None = None) -> list[str]:
+    """Call `handler(event)` for a right click on `widget`."""
+    seqs = context_sequences(platform)
+    for seq in seqs:
+        widget.bind(seq, handler, add="+")
+    return seqs

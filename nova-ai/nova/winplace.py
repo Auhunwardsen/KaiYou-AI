@@ -116,3 +116,26 @@ def clamp_pane_width(want, window_w=None, scale=1.0, rail=56, lo=180, hi=520, ma
         hi_s = min(hi_s, int(window_w) - rail - round(main_min * scale))
     hi_s = max(hi_s, lo_s)
     return max(lo_s, min(want, hi_s))
+
+
+def dpi_aware():
+    """Sharp text on scaled Windows screens. Call before the first Tk window; does nothing elsewhere."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        try:
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+
+def ui_scale(widget) -> float:
+    """Pixels per design pixel on this screen: 1.0 at 100%, 1.5 at 150%. Fonts in points scale by themselves; use
+    this for widths, heights and icon sizes."""
+    try:
+        return max(1.0, float(widget.winfo_fpixels("1i")) / 96.0)
+    except Exception:
+        return 1.0

@@ -68,3 +68,9 @@ def test_pack_buttons_visual_order():
     assert _visual_order("win32") == ["ok", "cancel"]
     assert _visual_order("darwin") == ["cancel", "ok"]
     assert _visual_order("linux") == ["cancel", "ok"]
+
+
+def test_right_click_events_follow_the_platform():
+    from nova import uikit
+    assert uikit.context_sequences("win32") == ["<Button-3>"] == uikit.context_sequences("linux")
+    assert "<Button-2>" in uikit.context_sequences("darwin")

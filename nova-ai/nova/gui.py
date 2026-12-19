@@ -2647,17 +2647,7 @@ def mount_workspace(parent, svc, navigate):
     return workspace
 
 
-def _dpi_aware():
-    if IS_WIN:
-        try:
-            import ctypes
-            ctypes.windll.shcore.SetProcessDpiAwareness(1)
-        except Exception:
-            try:
-                import ctypes
-                ctypes.windll.user32.SetProcessDPIAware()
-            except Exception:
-                pass
+_dpi_aware = winplace.dpi_aware
 
 
 if __name__ == "__main__":  # pragma: no cover
