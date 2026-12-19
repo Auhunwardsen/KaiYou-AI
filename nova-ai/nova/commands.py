@@ -227,19 +227,10 @@ def command(name, usage, desc, group):
 
 def list_commands(plugins=None):
     """[{"cmd","usage","desc","group"}] for /help, /api/commands and the GUI's autocomplete."""
-    out = [{"cmd": "/" + n, "usage": c["usage"], "desc": c["desc"], "group": c["group"]}
-           for n, c in REGISTRY.items()]
-    for n, (_, spec) in _builtin_commands().items():
-        out.append({"cmd": "/" + n, "usage": spec.get("usage") or "/" + n, "desc": spec.get("desc", ""),
-                    "group": spec["group"]})
-    names = {c["cmd"] for c in out}
-    if "/timer" not in names:
-        out.append({"cmd": "/timer", "usage": "/timer <minutes>", "desc": "Countdown timer in the KaiYou window",
-                    "group": "Tools"})
-    if plugins is not None:
-        for n, c in sorted(plugins.commands.items()):
-            if "/" + n not in names:
-                out.append({"cmd": "/" + n, "usage": c["usage"], "desc": c["desc"], "group": "Plugins"})
+    from . import capabilities
+    caps, _problems = capabilities.collect(REGISTRY, _builtin_commands(), getattr(plugins, "commands", None), ALIASES,
+                                           window=False)
+    out = [c.as_listing() for c in caps]
     rank = {g: i for i, g in enumerate(GROUP_ORDER)}
     out.sort(key=lambda c: rank.get(c["group"], len(GROUP_ORDER) - 1.5))  # unknown groups before Plugins
     return out
@@ -303,7 +294,7 @@ def _dispatch(text, ctx):
             elif name == "timer":
                 out = "`/timer` runs in the KaiYou window (it isn't available from other apps)."
             else:
-                out = _unknown(name, ctx)
+                out = _unknown(name, ctx, args)
         if isinstance(out, str):
             yield out
         elif out is not None:
@@ -317,8 +308,17 @@ def _dispatch(text, ctx):
         yield f"\nWarning: `/{name}` failed: {type(e).__name__}: {e}"
 
 
-def _unknown(name, ctx):
+def _unknown(name, ctx, args=""):
     close = difflib.get_close_matches(name or "", all_names(ctx.plugins), n=3, cutoff=0.5)
+    # Extra suggestions by meaning (nova/intent.py). Only suggested, never run. Names above stay first.
+    try:
+        from . import capabilities, intent
+        reg = capabilities.get_registry(ctx.plugins)
+        for cap, _score in intent.suggestions(f"{name or ''} {args or ''}", reg, 3):
+            if cap.name not in close and len(close) < 3:
+                close.append(cap.name)
+    except Exception:
+        log.exception("intent suggestions failed")
     hint = (" Did you mean " + ", ".join(f"`/{c}`" for c in close) + "?") if close else ""
     return f"Unknown command `/{name}`.{hint} Type `/help` to see everything I can do."
 
@@ -370,7 +370,7 @@ def _run_builtin(mod, name, args, ctx):
 
 
 # ================================================================ Chat
-@command("help", "/help [command]", "Show all commands, grouped", "Chat")
+@command("help", "/help [command | words]", "Show all commands, grouped, or find one by plain words", "Chat")
 def cmd_help(args, ctx):
     cmds = list_commands(ctx.plugins)
     if args:
@@ -378,8 +378,12 @@ def cmd_help(args, ctx):
         for c in cmds:
             if c["cmd"] == want:
                 return f"**{c['usage']}** — {c['desc']}"
+        found = _find_by_words(args, ctx)
+        if found:
+            return found
         return _unknown(want[1:], ctx)
-    out = ["# KaiYou commands", "Just type normally to chat. Commands start with `/`."]
+    out = ["# KaiYou commands", "Just type normally to chat. Commands start with `/`. "
+           "Try `/help <words>` to find a command, for example `/help free up disk space`."]
     group = None
     for c in cmds:
         if c["group"] != group:
@@ -387,6 +391,54 @@ def cmd_help(args, ctx):
             out.append(f"\n**{group}**")
         out.append(f"- `{c['usage']}` — {c['desc']}")
     return "\n".join(out)
+
+
+_EFFECT_NOTE = {"read": " (only shows things)", "change": " (changes your KaiYou data)", "system": " (asks first)"}
+
+
+def _cap_line(cap):
+    return f"- `{cap.usage}` — {cap.description}{_EFFECT_NOTE.get(cap.effect, '')}"
+
+
+def _find_by_words(words, ctx, intro="Nothing is called that, but these look closest (nothing was run):"):
+    """Markdown list of capabilities matching plain words, or "" when none match."""
+    from . import capabilities, intent
+    found = intent.suggestions(words, capabilities.get_registry(ctx.plugins), 4)
+    if not found:
+        return ""
+    return intro + "\n" + "\n".join(_cap_line(c) for c, _ in found)
+
+
+def _hub_view(hub, args, ctx, lead):
+    from . import capabilities
+    if args.strip():
+        found = _find_by_words(args, ctx, "Closest commands (nothing was run):")
+        return found or f"No command matches that. {lead}"
+    reg = capabilities.get_registry(ctx.plugins)
+    members = sorted(reg.by_hub(hub), key=lambda c: c.name)
+    return f"**{hub.capitalize()}** — {lead}\n" + "\n".join(_cap_line(c) for c in members)
+
+
+@command("ask", "/ask [words]", "Questions and tasks: lists them, or finds the command for what you describe", "Chat")
+def cmd_ask(args, ctx):
+    return _hub_view("ask", args, ctx, "Just type normally to chat with me.")
+
+
+@command("status", "/status [words]", "How things are: memory and activity, or find a status command by words", "Chat")
+def cmd_status(args, ctx):
+    if args.strip():
+        return _hub_view("status", args, ctx, "Type `/status` alone for the summary.")
+    def parts():
+        yield from dispatch("/stats", ctx)
+        yield "\n\n---\n\n"
+        yield from dispatch("/working", ctx)
+        yield "\n\n" + _hub_view("status", "", ctx, "all status commands:")
+    return parts()
+
+
+@command("system", "/system [words]", "Your PC, apps and settings: lists them, or finds a command by words", "Chat")
+def cmd_system(args, ctx):
+    return _hub_view("system", args, ctx, "commands for your PC, apps, projects and settings.")
 
 
 @command("new", "/new", "Start a fresh chat", "Chat")
