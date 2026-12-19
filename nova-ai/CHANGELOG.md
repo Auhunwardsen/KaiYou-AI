@@ -1,5 +1,15 @@
 # KaiYou changelog
 
+## 1.3.1 candidate (Dec 18, 2026)
+**Local agent, inner prompt, tools**
+- `/model setup`: picks a tool-calling model for your GPU (qwen3.5:9b with a 32K context on 10 GB cards) and saves one shared `-agent` variant for KaiYou, OpenCode and AnythingLLM. `/model keepalive yes` and `/model opencode yes` are revertible. New-install defaults are qwen3.5:9b and qwen3.5:4b.
+- `/prompt`: your Core rules plus KaiYou's own Self notes, which update once a day from what it learns. Every version is kept, and `/prompt revert` undoes changes.
+- Tool calling: tool-capable models can search memory and notes and read todos, hardware info and safe read-only commands while answering. There is a cap of 4 rounds. Models without tool support fall back automatically.
+- KaiYou frees its model's VRAM when a game, FL Studio or a busy GPU needs it.
+- Faster and safer GPU work: inference_mode, bf16 only where native, VAE slicing and tiling under 12 GB, VRAM released after every video run, and an optional torch.compile setting.
+- Fixes: Windows "Access is denied" on settings saves, a polite-check cache that ignored its options, one broken and two stale tests. Timing settings are now read per instance.
+
+
 ## 1.2.0 (Dec 18, 2026)
 **New look: no emojis, readable, customizable**
 - **Custom icon set** drawn for KaiYou (45 line icons, crisp at any size) replaces every emoji in the rail, header and buttons. Chat replies and tool output are emoji-free too.

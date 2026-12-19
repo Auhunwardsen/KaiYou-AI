@@ -1,6 +1,7 @@
 """Download and read the official CS2 Workshop weapon archive from Valve."""
 
 from pathlib import Path, PurePosixPath
+from functools import lru_cache
 import re
 import shutil
 import tempfile
@@ -139,11 +140,10 @@ def install(source) -> dict[str, str]:
             return _stage(path, archive, source.stat().st_size, None)
 
 
-def build(slug):
-    """Load one cached model using Skin Studio's Wavefront OBJ parser."""
-    path = cache_path()
-    if path.stat().st_size > MAX_ARCHIVE_BYTES:
-        raise BadZipFile("Workshop archive exceeds its download size limit")
+@lru_cache(maxsize=2)
+def _build_cached(path_text, modified_ns, changed_ns, size, slug):
+    """Parse and orient a recently selected model; the key invalidates on archive replacement."""
+    path = Path(path_text)
     with ZipFile(path) as archive:
         label, entry = _models(archive)[slug]
         with tempfile.TemporaryDirectory(prefix="model-", dir=path.parent) as folder:
@@ -155,3 +155,22 @@ def build(slug):
     mesh["v"] = [(z, y, -x) for x, y, z in mesh["v"]]
     mesh["name"] = label
     return mesh
+
+
+def build(slug):
+    """Load one cached model using Skin Studio's Wavefront OBJ parser."""
+    path = cache_path()
+    stat = path.stat()
+    if stat.st_size > MAX_ARCHIVE_BYTES:
+        raise BadZipFile("Workshop archive exceeds its download size limit")
+    # Validate the archive and requested member even on a parsed-mesh cache hit.
+    with ZipFile(path) as archive:
+        _models(archive)[slug]
+    mesh = _build_cached(str(path), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, slug)
+    # Callers are free to edit a loaded mesh; never let those edits corrupt the preview cache.
+    return {
+        **mesh,
+        "v": list(mesh["v"]),
+        "vt": list(mesh["vt"]),
+        "tris": list(mesh["tris"]),
+    }

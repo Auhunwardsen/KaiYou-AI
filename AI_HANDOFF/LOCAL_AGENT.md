@@ -1,0 +1,89 @@
+# Local agent setup, inner prompt and tool calling (added 2026-12-18)
+
+KaiYou runs fully local and free on Ollama. This note covers the model plan, the
+inner prompt that both the user and KaiYou can update, and tool calling.
+
+## 1. Model plan (`/model setup`)
+
+`nova/model_setup.py` picks a tool-calling model from the detected GPU (any vendor):
+
+| VRAM | Model | Context | Lite |
+|---|---|---|---|
+| 15 GB+ | qwen3:14b | 32K | qwen3.5:4b |
+| 9.5 GB+ (RTX 3080 10 GB) | qwen3.5:9b | 32K | qwen3.5:4b |
+| 7 GB+ | qwen3.5:9b | 16K | qwen3.5:4b |
+| 3.5 GB+ | qwen3.5:4b | 16K | qwen3.5:2b |
+| CPU / integrated | qwen3.5:2b | 8K | qwen3.5:0.8b |
+
+- `/model setup` previews the plan. `/model setup yes` pulls the base model, saves a
+  variant `<base>-agent` with the larger `num_ctx` (Ollama `/api/create`), and points
+  KaiYou at it with `keep_alive -1` and tools on.
+- Use the same variant name in KaiYou, OpenCode and AnythingLLM. Ollama then keeps one
+  copy in VRAM. Different names or context sizes would load a second copy or reload it.
+- `/model keepalive yes` sets the per-user `OLLAMA_KEEP_ALIVE=-1` (journaled, `/revert`).
+- `/model opencode yes` writes `~/.config/opencode/opencode.json` (or `opencode.kaiyou.json`
+  if one exists) for `http://127.0.0.1:11434/v1`. `/revert` moves it to quarantine.
+- AnythingLLM: choose Ollama as the provider and select the same `-agent` model.
+- The installer already sets `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`,
+  which roughly halves the context memory.
+- New-install defaults are now `qwen3.5:9b` / `qwen3.5:4b` with an 8K context. Existing
+  configs keep their saved model until `/model setup yes`.
+- KaiYou never installs Ollama, OpenCode or AnythingLLM itself.
+
+**Not polite by default:** keep-alive -1 holds VRAM. KaiYou frees it on its own
+(`brain._polite_unload`, setting `polite_unload`) when the polite gate reports FL Studio
+or another audio app, a fullscreen game, or a busy GPU while KaiYou is idle. `/unload`
+still works.
+
+## 2. Inner prompt (`/prompt`)
+
+`nova/inner_prompt.py` maintains `data/inner_prompt.md` in each profile. It is added to every
+system prompt.
+
+- **Core** is written by the user (`/prompt edit` opens it in the editor; `/prompt add`, `/prompt set`).
+  KaiYou never changes it. It is seeded with the standing rules: no emojis, short answers,
+  vendor-neutral hardware, revertible changes, and no interference with games or FL Studio.
+- **Self notes** are maintained by KaiYou. An idle step (`brain._idle_inner_prompt`) runs at
+  most once a day, and only after new corrections, liked answers or reflect insights. It asks
+  the local model for at most 8 short notes on how to answer. `/prompt improve` runs it now.
+  `/prompt self off` disables it.
+- Safety: notes containing commands, slash commands, code, links or rule-override wording are
+  dropped (`clean_notes`). The prompt states that Core and safety rules win over notes.
+- Every save keeps the previous file in `data/inner_prompt_history/` (last 30).
+  `/prompt history` lists them and `/prompt revert [n]` restores one.
+- KaiYou learns what to say. It still does not rewrite its own program code. Program
+  updates remain manual (`/update`, `evolve.py`).
+
+## 3. Tool calling (`nova/agent_tools.py`)
+
+With `agent_tools` on (default), `brain.respond()` offers Ollama tool schemas and runs at most
+4 tool rounds before a final plain answer. The tools are read-only: `search_memory`,
+`search_knowledge`, `list_todos`, `hardware_summary`, `current_time`, and `run_readonly_command`.
+The last is limited to /help, /stats, /memories, /ideas, /notes, /todos, /preferences and
+/working. Results are clipped to 4000 characters and wrapped as untrusted reference data.
+A model that rejects tools falls back to plain streaming for the rest of the session.
+Each call is logged to the activity feed.
+
+## 4. Performance pass (same date)
+
+- polite.py: audio-app check via psutil (cached 10 s, `tasklist` fallback). It also waits
+  when the GPU is above 70% (nvidia-smi, optional, cached). The result cache is now keyed
+  by its arguments.
+- create.py: inference_mode, bf16 only where native, guarded cudnn.benchmark and
+  channels_last, and optional `torch_compile` (default off). VAE slicing and tiling apply
+  under 12 GB. The idle-unload timer no longer fires mid-run.
+- videogen.py: the image engine is unloaded before video. VRAM is released in a `finally`
+  block, and the DirectML device placement bug is fixed.
+- config.py: the save is retried on Windows PermissionError when another process holds
+  config.json.
+- brain.py: NOVA_LEARN_DELAY and NOVA_IDLE_AFTER are read per instance (this fixed an
+  order-dependent test).
+
+## Verification (this machine, 2026-12-18)
+
+- Full suite: 407 passed, 4 skipped (`nova-ai/tests`). Board tests: 6 passed.
+- `model_setup.recommend()` on the real RTX 3080 returned qwen3.5:9b, a 32K context and the
+  qwen3.5-9b-agent variant.
+- Not run: Ollama is not installed here, so no real tool-calling model, `/api/create` or
+  keep-alive behavior has been exercised. The torch speedups are untested against real torch.
+  The qwen3.5 model tags come from the user's notes and should be confirmed with `ollama pull`.

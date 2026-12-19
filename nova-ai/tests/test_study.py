@@ -39,7 +39,7 @@ def test_study_cycle_and_watch(tmp_path, monkeypatch):
         assert "Piano" in chat("topics")
         svc.store.delete_source(str(p))
         assert not svc.store.query("SELECT path FROM study")
-        assert "Import a Markdown" in chat("topics")
+        assert "Import Markdown or text notes" in chat("topics")
     finally:
         svc.shutdown()
 

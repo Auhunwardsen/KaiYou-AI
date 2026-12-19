@@ -166,3 +166,16 @@ def test_run_command(home, ff, img, monkeypatch):
     out = "".join(v.run("makevideo", f"{img} seconds=1 fps=12 size=256 motion=zoom_out"))
     assert "Video ready" in out
     assert "Usage" in v.run("makevideo", "x seconds=abc")["text"]
+
+
+def test_failed_model_run_still_releases_gpu(monkeypatch, tmp_path):
+    called = []
+    monkeypatch.setattr(v, "_release_gpu", lambda: called.append(1))
+    monkeypatch.setattr(v, "_free_image_engine", lambda: None)
+    monkeypatch.setattr(v, "creations_dir", lambda: str(tmp_path))
+
+    def boom(*a):
+        raise RuntimeError("out of memory")
+    monkeypatch.setattr(v, "_default_pipeline_factory", boom)
+    r = v.generate_video("a quiet lake", prof=MID, confirmed=True)
+    assert r["ok"] is False and called

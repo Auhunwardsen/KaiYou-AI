@@ -6,7 +6,7 @@ import re
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-MODELS = ["llama3.1:8b", "llama3.2:3b", "nomic-embed-text:latest"]
+MODELS = ["qwen3.5:9b", "qwen3.5:4b", "nomic-embed-text:latest"]
 DIM = 768
 LAST = {}  # last chat request body (tests inspect the system prompt)
 

@@ -2,14 +2,24 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**35 of 35 completed** · 0 running · 0 blocked · 0 queued
+**39 of 40 completed** · 0 running · 0 blocked · 1 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
+
+## Queued
+
+| Task | Owner | Latest report | Updated UTC |
+| --- | --- | --- | --- |
+| Rebuild candidate ZIPs and verify with real Ollama | Release | Install Ollama, run /model setup yes, test a tool call and /prompt improve, then package.py --candidate. | 2026-12-18T21:49:29Z |
 
 ## Done
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Local agent model, inner prompt and tool calling | KaiYou - Learning | Added /model setup (qwen3.5:9b, 32K agent variant on 10 GB cards; shared with OpenCode/AnythingLLM), /prompt with user Core and self-updating Self notes plus history and revert, read-only Ollama tool calling and VRAM release when games or FL Studio need the GPU. Full suite 407 passed. Real Ollama not installed, so the integration remains unverified. | 2026-12-18T21:49:29Z |
+| Test and fix the 1.3 candidate | Release | Full suite was not run on the candidate. Fixed a broken test file, two stale tests, a Windows config save PermissionError, a polite cache that ignored its options and order-dependent timing. Result: 407 passed, 4 skipped. | 2026-12-18T21:49:29Z |
+| Optimize 3D preview and Blender handoff | KaiYou · Skin Studio | 3D preview now reuses cached float RGB texture arrays, skips fully offscreen faces, drops stale pose frames, and adapts resolution for dense meshes. Blender discovery accepts KAIYOU_BLENDER_PATH. Candidate packaged; tests deliberately not run, runtime performance unmeasured. | 2026-12-18T20:20:18Z |
+| Large-file and self-learning improvements | KaiYou · Learning | Implementation complete: .md/.markdown/.txt imports up to 32 MiB, /learn --deep and --topic, full text search, richer collision-safe web inbox references, one-time idle web-learning migration, Ollama startup recovery, complete-stream validation, and CS2 preview caching. Candidate ZIPs built. Tests for the latest changes were not run at the user&#x27;s request; runtime validation remains open. | 2026-12-18T20:11:28Z |
 | Schedule up to 15 local jobs | Knowledge | Hub and study batches share a gate with at most 15 slots and four concurrent workers. Production board rejects a sixteenth running entry. | 2026-12-18T18:57:50Z |
 | Blackhole and HexBin integrity | KaiYou | 9 engine files identical to recovery. Live SQLite checks passed, Blackhole verified 8 blocks and 8 files. HexBin parsed one empty web archive. | 2026-12-18T18:57:50Z |
 | Desktop access | KaiYou | Verified the desktop shortcut target and icon. Recreate it after moving the suite. | 2026-12-18T18:57:18Z |

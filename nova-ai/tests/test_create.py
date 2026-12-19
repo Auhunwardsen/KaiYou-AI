@@ -294,3 +294,35 @@ def test_no_emojis():
     for mod in (create, hwprofile):
         src = open(mod.__file__, encoding="utf-8").read()
         assert not re.search("[\U0001F300-\U0001FAFF\u2600-\u27BF]", src)
+
+
+def test_perf_helpers_and_idle_timer_safe():
+    import contextlib
+    import threading
+    from nova import create
+    assert isinstance(create._infer(), contextlib.AbstractContextManager)
+    eng = create.Engine()
+    eng.pipes["x"] = object()
+    fired = []
+    eng._timer = threading.Timer(60, lambda: fired.append(1))
+    eng._timer.daemon = True
+    eng._timer.start()
+    assert eng.unload() == 1 and eng._timer is None and not fired
+    assert create._bf16_ok({"backend": "cpu"}) is False and create._bf16_ok({"backend": "xpu"}) is True
+
+
+def test_speedups_are_guarded_and_compile_is_opt_in():
+    pytest.importorskip("torch")
+    from nova import create, hwprofile
+
+    class Net:
+        def to(self, **kw):
+            raise RuntimeError("no channels_last here")
+
+    class Pipe:
+        unet = Net()
+
+    pipe = Pipe()
+    create.Engine()._speedups(pipe, {"torch_compile": False})  # never raises
+    assert pipe.unet.__class__ is Net  # not compiled unless asked
+    assert hwprofile.GENERAL_DEFAULTS["torch_compile"] is False

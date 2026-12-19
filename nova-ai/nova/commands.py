@@ -185,6 +185,23 @@ def _clean_path(args):
     return args.strip().strip('"').strip("'")
 
 
+def _learn_options(args):
+    """Extract /learn options without treating Windows path backslashes as escapes."""
+    raw = args.strip()
+    topic = None
+    match = re.search(r"(?<!\S)--topic(?:=|\s+)(?:\"([^\"]*)\"|'([^']*)'|([^\s]+))(?=\s|$)", raw)
+    if match:
+        topic = next((value for value in match.groups() if value is not None), "").strip()
+        raw = raw[:match.start()] + " " + raw[match.end():]
+        if not topic or topic.startswith("--"):
+            return "", None, False, "`--topic` needs a topic name."
+    deep = bool(re.search(r"(?<!\S)--deep(?!\S)", raw))
+    raw = re.sub(r"(?<!\S)--deep(?!\S)", " ", raw)
+    if re.search(r"(?<!\S)--[A-Za-z][\w-]*", raw):
+        return "", None, False, "Unknown `/learn` option. Use `--deep` or `--topic \"phrase\"`."
+    return _clean_path(raw), topic, deep, None
+
+
 def _oneline(text):
     return re.sub(r"\s+", " ", text)
 
@@ -627,17 +644,23 @@ def cmd_search(args, ctx):
     return "\n\n".join(out)
 
 
-@command("learn", "/learn <folder or file>", "Read your files so I can answer from them", "Knowledge")
+@command("learn", '/learn [--deep] [--topic "phrase"] <folder or file>', "Read local files and build source-backed topic checks", "Knowledge")
 def cmd_learn(args, ctx):
     from . import study, markdown_import
     if args and args.partition(" ")[0].casefold() in study.ACTIONS:
         yield study.run(ctx.store, args, ctx.conv_id)
         return
-    if args and os.path.splitext(_clean_path(args))[1].lower() in markdown_import.EXTENSIONS:
-        root = ctx.brain.norm_path(_clean_path(args))
-        if not os.path.isdir(root):
-            yield "Indexing Markdown and building topic checks...\n"
-            report = markdown_import.import_notes(ctx, [root])
+    path, topic, deep, option_error = _learn_options(args)
+    if option_error:
+        yield option_error + "\nUsage: `/learn [--deep] [--topic \"phrase\"] <file.md|file.txt>`"
+        return
+    if path and (os.path.splitext(path)[1].lower() in markdown_import.EXTENSIONS or topic or deep):
+        root = ctx.brain.norm_path(path)
+        if not os.path.isdir(root) or topic or deep:
+            mode = "expanded " if deep else ""
+            focus = f" focused on '{topic}'" if topic else ""
+            yield f"Indexing note and building {mode}topic checks{focus}...\n"
+            report = markdown_import.import_notes(ctx, [root], topic=topic, deep=deep)
             yield report
             if report.startswith("Imported 1 "):
                 ctx.store.kv_set("study-session:" + str(ctx.conv_id), root)
@@ -646,12 +669,16 @@ def cmd_learn(args, ctx):
             return
     if not args:
         yield study.HELP + "\n"
-        yield "Usage: `/learn C:\\Users\\you\\Documents\\Notes` — I read text, code, PDF and Word files."
+        yield "Usage: `/learn [--deep] [--topic \"phrase\"] C:\\Users\\you\\Documents\\Notes.md` — `.md`, `.markdown` and `.txt` notes up to 32 MiB are fully indexed. `--deep` builds a larger bounded outline; `--topic` focuses checks on matching headings/passages while keeping the whole file searchable."
+        yield "\nFor curated internet learning, use `/learnweb on yes`, add topics or HTTPS sources, then check `/learnweb status`."
         job = ctx.brain.job
         if job:
             yield f"\n\nLast job: `{job['path']}` — {job['state']} ({job['files_done']}/{job['files_total']} files)."
         return
-    ok, msg = ctx.brain.learn(_clean_path(args))
+    if not path:
+        yield "Choose a file or folder after the `/learn` options."
+        return
+    ok, msg = ctx.brain.learn(path)
     if not ok:
         yield msg
         return
@@ -677,6 +704,8 @@ def cmd_learn(args, ctx):
     secs = (job.get("finished") or time.time()) - job["started"]
     yield (f"\n\nDone in {secs:.0f}s — {job['files_total']} files "
            f"({job['skipped']} unchanged), {job['chunks']} new chunks. Ask me anything about them!")
+    if job.get("error"):
+        yield f"\nWarning: {job['error']}"
     if os.path.isdir(root):
         yield "\n_This folder is now watched: I pick up changes when KaiYou starts._"
     if not ctx.brain.embed_docs(["test"]):
@@ -924,8 +953,12 @@ def cmd_tools(args, ctx):
 
 
 # ================================================================ AI Model
-@command("model", "/model [name | pull <name>]", "List installed models, switch, or download one", "AI Model")
+@command("model", "/model [name | pull <name> | setup | keepalive | opencode]", "List, switch or download models; /model setup picks a tool-calling model for this PC", "AI Model")
 def cmd_model(args, ctx):
+    sub = (args.split() or [""])[0].lower()
+    if sub in ("setup", "keepalive", "opencode"):
+        yield from _model_setup(sub, args, ctx)
+        return
     m = re.match(r"pull\s+(\S+)", args, re.I)
     if m:
         name = m.group(1)
@@ -951,7 +984,7 @@ def cmd_model(args, ctx):
         active = ctx.cfg.active_model()
         lines = [f"- {'' if n in (active, active + ':latest') else ''}`{n}`" for n in models]
         yield (f"**Models installed** (active: `{active}`{' — lite mode' if ctx.cfg.get('lite') else ''})\n\n"
-               + ("\n".join(lines) or "_none — run `/model pull llama3.1:8b`_")
+               + ("\n".join(lines) or "_none — run `/model setup`_")
                + "\n\n`/model <name>` to switch · `/model pull <name>` to download · `/lite` for the small model")
         return
     want = args.strip()
@@ -968,6 +1001,116 @@ def cmd_model(args, ctx):
     ctx.cfg.update({"model": match, "lite": False})
     _unload_bg(ctx, old, keep=match)
     yield f"Now using **{match}** for chat."
+
+
+def _model_setup(sub, args, ctx):
+    from . import model_setup
+    yes = args.strip().lower().endswith(" yes")
+    rec = model_setup.recommend()
+    if sub == "keepalive":
+        if not yes:
+            yield ("Sets OLLAMA_KEEP_ALIVE=-1 for your Windows account so OpenCode and AnythingLLM do not reload "
+                   "the model between steps. KaiYou already keeps its own model loaded and frees VRAM by itself "
+                   "for games and FL Studio. Type `/model keepalive yes` to go ahead (`/revert` undoes it).")
+            return
+        yield model_setup.set_keep_alive_env("-1")
+        return
+    if sub == "opencode":
+        if not yes:
+            yield ("Writes an OpenCode config that uses Ollama at "
+                   f"{ctx.cfg.get('ollama_url')}/v1 with `{rec['variant']}`. Type `/model opencode yes`.")
+            return
+        yield model_setup.write_opencode_config(rec, ctx.cfg)
+        return
+    if not yes:
+        yield model_setup.plan_text(rec, ctx.cfg)
+        return
+    if not ctx.llm.is_up(max_age=0):
+        yield model_setup.INSTALL_HELP if not model_setup.ollama_installed() else \
+            "Ollama is installed but not running. Start it from the Start menu, then run `/model setup yes` again."
+        return
+    if not ctx.llm.has_model(rec["base"]):
+        yield f"Downloading **{rec['base']}** (several GB; you can keep using the PC)...\n"
+        last = -10
+        for p in ctx.llm.pull(rec["base"]):
+            if _cancelled(ctx):
+                yield "\n(Stopped. Run `/model setup yes` again to resume.)"
+                return
+            if p.get("total"):
+                pct = int(100 * p.get("completed", 0) / p["total"])
+                if pct >= last + 10:
+                    yield f"\n- {p.get('status', '')}: {pct}%"
+                    last = pct
+    try:
+        model_setup.create_variant(ctx.llm, rec["base"], rec["variant"], rec["num_ctx"])
+    except Exception as e:
+        yield f"\nCould not save the {rec['num_ctx'] // 1024}K variant ({e}). KaiYou will use `{rec['base']}` " \
+              "and send the context size itself."
+        rec = dict(rec, variant=rec["base"])
+    old = ctx.cfg.active_model()
+    model_setup.apply(rec, ctx.cfg)
+    _unload_bg(ctx, old, keep=rec["variant"])
+    yield (f"\n\nReady: KaiYou now chats with **{rec['variant']}** ({rec['num_ctx'] // 1024}K context, tools on). "
+           f"Use the same model name in OpenCode (`/model opencode yes`) and AnythingLLM (pick Ollama, then "
+           f"`{rec['variant']}`). Download `{rec['lite']}` with `/model pull {rec['lite']}` for `/lite` mode.")
+
+
+@command("prompt", "/prompt [show | edit | add <line> | set <text> | improve | self on|off | history | revert [n]]",
+         "View or change KaiYou's inner prompt (your Core rules plus its own learned Self notes)", "AI Model")
+def cmd_prompt(args, ctx):
+    from . import inner_prompt
+    words = args.split(None, 1)
+    sub = words[0].lower() if words else "show"
+    rest = words[1].strip() if len(words) > 1 else ""
+    if sub == "show":
+        d = inner_prompt.load()
+        notes = "\n".join(f"- {n}" for n in d["self_notes"]) or "_none yet - KaiYou adds these as it learns_"
+        state = "on" if ctx.cfg.get("inner_prompt_self", True) else "off"
+        return (f"**Core (yours)**\n\n{d['core'] or '_empty_'}\n\n**Self notes (KaiYou, self-updating {state})**"
+                f"\n\n{notes}\n\nFile: `{inner_prompt.path()}`. `/prompt edit` opens it. Every change is kept; "
+                "`/prompt revert` undoes the last one.")
+    if sub == "edit":
+        inner_prompt.load()
+        try:
+            if os.name == "nt":
+                os.startfile(inner_prompt.path())  # noqa: S606 - opens the user's own text file in their editor
+                return "Opened the inner prompt in your editor. Save the file and the next answer uses it."
+        except OSError:
+            pass
+        return f"Edit `{inner_prompt.path()}` in any text editor; changes apply to the next answer."
+    if sub == "add":
+        if not rest:
+            return "Usage: `/prompt add <one rule for KaiYou to always follow>`"
+        core = inner_prompt.load()["core"]
+        inner_prompt.save(core=(core + "\n" if core else "") + "- " + rest.lstrip("-* "), reason="add")
+        return f"Added to your Core rules: {rest}"
+    if sub == "set":
+        if not rest:
+            return "Usage: `/prompt set <full Core text>` (replaces your Core part; `/prompt revert` undoes it)"
+        inner_prompt.save(core=rest, reason="set")
+        return "Replaced your Core rules. `/prompt revert` brings the old ones back."
+    if sub == "self":
+        on = rest.lower() not in ("off", "0", "no", "false")
+        ctx.cfg.update({"inner_prompt_self": on})
+        return f"Self-updating notes are **{'on' if on else 'off'}**." + ("" if on else " Existing notes are ignored until you turn it back on.")
+    if sub == "improve":
+        try:
+            changed, notes = inner_prompt.self_revise(ctx.llm, ctx.store)
+        except OllamaError as e:
+            return f"Needs the local model: {e}"
+        if not changed:
+            return "Nothing new to learn from yet (or the notes are already current)."
+        ctx.brain.log_activity("learning", f"Updated my inner prompt self notes ({len(notes)} notes)")
+        return "Updated my Self notes:\n\n" + "\n".join(f"- {n}" for n in notes) + "\n\n`/prompt revert` undoes it."
+    if sub == "history":
+        names = inner_prompt.history()[:10]
+        return ("**Saved versions** (newest first)\n\n" + "\n".join(f"{i}. {n}" for i, n in enumerate(names, 1))
+                + "\n\n`/prompt revert <n>` restores one.") if names else "No earlier versions yet."
+    if sub == "revert":
+        n = int(rest) if rest.isdigit() else 1
+        name = inner_prompt.revert(n)
+        return f"Restored the version saved as {name}." if name else "No saved version to restore."
+    return "Usage: " + REGISTRY["prompt"]["usage"]
 
 
 def _unload_bg(ctx, model, keep=None):

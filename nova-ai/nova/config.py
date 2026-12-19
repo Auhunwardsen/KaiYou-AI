@@ -11,6 +11,7 @@ import copy
 import json
 import os
 import threading
+import time
 
 DEFAULTS = {
     "name": "KaiYou",
@@ -20,12 +21,12 @@ DEFAULTS = {
         "makes beats in FL Studio, so music-production examples are welcome when relevant."
     ),
     "ollama_url": "http://127.0.0.1:11434",
-    "model": "llama3.1:8b",
-    "lite_model": "llama3.2:3b",
+    "model": "qwen3.5:9b",           # tool-calling model; /model setup sizes it to the VRAM
+    "lite_model": "qwen3.5:4b",
     "lite": False,
     "embed_model": "nomic-embed-text",
-    "keep_alive": "10m",
-    "num_ctx": 8192,
+    "keep_alive": "30m",             # /model setup sets -1; KaiYou frees VRAM itself for games / FL Studio
+    "num_ctx": 8192,                 # /model setup raises it to fit the GPU; same value on every request, so Ollama never reloads the model
     "watch_folders": [],
     "port": 8765,
     "plugin_index_url": "",
@@ -40,6 +41,9 @@ DEFAULTS = {
     "gui": {},                   # window size / sidebar state (saved by the desktop window)
     "video_encoder": "auto",     # auto | nvidia | amd | intel | cpu  (hwenc.py; auto re-checks the GPU each start)
     "create": {},                # picture/video/3D generation: profile, overrides, hardware fingerprint (hwprofile.py)
+    "agent_tools": True,         # let tool-capable models call KaiYou's read-only tools while answering (agent_tools.py)
+    "inner_prompt_self": True,   # KaiYou keeps the "Self notes" part of data/inner_prompt.md up to date (inner_prompt.py)
+    "polite_unload": True,       # free the chat model's VRAM when a game or FL Studio runs while KaiYou is idle
 }
 
 # Types used to validate partial updates coming from the GUI / API.
@@ -50,6 +54,7 @@ _TYPES = {
     "code_model": str, "disabled_modules": list, "web_learning": bool, "web_budget_mb_day": int,
     "web_share_percent": float, "link_mbps": float, "web_topics": list, "web_sources": list,
     "gui": dict, "create": dict, "video_encoder": str,
+    "agent_tools": bool, "inner_prompt_self": bool, "polite_unload": bool,
 }
 
 SUBDIRS = ("data", "uploads", "decompiled", "exports", "plugins")
@@ -150,4 +155,12 @@ class Config:
             tmp = self.file + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self._data, f, indent=2)
-            os.replace(tmp, self.file)
+            # Windows: a reader, indexer or antivirus can hold config.json for a moment. Retry briefly.
+            for attempt in range(20):
+                try:
+                    os.replace(tmp, self.file)
+                    break
+                except PermissionError:
+                    if attempt == 19:
+                        raise
+                    time.sleep(0.025 * (attempt + 1))

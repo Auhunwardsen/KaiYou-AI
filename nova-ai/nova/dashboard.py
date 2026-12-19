@@ -217,8 +217,8 @@ class LearningDashboard:
         imports = tk.Frame(library, bg=PANEL, padx=14, pady=8)
         imports.pack(fill="x", pady=(0, 12))
         self.import_buttons = (
-            self._btn(imports, "Import Markdown files…", self._choose_markdown),
-            self._btn(imports, "Import Markdown folder…", lambda: self._choose_markdown(folder=True)),
+            self._btn(imports, "Import note files…", self._choose_markdown),
+            self._btn(imports, "Import note folder…", lambda: self._choose_markdown(folder=True)),
         )
         for button in self.import_buttons:
             button.configure(takefocus=True, highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
@@ -286,7 +286,7 @@ class LearningDashboard:
         local.pack(fill="x")
         self._btn(row, "Open folder", self.open_inbox).pack(side="left", padx=(0, 8))
         self._btn(row, "Absorb files", lambda: self._job("Absorbing", lambda: absorb.cycle(force=True)), True).pack(side="left")
-        study_button = self._btn(row, "Study Markdown…", self._open_study)
+        study_button = self._btn(row, "Study notes…", self._open_study)
         study_button.configure(takefocus=True, highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
         study_button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
         study_button.pack(side="left", padx=(8, 0))
@@ -312,7 +312,7 @@ class LearningDashboard:
         self.result.configure(state="normal")
         self.result.delete("1.0", "end")
         if self._markdown_status:
-            self.result.insert("end", "Markdown import\n", "title")
+            self.result.insert("end", "Note import\n", "title")
             self.result.insert("end", self._markdown_status + "\n\n")
         for line in body.splitlines():
             self.result.insert("end", line + "\n", "title" if line.startswith(("What KaiYou", "Local results", "Indexed documents")) else ())
@@ -357,15 +357,15 @@ class LearningDashboard:
             return
         parent = parent or self.win
         if folder:
-            path = filedialog.askdirectory(parent=parent, title="Import Markdown folder", mustexist=True)
+            path = filedialog.askdirectory(parent=parent, title="Import Markdown and text folder", mustexist=True)
             paths = [path] if path else []
         else:
-            paths = list(filedialog.askopenfilenames(parent=parent, title="Import Markdown files",
-                                                    filetypes=[("Markdown files", ("*.md", "*.markdown"))]))
+            paths = list(filedialog.askopenfilenames(parent=parent, title="Import learning notes",
+                                                    filetypes=[("Markdown and text files", ("*.md", "*.markdown", "*.txt"))]))
         if not paths:
             return
         self._markdown_importing = True
-        self._markdown_status = "Importing Markdown into local knowledge…"
+        self._markdown_status = "Importing notes into local knowledge…"
         self._update_import_controls()
 
         def work():
@@ -660,7 +660,7 @@ class MarkdownStudyPanel:
         self.busy = False
         self.actions = []
         self.win = tk.Toplevel(dashboard.win, bg=BG)
-        self.win.title("Study Markdown")
+        self.win.title("Study notes")
         self.win.geometry("680x480")
         self.win.minsize(555, 375)
         self.win.protocol("WM_DELETE_WINDOW", self.win.withdraw)
@@ -714,7 +714,7 @@ class MarkdownStudyPanel:
                               highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
         self.output.pack(fill="both", expand=True)
         scroll.configure(command=self.output.yview)
-        self.display("Choose Books to find imported Markdown. Enter a book number and choose Open book.")
+        self.display("Choose Books to find imported Markdown or text notes. Enter a book number and choose Open book.")
 
     def button(self, parent, label, action):
         button = self.dashboard._btn(parent, label, action)

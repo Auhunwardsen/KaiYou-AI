@@ -38,6 +38,8 @@ These Windows captures use sample data. The other images are archived 1.2.0 refe
 
 In Chat type `/teach response style = concise with examples`. Repeat the same name to update it. Use `/preferences` to review and `/forget preference response style` to remove it. Preferences persist per profile. Generating model replies needs a configured local model. Learning updates saved knowledge and preferences. Program updates are manual.
 
+Your standing instructions live in the inner prompt. `/prompt` shows them, `/prompt edit` opens the file and `/prompt add <rule>` appends a rule. KaiYou keeps its own Self notes there as it learns, and `/prompt revert` undoes any change. To set up the local model, type `/model setup` (preview) and then `/model setup yes`. See [local agent setup](AI_HANDOFF/LOCAL_AGENT.md) for OpenCode and AnythingLLM.
+
 ![Project monitor](Screenshots/KaiYou%20-%20Hub%20projects.png)
 
 ![Weapon studio](Screenshots/KaiYou%20-%20Weapon%20Studio.png)

@@ -36,6 +36,7 @@ choice /C YN /N /M "6) Remove the AI models KaiYou downloaded (frees ~7 GB)? [y/
 if not errorlevel 2 (
   ollama rm llama3.1:8b
   ollama rm llama3.2:3b
+  for %%M in (qwen3.5-9b-agent qwen3.5:9b qwen3.5:4b) do ollama rm %%M
   ollama rm nomic-embed-text
 )
 

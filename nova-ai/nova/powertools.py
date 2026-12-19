@@ -2056,7 +2056,7 @@ def _local_research(topic, store):
     seen = set()
     for hit in store.keyword_search_chunks(topic, k=400):
         path, text = hit["path"], hit["text"]
-        if os.path.splitext(path)[1].casefold() not in {".md", ".markdown"}:
+        if os.path.splitext(path)[1].casefold() not in {".md", ".markdown", ".txt"}:
             continue
         match = pattern.search(text)
         if not match:
@@ -2078,7 +2078,7 @@ def _local_research(topic, store):
         if len(passages) == 5:
             break
     if not passages:
-        return _r("No matching Markdown passages in this profile's index. Use Import Markdown in the Learning dashboard to add documents.")
+        return _r("No matching note passages in this profile's index. Import .md or .txt files in the Learning dashboard or use `/learn <file>`.")
     return _r("\n\n".join(passages))
 
 
@@ -2584,6 +2584,11 @@ def cmd_activity(args):
 
 # ============================================================ /blender
 def _find_blender():
+    configured = os.environ.get("KAIYOU_BLENDER_PATH", "").strip().strip('"')
+    if configured:
+        candidate = os.path.join(configured, "blender.exe") if os.path.isdir(configured) else configured
+        if os.path.isfile(candidate):
+            return candidate
     p = shutil.which("blender")
     if p:
         return p

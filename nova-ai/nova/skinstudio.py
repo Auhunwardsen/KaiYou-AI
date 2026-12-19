@@ -327,6 +327,7 @@ class SkinStudio:
         self.tab = "2d"
         self.yaw, self.pitch = 0.6, 0.25
         self._ev3, self._req3, self._last3 = threading.Event(), None, 0.0
+        self._render3d_id = 0
         self.frame3d_count = 0
         self.last_quality = None
         if self._mounted:
@@ -1615,14 +1616,23 @@ class SkinStudio:
         self._last3 = now
         cw, ch = self.cv3.winfo_width() - 4, self.cv3.winfo_height() - 4
         cap = (420, 315) if not force else (860, 620)
+        faces = len(self.m3["F"])
+        # Keep imported high-poly models responsive; static models still use the same path,
+        # and small models retain the existing crisp 860x620 release preview.
+        if faces > 150_000:
+            cap = (min(cap[0], 420), min(cap[1], 306))
+        elif faces > 50_000:
+            cap = (min(cap[0], 600), min(cap[1], 435))
         if self.settings.get("preview_quality") == "Low":
             cap = (320, 240)
         w, h = max(80, min(cw, cap[0])), max(60, min(ch, cap[1]))
-        self._req3 = (self._mesh_revision, self.m3, self._tex_color, self.yaw, self.pitch, w, h)
+        self._render3d_id += 1
+        self._req3 = (self._mesh_revision, self._render3d_id, self.m3, self._tex_color,
+                      self.yaw, self.pitch, w, h)
         self._ev3.set()
 
     def _worker3d(self):
-        small_key, small = None, None
+        small_key, small, small_array = None, None, None
         while self._alive:
             self._ev3.wait(0.5)
             if not self._alive:
@@ -1633,18 +1643,23 @@ class SkinStudio:
             req, self._req3 = self._req3, None
             if not req:
                 continue
-            revision, m3, tex, yaw, pitch, w, h = req
+            revision, render_id, m3, tex, yaw, pitch, w, h = req
             try:
                 if tex is None:
                     tex_rgb = Image.new("RGB", (64, 64), (150, 150, 155))
+                    tex_array = None
                 elif small_key is tex:
-                    tex_rgb = small
+                    tex_array = small_array
                 else:
                     flat = Image.new("RGB", tex.size, (40, 42, 48))
                     flat.paste(tex.convert("RGB"), mask=tex.getchannel("A"))
                     small_key, small = tex, flat.resize((512, 512), Image.BILINEAR)
-                    tex_rgb = small
-                self.q.put(("3d", revision, sk.render_3d(m3, tex_rgb, yaw, pitch, w, h, bg=(20, 21, 25))))
+                    tex_array = sk.np.asarray(small, dtype=sk.np.float32)
+                    small_array = tex_array
+                if tex is None:
+                    tex_array = sk.np.asarray(tex_rgb, dtype=sk.np.float32)
+                self.q.put(("3d", revision, render_id,
+                            sk.render_3d(m3, tex_array, yaw, pitch, w, h, bg=(20, 21, 25))))
             except Exception as e:
                 self.q.put(("status", f"3D preview error: {e}"))
 
@@ -1656,7 +1671,7 @@ class SkinStudio:
         self._imgs["3d"] = ph
         c.create_image(c.winfo_width() // 2, c.winfo_height() // 2, image=ph)
         c.create_text(self.S(10), self.S(10), anchor="nw", fill=MUTED, font=self.F(9),
-                      text="Drag to orbit. Base color only, approximate shading.")
+                      text=f"Drag to orbit · {len(self.m3['F']):,} faces · base color preview · approximate shading")
 
     # ------------------------------------------------------------ wear + export
     def on_wear(self):
@@ -1908,8 +1923,8 @@ class SkinStudio:
                     self.workshop_button.configure(text="Download Workshop models", state="normal")
                     self._status(f"Workshop download failed: {msg[1]}")
                 elif k == "3d":
-                    if msg[1] == self._mesh_revision:
-                        self._on_3d(msg[2])
+                    if msg[1] == self._mesh_revision and msg[2] == self._render3d_id:
+                        self._on_3d(msg[3])
                 elif k == "export":
                     self.last_export = msg[1]
                     self._show_export(msg[1])

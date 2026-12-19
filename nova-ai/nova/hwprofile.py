@@ -93,12 +93,13 @@ OVERRIDABLE = {
     "vae_tiling": bool, "attention_slicing": bool, "tiny_vae": bool, "video_model": str, "video_size": int,
     "video_seconds": float, "video_fps": int, "video_steps": int, "i2v_model": str, "backend": str,
     "output_dir": str, "idle_unload_minutes": int, "free_llm_vram": bool, "polite": bool, "blender_timeout": int,
-    "triposr_dir": str, "scorer": str, "ltx_steps": int,
+    "triposr_dir": str, "scorer": str, "ltx_steps": int, "torch_compile": bool, "vae_slicing": bool,
 }
 CHOICES = {"dtype": ("float32", "float16", "bfloat16"), "offload": ("none", "model", "sequential"),
            "backend": ("auto", "cuda", "rocm", "directml", "xpu", "mps", "cpu"), "scorer": ("heuristic", "clip", "first")}
 GENERAL_DEFAULTS = {"backend": "auto", "output_dir": "", "idle_unload_minutes": 10, "free_llm_vram": True,
-                    "polite": True, "blender_timeout": 180, "triposr_dir": "", "scorer": "heuristic", "ltx_steps": 30}
+                    "polite": True, "blender_timeout": 180, "triposr_dir": "", "scorer": "heuristic", "ltx_steps": 30,
+                    "torch_compile": False}
 
 _cache = {}
 
@@ -609,6 +610,8 @@ def get_profile(cfg=None, hw=None):
         out["dtype"] = "float32"  # half precision on CPU is slow or unsupported
     if name == "mid" and 0 < usable_vram(hw) < 9.5 and "offload" not in (s.get("overrides") or {}):
         out["offload"] = "model"  # 8 GB cards: keep only the running model on the GPU
+    if 0 < usable_vram(hw) < 12 and "vae_tiling" not in (s.get("overrides") or {}):
+        out["vae_tiling"] = True  # big decodes spill VRAM on 8-12 GB cards; tiling costs almost nothing
     if be["backend"] == "directml" and out["offload"] != "none":
         out["offload"] = "none"  # accelerate's CPU offload hooks expect cuda/xpu/mps devices
     out.update(name=name, auto_profile=auto, pinned=pinned, backend=be["backend"], device=be["device"],

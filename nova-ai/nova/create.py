@@ -19,6 +19,7 @@ FL Studio is running. It combines published techniques; it is not a new model.
 Heavy libraries (torch, diffusers) are imported only when generating. Without them every command explains how to
 enable it instead of failing.
 """
+import contextlib
 import gc
 import json
 import math
@@ -412,7 +413,7 @@ def _clip_scores(images, prompt):
         name = "openai/clip-vit-base-patch32"
         model = CLIPModel.from_pretrained(name, local_files_only=True)
         proc = CLIPProcessor.from_pretrained(name, local_files_only=True)
-        with torch.no_grad():
+        with _infer():
             inp = proc(text=[prompt], images=images, return_tensors="pt", padding=True)
             return model(**inp).logits_per_image[:, 0].tolist()
     except Exception:
@@ -439,6 +440,26 @@ def _torch():
     return torch
 
 
+def _infer():
+    """torch.inference_mode() (faster than no_grad: no autograd bookkeeping), or a no-op when torch lacks it."""
+    t = sys.modules.get("torch")
+    for name in ("inference_mode", "no_grad"):
+        f = getattr(t, name, None)
+        if f is not None:
+            return f()
+    return contextlib.nullcontext()
+
+
+def _bf16_ok(prof):
+    """bfloat16 is only worth it where the GPU runs it natively (Ampere+ on CUDA; ROCm and XPU do)."""
+    if prof.get("backend") == "cuda":
+        try:
+            return bool(_torch().cuda.is_bf16_supported())
+        except Exception:
+            return False
+    return prof.get("backend") in ("rocm", "xpu")
+
+
 class Engine:
     """Keeps pipelines loaded between runs (loading is the slow part), caches prompt embeddings, and unloads
     everything after `idle_unload_minutes` without use. Not run on a real GPU yet (none on the build machine)."""
@@ -459,8 +480,8 @@ class Engine:
     def dtype(self, prof, family=None):
         torch = _torch()
         name = prof["dtype"]
-        if family == "flux" and name == "float16" and prof["backend"] in ("cuda", "rocm", "xpu"):
-            name = "bfloat16"  # FLUX is published in bf16
+        if family == "flux" and name == "float16" and prof["backend"] in ("cuda", "rocm", "xpu") and _bf16_ok(prof):
+            name = "bfloat16"  # FLUX is published in bf16; older GPUs without native bf16 stay on fp16
         return {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[name]
 
     def _place(self, pipe, prof):
@@ -475,6 +496,34 @@ class Engine:
         if prof.get("attention_slicing"):
             try:
                 pipe.enable_attention_slicing()
+            except Exception:
+                pass
+        if prof.get("vae_slicing", prof.get("device") != "cpu" and 0 < (prof.get("vram_gb") or 0) < 12):
+            try:
+                pipe.vae.enable_slicing()  # decode batches one image at a time on small cards
+            except Exception:
+                pass
+        if prof.get("device") == "cuda" and off == "none":
+            self._speedups(pipe, prof)
+
+    def _speedups(self, pipe, prof):
+        """Optional, vendor-neutral-safe speedups for fixed-shape CUDA/ROCm runs. Each is guarded; none is required.
+        torch.compile stays OFF unless the user turns on the `torch_compile` setting (first run is slower)."""
+        torch = _torch()
+        try:
+            torch.backends.cudnn.benchmark = True  # shapes are fixed per run, so autotuning pays off
+        except Exception:
+            pass
+        net = getattr(pipe, "unet", None)
+        if net is not None:
+            try:
+                net.to(memory_format=torch.channels_last)  # faster convs on tensor cores
+            except Exception:
+                pass
+        if prof.get("torch_compile"):
+            tgt = "unet" if net is not None else "transformer"
+            try:
+                setattr(pipe, tgt, torch.compile(getattr(pipe, tgt), mode="max-autotune-no-cudagraphs"))
             except Exception:
                 pass
 
@@ -494,6 +543,9 @@ class Engine:
 
     def unload(self):
         with self._lock:
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
             n = len(self.pipes)
             self.pipes.clear()
             self.embeds.clear()
@@ -510,6 +562,10 @@ class Engine:
 
     def image_pipes(self, key, prof):
         with self._lock:
+            self.last_used = time.time()  # a long run must not be unloaded under it by the idle timer
+            if self._timer is not None:
+                self._timer.cancel()
+                self._timer = None
             if key in self.pipes:
                 return self.pipes[key]
             self.unload()  # one generator at a time keeps VRAM free
@@ -574,7 +630,7 @@ class Engine:
 
     def _decode(self, vae, latents, pipe):
         torch = _torch()
-        with torch.no_grad():
+        with _infer():
             up = vae.dtype == torch.float16 and getattr(vae.config, "force_upcast", False)
             if up:
                 vae.to(torch.float32)  # the SDXL VAE overflows in fp16
@@ -608,8 +664,10 @@ class Engine:
         kw = self._embeds(key, pipe, spec, prompt)
         gens = [torch.Generator("cpu").manual_seed(int(s)) for s in seeds]  # CPU seeds: same image on any GPU
         latent_mode = spec["family"] in ("sd", "sdxl")
-        out = pipe(**kw, num_images_per_prompt=len(seeds), width=size[0], height=size[1], num_inference_steps=steps,
-                   guidance_scale=spec["guidance"], generator=gens, output_type="latent" if latent_mode else "pil")
+        with _infer():
+            out = pipe(**kw, num_images_per_prompt=len(seeds), width=size[0], height=size[1],
+                       num_inference_steps=steps, guidance_scale=spec["guidance"], generator=gens,
+                       output_type="latent" if latent_mode else "pil")
         res = []
         if latent_mode:
             lat = out.images
@@ -640,8 +698,10 @@ class Engine:
         self._activate(p, "i2i", prof)
         kw = self._embeds(key, p["t2i"], spec, prompt)
         extra = {"width": image.width, "height": image.height} if spec["family"] == "flux" else {}
-        out = pipe(**kw, image=image, strength=strength, num_inference_steps=steps, guidance_scale=spec["guidance"],
-                   generator=torch.Generator("cpu").manual_seed(int(seed)), **extra)
+        with _infer():
+            out = pipe(**kw, image=image, strength=strength, num_inference_steps=steps,
+                       guidance_scale=spec["guidance"], generator=torch.Generator("cpu").manual_seed(int(seed)),
+                       **extra)
         flags = getattr(out, "nsfw_content_detected", None) or [False]
         self._touch(prof)
         return out.images[0], bool(flags[0])

@@ -29,7 +29,7 @@ def chat(service, prompt):
     return "".join(event["text"] for event in events if event["type"] == "token")
 
 
-def test_local_research_cites_indexed_markdown_without_reopening_source(service, tmp_path):
+def test_local_research_cites_indexed_markdown_and_text_without_reopening_source(service, tmp_path):
     private = tmp_path / "private"
     service.store.replace_file_chunks(str(private / "Video.md"), 1, [
         "# Rendering\n\nChoose NVENC encoding for the GPU preset.",
@@ -46,11 +46,12 @@ def test_local_research_cites_indexed_markdown_without_reopening_source(service,
     assert "Quickstart.MARKDOWN" in answer
     assert "section NVENC troubleshooting" in answer
     assert "Choose NVENC encoding" in answer
-    assert "Notes.txt" not in answer
+    assert "Notes.txt" in answer
+    assert "NVENC secret TXT text" in answer
     assert str(private) not in answer
 
 
 def test_local_research_usage_and_no_match_stay_offline(service):
     assert "Usage: `/research local" in chat(service, "/research local")
-    assert "No matching Markdown passages" in chat(service, "/research local NVENC")
+    assert "No matching note passages" in chat(service, "/research local NVENC")
     assert "current profile" in powertools.run("research", "local NVENC")["text"]

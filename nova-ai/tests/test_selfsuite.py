@@ -194,7 +194,9 @@ class WebmindTests(unittest.TestCase):
         webmind.learn_cycle(force=True, opener=Opener())
         snap = webmind.snapshot()
         self.assertEqual(snap["subyous"]["Focus"]["learned"], 2)  # topic + 1 related page
-        txt = open(os.path.join(os.environ["NOVA_HOME"], "blackhole", "inbox", "web", "Auto-Tune.txt")).read()
+        inbox = os.path.join(os.environ["NOVA_HOME"], "blackhole", "inbox", "web")
+        name = next(n for n in os.listdir(inbox) if n.startswith("Auto-Tune") and n.endswith(".txt"))
+        txt = open(os.path.join(inbox, name), encoding="utf-8").read()
         self.assertTrue(txt.startswith("UNTRUSTED WEB REFERENCE"))
         self.assertIn("off", webmind.run("learnweb", "off")["text"].lower())  # preview only
         self.assertTrue(webmind.run("learnweb", "off")["needs_confirm"])

@@ -134,7 +134,12 @@ def output_stem(description, now=None):
 
 
 def find_blender():
-    """Path to blender(.exe) or None. Mirrors powertools._find_tool plus the usual Windows install folders."""
+    """Path to Blender, honoring an explicit portable/custom install before auto-discovery."""
+    configured = os.environ.get("KAIYOU_BLENDER_PATH", "").strip().strip('"')
+    if configured:
+        candidate = os.path.join(configured, "blender.exe") if os.path.isdir(configured) else configured
+        if os.path.isfile(candidate):
+            return candidate
     try:
         from .powertools import _find_tool
         hit = _find_tool("blender")

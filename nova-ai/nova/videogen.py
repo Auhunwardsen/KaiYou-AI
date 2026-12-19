@@ -35,6 +35,7 @@ import json
 import os
 import re
 import shutil
+import sys
 import tempfile
 import time
 
@@ -264,6 +265,12 @@ def _default_pipeline_factory(model, prof, progress):
     import diffusers
     dev = prof.get("device", "cpu")
     dtype = {"float16": torch.float16, "bfloat16": torch.bfloat16}.get(prof.get("dtype"), torch.float32)
+    if dtype == torch.bfloat16 and dev == "cuda":
+        try:
+            if not torch.cuda.is_bf16_supported():
+                dtype = torch.float16  # pre-Ampere NVIDIA has no native bf16
+        except Exception:
+            pass
     repo = HF_REPOS[model]
     if model == "ltx-video":
         i2v = diffusers.LTXImageToVideoPipeline.from_pretrained(repo, torch_dtype=dtype)
@@ -277,10 +284,19 @@ def _default_pipeline_factory(model, prof, progress):
             p.enable_model_cpu_offload()
         elif prof.get("offload") == "sequential" and dev == "cuda":
             p.enable_sequential_cpu_offload()
-        elif dev != "directml":
+        elif dev == "directml":
+            try:
+                import torch_directml
+                p.to(torch_directml.device())
+            except Exception:
+                pass  # stays on CPU rather than failing
+        else:
             p.to(dev)
-        if prof.get("vae_tiling") and hasattr(p, "vae") and hasattr(p.vae, "enable_tiling"):
+        if hasattr(p, "vae") and hasattr(p.vae, "enable_tiling") and (
+                prof.get("vae_tiling") or 0 < (prof.get("vram_gb") or 0) < 16):
             p.vae.enable_tiling()
+        if hasattr(p, "vae") and hasattr(p.vae, "enable_slicing") and 0 < (prof.get("vram_gb") or 0) < 12:
+            p.vae.enable_slicing()
 
     def run(image, prompt, width, height, frames, fps, steps, seed):
         gen = torch.Generator(device="cpu").manual_seed(int(seed))
@@ -290,9 +306,36 @@ def _default_pipeline_factory(model, prof, progress):
         if image is not None:
             from PIL import Image
             kw["image"] = Image.open(image).convert("RGB").resize((width, height))
-        out = pipes[image is not None](**kw)
+        with torch.inference_mode():
+            out = pipes[image is not None](**kw)
         return list(out.frames[0])
     return run
+
+
+def _release_gpu():
+    """Free pipeline memory after a run: the factory's closure is gone, so collect and empty the GPU caches.
+    Only touches torch when it is already imported (a motion-only run never loads it)."""
+    import gc
+    gc.collect()
+    torch = sys.modules.get("torch")
+    for mod in ("cuda", "xpu", "mps") if torch is not None else ():
+        try:
+            m = getattr(torch, mod, None)
+            if m is not None and m.is_available():
+                m.empty_cache()
+        except Exception:
+            pass
+
+
+def _free_image_engine():
+    """Drop the image pipelines (if any are loaded) so a video model gets the VRAM."""
+    create = sys.modules.get("nova.create")
+    eng = getattr(create, "_ENGINE", [None])[0] if create else None
+    if eng is not None:
+        try:
+            eng.unload()
+        except Exception:
+            pass
 
 
 def _frames_to_video(frames, out, fps, interp_to=None):
@@ -385,6 +428,8 @@ def generate_video(prompt_or_image, seconds=None, fps=None, size=None, seed=None
         steps = int(prof.get("ltx_steps") or steps or 30)
     gen_fps = min(fps, 24)
     try:
+        if pipeline_factory is None:
+            _free_image_engine()
         say(f"Loading {engine}...\n")
         run_fn = fac(engine, prof, say)
         say("Generating frames...\n")
@@ -405,6 +450,10 @@ def generate_video(prompt_or_image, seconds=None, fps=None, size=None, seed=None
                 sc = _write_sidecar(out, meta)
                 return _result(True, f"Video ready via fallback ({e}): `{out}`", path=out, sidecar=sc)
         return _result(False, f"Video generation failed: {e}", error=str(e))
+    finally:
+        run_fn = None  # drop the pipelines, then give the VRAM back (otherwise it stays held until exit)
+        if pipeline_factory is None:
+            _release_gpu()
     meta["steps"] = steps
     sc = _write_sidecar(out, meta)
     return _result(True, f"Video ready ({seconds:g}s, {fps} fps, {engine}): `{out}`", path=out, sidecar=sc)

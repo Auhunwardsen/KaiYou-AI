@@ -24,6 +24,13 @@ class Cancelled(Exception):
     """Raised inside a stream when stop() was requested."""
 
 
+class ToolCalls(list):
+    """Yielded by chat_stream(tools=...) when the model asks for tools.
+
+    Items are Ollama tool calls: {"function": {"name": str, "arguments": dict}}.
+    """
+
+
 class LLM:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -94,8 +101,11 @@ class LLM:
         return name in names or f"{name}:latest" in names
 
     # -- generation ---------------------------------------------------
-    def chat_stream(self, messages, model=None, options=None, cancel=None):
-        """Yield text pieces as Ollama produces them. `cancel` is a threading.Event."""
+    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None):
+        """Yield text pieces as Ollama produces them. `cancel` is a threading.Event.
+
+        With `tools` (Ollama function schemas) a ToolCalls object may also be yielded.
+        """
         payload = {
             "model": model or self.cfg.active_model(),
             "messages": messages,
@@ -103,10 +113,13 @@ class LLM:
             "keep_alive": self.cfg.get("keep_alive"),
             "options": self._options(options),
         }
+        if tools:
+            payload["tools"] = tools
         resp = self._open("/api/chat", payload, timeout=600)
         with self._lock:
             self._active.add(resp)
         try:
+            completed = False
             for raw in resp:
                 if cancel is not None and cancel.is_set():
                     raise Cancelled()
@@ -119,11 +132,19 @@ class LLM:
                     continue
                 if obj.get("error"):
                     raise OllamaError(obj["error"])
-                piece = (obj.get("message") or {}).get("content", "")
+                message = obj.get("message") or {}
+                piece = message.get("content", "")
                 if piece:
                     yield piece
+                if tools and message.get("tool_calls"):
+                    yield ToolCalls(c for c in message["tool_calls"] if isinstance(c, dict))
                 if obj.get("done"):
+                    completed = True
                     break
+            if not completed:
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled()
+                raise OllamaError("Ollama stream ended before the answer was complete.")
         except (OSError, ValueError, AttributeError):
             # Socket shut down by cancel(), or connection dropped.
             if cancel is not None and cancel.is_set():
@@ -152,7 +173,9 @@ class LLM:
             except Exception:
                 pass
 
-    def chat(self, messages, model=None, format=None, options=None, timeout=600) -> str:
+    def chat(self, messages, model=None, format=None, options=None, timeout=600, tools=None):
+        """Return the answer text. With `tools`, return the whole message dict
+        ({"content", "tool_calls", ...}) so callers can see tool calls."""
         payload = {
             "model": model or self.cfg.active_model(),
             "messages": messages,
@@ -162,9 +185,13 @@ class LLM:
         }
         if format:
             payload["format"] = format
+        if tools:
+            payload["tools"] = tools
         data = self._json("/api/chat", payload, timeout=timeout)
         if data.get("error"):
             raise OllamaError(data["error"])
+        if tools:
+            return data.get("message") or {}
         return (data.get("message") or {}).get("content", "")
 
     def embed(self, texts, model=None) -> list:

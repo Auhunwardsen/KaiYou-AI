@@ -97,7 +97,7 @@ def wait_for(fn, timeout=8):
 # ---------------------------------------------------------------- tests
 def test_status_and_commands():
     st = S["svc"].status()
-    assert st["ok"] and st["ollama"] and st["model"] == "llama3.1:8b"
+    assert st["ok"] and st["ollama"] and st["model"] == "qwen3.5:9b"
     for k in ("memory", "idea", "note", "todo", "chunks"):
         assert k in st["counts"]
     assert "alerts" in st and "working_on" in st
@@ -158,9 +158,9 @@ def test_tools_and_misc_commands():
     assert "Couldn't" in run("/calc __import__('os')")
     assert "KaiYou commands" in run("/help")
     assert "Unknown command" in run("/remembr x") and "/remember" in run("/remembr x")
-    assert "llama3.1:8b" in run("/model")
+    assert "qwen3.5:9b" in run("/model")
     assert "Lite mode **on**" in run("/lite")
-    assert S["svc"].status()["model"] == "llama3.2:3b"
+    assert S["svc"].status()["model"] == "qwen3.5:4b"
     assert "off" in run("/lite")
     assert run("/unload")
     assert "KaiYou stats" in run("/stats")

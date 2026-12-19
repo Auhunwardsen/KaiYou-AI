@@ -10,6 +10,12 @@ MAX_POINT = 350
 MAX_LABEL = 120
 MAX_POINTS = 5
 MAX_CARDS = 3
+MAX_TOPICS_DEEP = 1_024
+MAX_LINE_DEEP = 4_096
+MAX_PARAGRAPH_DEEP = 4_096
+MAX_POINT_DEEP = 500
+MAX_POINTS_DEEP = 12
+MAX_CARDS_DEEP = 6
 
 _HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)\s*$")
 _UNDERLINE = re.compile(r"^ {0,3}(=+|-+)[ \t]*$")
@@ -28,13 +34,13 @@ def _limited(text, size):
     return text if len(text) <= size else text[:size - 1].rstrip() + "…"
 
 
-def _lines(text):
+def _lines(text, max_line=MAX_LINE):
     """Yield bounded lines without constructing a copy of the document."""
     start = 0
     while start < len(text):
         newline = text.find("\n", start)
         end = len(text) if newline < 0 else newline
-        yield text[start:min(end, start + MAX_LINE)].rstrip("\r")
+        yield text[start:min(end, start + max_line)].rstrip("\r")
         start = end + 1
 
 
@@ -57,8 +63,14 @@ def _cloze(point):
             "answer": term[0], "evidence": point}
 
 
-def topics(text, title):
+def topics(text, title, deep=False):
     """Return heading breadcrumbs, excerpt points, and source-backed recall cards."""
+    max_topics = MAX_TOPICS_DEEP if deep else MAX_TOPICS
+    max_line = MAX_LINE_DEEP if deep else MAX_LINE
+    max_paragraph = MAX_PARAGRAPH_DEEP if deep else MAX_PARAGRAPH
+    max_point = MAX_POINT_DEEP if deep else MAX_POINT
+    max_points = MAX_POINTS_DEEP if deep else MAX_POINTS
+    max_cards = MAX_CARDS_DEEP if deep else MAX_CARDS
     result, headings = [], []
     label = _limited(title.strip() or "Untitled", MAX_LABEL)
     points, cards, paragraph = [], [], ""
@@ -66,12 +78,12 @@ def topics(text, title):
     fence = None
 
     def add_points(content):
-        if not content or len(points) >= MAX_POINTS:
+        if not content or len(points) >= max_points:
             return
         for sentence in _SENTENCES.split(_prose(content)):
-            if len(points) == MAX_POINTS:
+            if len(points) == max_points:
                 break
-            point = _limited(sentence, MAX_POINT)
+            point = _limited(sentence, max_point)
             if len(point.split()) >= 3 and point not in points:
                 points.append(point)
 
@@ -80,7 +92,7 @@ def topics(text, title):
         if not points and not cards:
             return
         for point in points:
-            if len(cards) == MAX_CARDS:
+            if len(cards) == max_cards:
                 break
             card = _cloze(point)
             if card and all(card["answer"].casefold() != old["answer"].casefold() for old in cards):
@@ -88,7 +100,7 @@ def topics(text, title):
         result.append({"title": " > ".join(name for _, name in headings) or label,
                        "points": points, "cards": cards})
 
-    for line in _lines(text):
+    for line in _lines(text, max_line):
         marker = _FENCE.match(line)
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
@@ -112,7 +124,7 @@ def topics(text, title):
                 depth, name = (1 if underline[1].startswith("=") else 2), paragraph
                 paragraph = ""
             finish_topic()
-            if len(result) >= MAX_TOPICS:
+            if len(result) >= max_topics:
                 return result
             name = re.sub(r"^/learn(?:\s+|$)", "", _prose(name), flags=re.I)
             while headings and headings[-1][0] >= depth:
@@ -133,7 +145,7 @@ def topics(text, title):
             if pair[1].upper() == "Q":
                 question = content
             else:
-                if question and content and len(cards) < MAX_CARDS:
+                if question and content and len(cards) < max_cards:
                     cards.append({"question": question, "answer": content,
                                   "evidence": f"Q: {question}\nA: {content}"})
                 question = None
@@ -146,8 +158,8 @@ def topics(text, title):
                     add_points(stripped)
         else:
             question = None
-            if len(paragraph) < MAX_PARAGRAPH:
-                paragraph = (paragraph + " " + stripped).strip()[:MAX_PARAGRAPH]
+            if len(paragraph) < max_paragraph:
+                paragraph = (paragraph + " " + stripped).strip()[:max_paragraph]
 
     finish_topic()
     return result

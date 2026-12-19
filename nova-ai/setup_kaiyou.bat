@@ -124,11 +124,12 @@ if errorlevel 1 (
 )
 
 echo.
-echo Downloading the AI models (one time, ~5 GB). This can take a while...
-"%OLLAMA%" pull llama3.1:8b
+echo Downloading the AI models (one time, ~7 GB). This can take a while...
+"%OLLAMA%" pull qwen3.5:9b
 "%OLLAMA%" pull nomic-embed-text
-choice /C YN /M "Also get the small 'lite' model (2 GB, for use while FL Studio is open)"
-if not errorlevel 2 "%OLLAMA%" pull llama3.2:3b
+choice /C YN /M "Also get the small 'lite' model (about 3 GB, for use while FL Studio is open)"
+if not errorlevel 2 "%OLLAMA%" pull qwen3.5:4b
+echo [i] In KaiYou type /model setup yes to size the model and context to your GPU (32K context on 10 GB cards).
 
 REM ---------- 5. Shortcuts ----------
 echo.

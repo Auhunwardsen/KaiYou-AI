@@ -17,8 +17,8 @@ import zipfile
 from array import array
 from collections import OrderedDict, deque
 
-from . import preferences
-from .llm import Cancelled, OllamaError
+from . import agent_tools, preferences
+from .llm import Cancelled, OllamaError, ToolCalls
 
 log = logging.getLogger("nova")
 
@@ -144,12 +144,14 @@ class Brain:
         self._act_lock = threading.Lock()
         self._queue = []                   # pending exchanges for the learner
         self._qlock = threading.Lock()
+        self._no_tools = set()             # models that rejected tool calling this session
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._processing = False
         self._ingest_lock = threading.Lock()
         self.job = None                    # current knowledge-ingest progress dict
-        self.delay = LEARN_DELAY
+        self.delay = float(os.environ.get("NOVA_LEARN_DELAY", LEARN_DELAY))
+        self.idle_after = float(os.environ.get("NOVA_IDLE_AFTER", IDLE_AFTER))
         self.idle_hooks = []               # callables run in the idle cycle (plugins, maintenance)
         self.activity = deque(maxlen=300)  # {"time","source","text"} newest last
         self._step = None                  # what the background worker is doing right now
@@ -322,6 +324,14 @@ class Brain:
         parts = [f"You are {name}, the user's personal AI assistant running privately on their own PC.",
                  self.cfg.get("personality").strip(),
                  f"Current date/time: {_now_str()}."]
+        try:
+            from . import inner_prompt
+            inner = inner_prompt.render(self.cfg)
+        except Exception:
+            log.exception("inner prompt unreadable")
+            inner = ""
+        if inner:
+            parts.append(inner)
         profile = self.store.kv_get("profile")
         if profile:
             parts.append("About the user:\n" + profile)
@@ -390,7 +400,7 @@ class Brain:
             msgs, used = self.build_messages(conv_id, text, exclude_mid)
             streamed = False
             try:
-                for piece in self.llm.chat_stream(msgs, cancel=cancel):
+                for piece in self._stream_answer(msgs, cancel):
                     streamed = streamed or bool(piece)
                     yield piece
             except OllamaError as error:
@@ -406,6 +416,53 @@ class Brain:
                 self.store.touch_items(used)
         finally:
             self._end()
+
+    def _stream_answer(self, msgs, cancel):
+        """Plain streaming, or a bounded tool-calling loop when `agent_tools` is on."""
+        model = self._model_name()
+        if not self.cfg.get("agent_tools", True) or model in self._no_tools:
+            yield from self.llm.chat_stream(msgs, cancel=cancel)
+            return
+        tools = agent_tools.tool_schemas()
+        msgs = list(msgs)
+        for rnd in range(agent_tools.MAX_TOOL_ROUNDS + 1):
+            if cancel is not None and cancel.is_set():
+                raise Cancelled()
+            offer = tools if rnd < agent_tools.MAX_TOOL_ROUNDS else None  # last round: answer, no more tools
+            text, calls = [], []
+            try:
+                for piece in self.llm.chat_stream(msgs, cancel=cancel, **({"tools": offer} if offer else {})):
+                    if isinstance(piece, ToolCalls):
+                        calls = list(piece)
+                    else:
+                        text.append(piece)
+                        yield piece
+            except OllamaError as error:
+                if rnd == 0 and not text and self._tools_unsupported(error):
+                    self._no_tools.add(model)
+                    yield from self.llm.chat_stream(msgs, cancel=cancel)
+                    return
+                raise
+            if not calls:
+                return
+            msgs.append({"role": "assistant", "content": "".join(text), "tool_calls": calls})
+            for call in calls:
+                if cancel is not None and cancel.is_set():
+                    raise Cancelled()
+                name, args = agent_tools.parse_call(call)
+                self.log_activity("tools", f"Tool call: {name}({_clip(json.dumps(args, ensure_ascii=False), 120)})")
+                msgs.append({"role": "tool", "tool_name": name, "content": agent_tools.run_tool(self, name, args)})
+
+    def _model_name(self):
+        try:
+            return self.cfg.active_model()
+        except Exception:
+            return str(self.cfg.get("model", "") or "")
+
+    @staticmethod
+    def _tools_unsupported(error):
+        msg = str(error).lower()
+        return "tools" in msg and ("support" in msg or "400" in msg)
 
     def offline_answer(self, question):
         """Look up local sources without a model, or return empty if there is no match."""
@@ -533,7 +590,7 @@ class Brain:
         from . import polite
         polite.background_thread(True)  # learning never competes with games/FL Studio for CPU or disk
         while not self._stop.is_set():
-            woke = self._wake.wait(timeout=IDLE_AFTER)
+            woke = self._wake.wait(timeout=self.idle_after)
             self._wake.clear()
             if self._stop.is_set():
                 break
@@ -559,12 +616,12 @@ class Brain:
                 finally:
                     self._processing = False
                     self._step = None
-            if self._idle_for() >= IDLE_AFTER:
+            if self._idle_for() >= self.idle_after:
                 self._idle_cycle()
 
     # ------------------------------------------------------------ idle learning
     def _idle_ok(self):
-        if self._stop.is_set() or self._idle_for() < IDLE_AFTER:
+        if self._stop.is_set() or self._idle_for() < self.idle_after:
             return False
         from . import polite
         ok, why = polite.ok_to_work()
@@ -572,9 +629,11 @@ class Brain:
             if getattr(self, "_last_wait_reason", None) != why:
                 self._last_wait_reason = why
                 self.log_activity("polite", f"Idle learning paused: {why}")
+                self._polite_unload(why)
             self._step = None
             return False
         self._last_wait_reason = None
+        self._politely_unloaded = False
         return True
 
     def _idle_llm_ok(self):
@@ -598,7 +657,8 @@ class Brain:
         steps = [("Rescanning watched folders", self._idle_rescan),
                  ("Merging duplicate memories", self._idle_consolidate),
                  ("Refreshing your profile", self._idle_profile),
-                 ("Reflecting on today's chats", self._idle_reflect)]
+                 ("Reflecting on today's chats", self._idle_reflect),
+                 ("Updating my inner prompt notes", self._idle_inner_prompt)]
         steps += [("Running background checks", h) for h in self.idle_hooks]
         for label, step in steps:
             if not self._idle_ok():
@@ -694,6 +754,40 @@ class Brain:
                           dedupe=True)
         if insights:
             self.log_activity("reflect", f"Saved {len(insights)} insight(s) from today's chats")
+
+    def _idle_inner_prompt(self):
+        """Once a day, when there are new learned signals: refresh the Self notes (revertible)."""
+        if not self.cfg.get("inner_prompt_self", True):
+            return
+        if time.time() - float(self.store.kv_get("idle_last:inner_prompt", "0")) < 86400:
+            return
+        marker = self.store.query("SELECT COALESCE(MAX(id), 0) FROM items WHERE kind IN ('correction','example','note')")
+        newest = int(marker[0][0]) if marker else 0
+        if newest <= int(self.store.kv_get("inner_prompt_seen", "0")) or not self._idle_llm_ok():
+            return
+        self.store.kv_set("idle_last:inner_prompt", time.time())
+        from . import inner_prompt
+        changed, notes = inner_prompt.self_revise(self.llm, self.store)
+        self.store.kv_set("inner_prompt_seen", newest)
+        if changed:
+            self.log_activity("learning", f"Updated my inner prompt self notes ({len(notes)} notes; /prompt revert undoes it)")
+
+    def _polite_unload(self, why):
+        """Free the chat model's VRAM once when a game or audio app needs the GPU while KaiYou is idle."""
+        if not self.cfg.get("polite_unload", True) or getattr(self, "_politely_unloaded", False):
+            return
+        if not any(w in (why or "").lower() for w in ("audio", "fullscreen", "game", "gpu")):
+            return
+        self._politely_unloaded = True
+
+        def _go():
+            try:
+                if self.llm.is_up(max_age=30):
+                    self.llm.unload(self.cfg.active_model())
+                    self.log_activity("polite", "Freed my model's VRAM for " + why)
+            except Exception:
+                pass
+        threading.Thread(target=_go, daemon=True).start()
 
     def _process_queue(self):
         touched = set()
@@ -857,8 +951,8 @@ class Brain:
                 if ext in TEXT_EXT or ext in DOC_EXT:
                     full = os.path.join(dirpath, fn)
                     try:
-                        from .markdown_import import EXTENSIONS, LIMIT
-                        if os.path.getsize(full) > (LIMIT if ext in EXTENSIONS else MAX_FILE_BYTES):
+                        from .markdown_import import EXTENSIONS
+                        if ext not in EXTENSIONS and os.path.getsize(full) > MAX_FILE_BYTES:
                             continue
                     except OSError:
                         continue
@@ -971,7 +1065,7 @@ class Brain:
                 "3. **3 concrete suggestions** for this week, specific to them.\nBe honest and brief.\n\n"
                 f"Profile: {profile}\n\nKey memories:\n" + "\n".join(f"- {m['text']}" for m in mems) +
                 "\n\nRecent ideas/todos:\n" + "\n".join(
-                    f"- [{i['kind']}{' ✓' if i['done'] else ''}] {i['text']}" for i in recent) +
+                    f"- [{i['kind']}{' done' if i['done'] else ''}] {i['text']}" for i in recent) +
                 "\n\nRecent chat topics: " + "; ".join(titles))
             msgs = [{"role": "system", "content": self.system_prompt(
                 {"memories": [], "examples": [], "corrections": [], "knowledge": []})},

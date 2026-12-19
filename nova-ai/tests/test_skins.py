@@ -411,12 +411,16 @@ class SkinEngineTests(unittest.TestCase):
         from PIL import Image
         mesh = S.parse_obj(self.obj)
         m3 = S.prepare_mesh3d(mesh)
+        self.assertEqual(m3["normals"].shape, (len(mesh["tris"]), 3))
         tex = Image.new("RGB", (64, 64), (255, 0, 0))
         img = S.render_3d(m3, tex, yaw=0.0, pitch=0.0, w=120, h=90)
         self.assertEqual(img.size, (120, 90))
         reds = sum(1 for p in px(img) if p[0] > 80 and p[1] < 40)
         self.assertGreater(reds, 500)
         self.assertEqual(img.getpixel((0, 0)), (20, 21, 25))
+        cached_texture = S.np.asarray(tex, dtype=S.np.float32)
+        cached = S.render_3d(m3, cached_texture, yaw=0.0, pitch=0.0, w=120, h=90)
+        self.assertEqual(list(cached.getdata()), list(img.getdata()))
 
 
 # -------------------------------------------------------------------- window smoke test (Tk + xvfb)

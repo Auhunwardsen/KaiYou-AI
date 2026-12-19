@@ -1899,7 +1899,7 @@ class NovaWindow:
 
         entry(1, "name", "Assistant name", s.get("name", "KaiYou"))
         box(2, "personality", "Personality", s.get("personality", ""), 3)
-        entry(3, "model", "Model", s.get("model", ""), "e.g. llama3.1:8b")
+        entry(3, "model", "Model", s.get("model", ""), "e.g. qwen3.5-9b-agent")
         entry(4, "lite_model", "Lite model", s.get("lite_model", ""), "small, fast model")
         lite = tk.BooleanVar(value=bool(s.get("lite")))
         tk.Checkbutton(top, text="Lite mode (smaller model, less RAM/VRAM)", variable=lite, bg=PANEL, fg=TEXT,

@@ -74,3 +74,18 @@ def test_large_inputs_have_bounded_output_and_keep_later_headings():
     assert len(outline) == MAX_TOPICS
     assert len(outline[0]["points"]) == MAX_POINTS
     assert len(outline[0]["cards"]) == MAX_CARDS
+
+
+def test_deep_mode_expands_source_backed_points_and_checks():
+    text = "# Oscillator\n" + "\n".join(
+        f"- At {i} kHz, the oscillator carries harmonic energy through the filter."
+        for i in range(1, 13)
+    )
+
+    [standard] = topics(text, "Audio notes")
+    [deep] = topics(text, "Audio notes", deep=True)
+
+    assert len(standard["points"]) == MAX_POINTS
+    assert len(standard["cards"]) == MAX_CARDS
+    assert len(deep["points"]) == 12
+    assert len(deep["cards"]) == 6

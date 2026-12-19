@@ -43,6 +43,24 @@ def test_archive_is_cached_without_extracting_member_paths(archive):
         valve_models.build("weapon_snip_awp")
 
 
+def test_recently_loaded_mesh_is_cached_without_sharing_mutable_geometry(archive, monkeypatch):
+    valve_models.install(archive)
+    original_parser = valve_models.skins.parse_obj
+    calls = []
+
+    def counted_parser(path):
+        calls.append(path)
+        return original_parser(path)
+
+    monkeypatch.setattr(valve_models.skins, "parse_obj", counted_parser)
+    first = valve_models.build("weapon_rif_ak47")
+    first["v"].clear()
+    second = valve_models.build("weapon_rif_ak47")
+
+    assert len(calls) == 1
+    assert second["v"] == [(-1, 0, 0), (1, 0, 0), (1, 1, 0)]
+
+
 def test_invalid_archive_preserves_existing_cache(archive, tmp_path):
     catalog = valve_models.install(archive)
     invalid = tmp_path / "invalid.zip"

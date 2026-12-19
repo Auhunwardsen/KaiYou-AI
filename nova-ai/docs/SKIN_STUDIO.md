@@ -56,7 +56,13 @@ the file naming pattern.
 Layer rendering runs on a worker thread. While you drag a slider or a layer, a half-resolution draft renders;
 when you let go (or pause for 400 ms) the full preview resolution renders. Full texture size is only used on
 export (also on a worker thread). Rendered layers are cached, so opacity or blend tweaks are instant. The 3D view
-renders only while you orbit (at most ~15 fps, smaller frames) and once when you let go.
+renders only while you orbit (at most ~15 fps, smaller frames) and once when you let go. It caches the converted
+texture and mesh face normals, ignores fully offscreen faces before pixel rasterization, and discards obsolete
+orbit frames. Large imported meshes automatically use a smaller viewport frame; the face count is shown in the
+preview. For high-detail modeling, use Blender rather than treating this fast texture-alignment preview as a
+full 3D editor. KaiYou's `/model3d` and `/blender render` workflows use the mainstream Blender application
+headlessly. To select a portable/custom Blender install, set `KAIYOU_BLENDER_PATH` to its `blender.exe` or the
+folder containing it before launching KaiYou; normal PATH and installed-app discovery remain as fallbacks.
 
 ## Commands
 `/skin new <name> [1024|2048|4096]`, `/skin camo <name> [seed]`, `/skin list`, `/skin export <name> [style]`,

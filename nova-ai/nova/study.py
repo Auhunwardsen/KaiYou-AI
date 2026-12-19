@@ -26,7 +26,7 @@ def run(store, args, session="panel"):
     with store.lock:
         books = store.query("SELECT path, watching FROM study ORDER BY path")
         if not books:
-            return "Import a Markdown file under Knowledge or run /learn followed by its path."
+            return "Import Markdown or text notes under Knowledge, or run /learn followed by a file path."
         if op == "books":
             start = max(0, page_number(value)-1)*20
             rows = [f"{i}. {p}" + (" (watching)" if watched else "")

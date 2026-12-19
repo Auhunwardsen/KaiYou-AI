@@ -6,7 +6,12 @@ import sys
 
 root = Path(__file__).resolve().parent
 portable = "--portable" in sys.argv
-out = root.parent / ("KaiYou Suite 1.3.0 - Windows Portable.zip" if portable else "KaiYou Suite 1.3.0 - Live Handoff.zip")
+candidate = "--candidate" in sys.argv
+out_dir = root.parent / "release-candidates" if candidate else root.parent
+out_dir.mkdir(parents=True, exist_ok=True)
+suffix = " - Candidate" if candidate else ""
+out = out_dir / (f"KaiYou Suite 1.3.0 - Windows Portable{suffix}.zip" if portable
+                 else f"KaiYou Suite 1.3.0 - Live Handoff{suffix}.zip")
 files = {}
 for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
     if not path.name.startswith("~"):

@@ -6,7 +6,8 @@
     CPU scheduling, disk I/O and memory priority. Only worker threads use it; the window stays snappy.
   * ok_to_work(): False while a game/video is fullscreen or Windows is in "busy"/presentation mode
     (SHQueryUserNotificationState), while FL Studio or another audio app is open (no risk of audio crackles),
-    while the CPU is busy (> 40% over a short sample), or while on battery.
+    while the CPU is busy (> 40% over a short sample), while another program keeps the GPU busy (> 70%, read
+    from nvidia-smi when present), or while on battery.
   * Every reason is reported so the Activity tab can say why KaiYou is waiting.
 """
 import ctypes
@@ -26,7 +27,10 @@ BUSY_STATES = {1, 2, 3, 4, 6}
 AUDIO_APPS = {"fl64.exe", "fl.exe", "ableton live 12 suite.exe", "ableton live 11 suite.exe", "reaper.exe",
               "studio one.exe", "cubase13.exe", "bitwig studio.exe", "obs64.exe"}
 CPU_BUSY = 40.0
+GPU_BUSY = 70.0  # another program is using the GPU this much (a game window, a render): leave it alone
 _cache = {"t": 0.0, "val": (True, "ok")}
+_gpu_cache = {"t": 0.0, "val": None}
+_audio_cache = {"t": 0.0, "val": None}
 
 
 def background_thread(on=True):
@@ -110,24 +114,64 @@ def on_battery():
 
 
 def running_audio_app():
+    """Name of an open audio/DAW program, or None. Uses psutil when installed (no subprocess); otherwise tasklist.
+    Cached for 10 seconds so frequent callers (per-draft checks, dashboard) do not spawn a process each time."""
     if not IS_WIN:
         return None
+    now = time.time()
+    if now - _audio_cache["t"] < 10:
+        return _audio_cache["val"]
+    found = None
     try:
-        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=8,
-                             creationflags=NO_WINDOW).stdout
-        for line in out.splitlines():
-            name = line.split('","')[0].strip('"').lower()
+        import psutil
+        for p in psutil.process_iter(["name"]):
+            name = (p.info.get("name") or "").lower()
             if name in AUDIO_APPS:
-                return name
+                found = name
+                break
+    except ImportError:
+        try:
+            out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=8,
+                                 creationflags=NO_WINDOW).stdout
+            for line in out.splitlines():
+                name = line.split('","')[0].strip('"').lower()
+                if name in AUDIO_APPS:
+                    found = name
+                    break
+        except Exception:
+            pass
     except Exception:
         pass
-    return None
+    _audio_cache.update(t=now, val=found)
+    return found
 
 
-def ok_to_work(allow_with_audio=False, cache_seconds=30):
+def gpu_percent(cache_seconds=20):
+    """GPU utilisation 0-100 from nvidia-smi when it exists (optional; None when it cannot be read). Cached."""
+    now = time.time()
+    if now - _gpu_cache["t"] < cache_seconds:
+        return _gpu_cache["val"]
+    val = None
+    try:
+        import shutil
+        exe = shutil.which("nvidia-smi")
+        if exe:
+            out = subprocess.run([exe, "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
+                                 capture_output=True, text=True, timeout=4, creationflags=NO_WINDOW).stdout
+            vals = [float(x) for x in out.split() if x.replace(".", "", 1).isdigit()]
+            if vals:
+                val = max(vals)
+    except Exception:
+        val = None
+    _gpu_cache.update(t=now, val=val)
+    return val
+
+
+def ok_to_work(allow_with_audio=False, cache_seconds=30, check_gpu=True):
     """(ok: bool, reason: str). Cached briefly so callers can ask often for free."""
     now = time.time()
-    if now - _cache["t"] < cache_seconds:
+    key = (bool(allow_with_audio), bool(check_gpu))
+    if now - _cache["t"] < cache_seconds and _cache.get("key", key) == key:
         return _cache["val"]
     val = (True, "PC is idle")
     st = _notification_state()
@@ -141,7 +185,10 @@ def ok_to_work(allow_with_audio=False, cache_seconds=30):
             val = (False, f"waiting - {app} is open (protecting your audio)")
         else:
             cpu = cpu_percent()
+            gpu = gpu_percent(cache_seconds) if check_gpu else None
             if cpu > CPU_BUSY:
                 val = (False, f"waiting - CPU busy ({cpu:.0f}%)")
-    _cache.update(t=now, val=val)
+            elif gpu is not None and gpu > GPU_BUSY:
+                val = (False, f"waiting - GPU busy ({gpu:.0f}%)")
+    _cache.update(t=now, val=val, key=key)
     return val

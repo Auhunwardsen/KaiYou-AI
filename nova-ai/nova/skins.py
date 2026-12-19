@@ -1168,14 +1168,19 @@ def prepare_mesh3d(mesh):
     VT = np.asarray(mesh["vt"] or [(0.0, 0.0)], dtype=np.float32)
     lo, hi = V.min(axis=0), V.max(axis=0)
     V = (V - (lo + hi) / 2) / max(1e-6, float((hi - lo).max()) / 2)
+    F = T[:, 0:3]
+    e1 = V[F[:, 1]] - V[F[:, 0]]
+    e2 = V[F[:, 2]] - V[F[:, 0]]
+    normals = np.cross(e1, e2)
+    normals /= np.maximum(1e-9, np.linalg.norm(normals, axis=1, keepdims=True))
     tv = T[:, 3:6].copy()
     has_uv = (tv >= 0).all(axis=1)
     tv[tv < 0] = 0
-    return {"V": V, "F": T[:, 0:3], "TV": tv, "VT": VT, "has_uv": has_uv}
+    return {"V": V, "F": F, "TV": tv, "VT": VT, "has_uv": has_uv, "normals": normals}
 
 
 def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
-    """Orthographic z-buffered render of the mesh with `tex` (PIL RGB) and simple lambert shading, fully
+    """Orthographic z-buffered render with a PIL RGB texture or reusable HxWx3 float RGB array and simple shading, fully
     vectorized with numpy. Returns a PIL RGB image."""
     out = np.empty((h, w, 3), dtype=np.uint8)
     out[:] = bg
@@ -1192,6 +1197,17 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
     x0, x1, x2 = sx[F[:, 0]], sx[F[:, 1]], sx[F[:, 2]]
     y0, y1, y2 = sy_[F[:, 0]], sy_[F[:, 1]], sy_[F[:, 2]]
     area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+    # Discard wholly off-screen faces before building their pixel bounding boxes.
+    visible = ((np.maximum(np.maximum(x0, x1), x2) >= 0) &
+               (np.minimum(np.minimum(x0, x1), x2) < w) &
+               (np.maximum(np.maximum(y0, y1), y2) >= 0) &
+               (np.minimum(np.minimum(y0, y1), y2) < h))
+    if not visible.any():
+        return Image.fromarray(out, "RGB")
+    face_ids = np.flatnonzero(visible)
+    x0, x1, x2 = x0[face_ids], x1[face_ids], x2[face_ids]
+    y0, y1, y2 = y0[face_ids], y1[face_ids], y2[face_ids]
+    area = area[face_ids]
     xmin = np.clip(np.floor(np.minimum(np.minimum(x0, x1), x2)), 0, w - 1).astype(np.int64)
     xmax = np.clip(np.ceil(np.maximum(np.maximum(x0, x1), x2)), 0, w - 1).astype(np.int64)
     ymin = np.clip(np.floor(np.minimum(np.minimum(y0, y1), y2)), 0, h - 1).astype(np.int64)
@@ -1221,28 +1237,33 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
     tri, px, py, w0, w1, w2 = tri[inside], px[inside], py[inside], w0[inside], w1[inside], w2[inside]
     if tri.size == 0:
         return Image.fromarray(out, "RGB")
-    depth = w0 * z[F[tri, 0]] + w1 * z[F[tri, 1]] + w2 * z[F[tri, 2]]
+    face = face_ids[tri]
+    depth = w0 * z[F[face, 0]] + w1 * z[F[face, 1]] + w2 * z[F[face, 2]]
     pix = py * w + px
     order = np.lexsort((depth, pix))
     _, first = np.unique(pix[order], return_index=True)
     win = order[first]
-    tri, pix, w0, w1, w2 = tri[win], pix[win], w0[win], w1[win], w2[win]
+    face, pix, w0, w1, w2 = face[win], pix[win], w0[win], w1[win], w2[win]
     # shading from the face normal (two-sided)
-    e1 = P[F[:, 1]] - P[F[:, 0]]
-    e2 = P[F[:, 2]] - P[F[:, 0]]
-    n = np.cross(e1, e2)
-    n /= np.maximum(1e-9, np.linalg.norm(n, axis=1, keepdims=True))
+    n = m3["normals"] @ R.T
     light = np.array([0.35, 0.55, 0.76], dtype=np.float32)
-    shade = (0.38 + 0.62 * np.abs(n @ light))[tri][:, None]
-    tex_a = np.asarray(tex.convert("RGB"), dtype=np.float32)
+    shade = (0.38 + 0.62 * np.abs(n @ light))[face][:, None]
+    if isinstance(tex, np.ndarray):
+        tex_a = tex
+        if tex_a.ndim != 3 or tex_a.shape[2] != 3:
+            raise ValueError("3D preview texture array must have three RGB channels")
+        if tex_a.dtype != np.float32:
+            tex_a = tex_a.astype(np.float32, copy=False)
+    else:
+        tex_a = np.asarray(tex.convert("RGB"), dtype=np.float32)
     th_, tw_ = tex_a.shape[:2]
     VT, TV = m3["VT"], m3["TV"]
-    u = w0 * VT[TV[tri, 0], 0] + w1 * VT[TV[tri, 1], 0] + w2 * VT[TV[tri, 2], 0]
-    v = w0 * VT[TV[tri, 0], 1] + w1 * VT[TV[tri, 1], 1] + w2 * VT[TV[tri, 2], 1]
+    u = w0 * VT[TV[face, 0], 0] + w1 * VT[TV[face, 1], 0] + w2 * VT[TV[face, 2], 0]
+    v = w0 * VT[TV[face, 0], 1] + w1 * VT[TV[face, 1], 1] + w2 * VT[TV[face, 2], 1]
     tu = np.clip(((u % 1.0) * tw_).astype(np.int64), 0, tw_ - 1)
     tvv = np.clip((((1.0 - v) % 1.0) * th_).astype(np.int64), 0, th_ - 1)
     col = tex_a[tvv, tu]
-    col[~m3["has_uv"][tri]] = 150.0
+    col[~m3["has_uv"][face]] = 150.0
     flat = out.reshape(-1, 3)
     flat[pix] = np.clip(col * shade, 0, 255).astype(np.uint8)
     return Image.fromarray(out, "RGB")
