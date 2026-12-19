@@ -17,12 +17,16 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from nova import diskcache, editlog, powertools as pt, timebase as tb
+from nova import diskcache, editlog, powertools as pt, theme, timebase as tb, uikit, winplace
 from nova.embedded_tool import mount_frame
 
-BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER = ("#101114", "#18191e", "#141519", "#ececf1", "#8a8d99",
-                                                 "#ff8a1f", "#2a2c34")
-BTN, BTN_HI = "#24262d", "#2f323b"
+# Colours and fonts come from the shared theme (nova/theme.py); `_apply_palette()` fills these in when a window is
+# created, so a change of theme in Settings reaches the next Editor window. The values below are the dark look.
+BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER = ("#111215", "#1b1c20", "#15161a", "#f4f3f5", "#a1a3af",
+                                                 "#ff994d", "#34363d")
+BTN, BTN_HI, ACCENT_HI, ON_ACCENT, LINK = "#24262d", "#27292f", "#ffb47c", "#14100c", "#6cb6ff"
+MODE = "dark"
+UI_FONT, MONO_FONT = "Segoe UI", "Consolas"
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".gif"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".m4a", ".aif", ".aiff", ".ogg"}
@@ -31,6 +35,87 @@ STRIP = 8
 DRAFT_MS = 45      # while scrubbing: ask for a half-size frame this soon after the last move
 SETTLE_MS = 350    # ... and snap back to full quality after this long without moving
 RELEASE_MS = 120   # ... or this long after the mouse button is released
+
+
+def _apply_palette(root=None):
+    """Copy the active theme palette and the best installed fonts into this module's names."""
+    global BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER, BTN, BTN_HI, ACCENT_HI, ON_ACCENT, LINK, MODE
+    global UI_FONT, MONO_FONT
+    p = theme.active()
+    BG, PANEL, PANEL2, TEXT, MUTED, BORDER = (p[k] for k in ("BG", "PANEL", "PANEL2", "TEXT", "MUTED", "BORDER"))
+    ACCENT, ACCENT_HI, ON_ACCENT, LINK, MODE = p["ACCENT"], p["ACCENT_HI"], p["ON_ACCENT"], p["LINK"], p["MODE"]
+    BTN, BTN_HI = p["ICBG"], p["HOVER"]
+    try:
+        from tkinter import font as tkfont
+        fams = tkfont.families(root)
+        UI_FONT = theme.pick_font(fams, theme.UI_FONTS, "TkDefaultFont")
+        MONO_FONT = theme.pick_font(fams, theme.MONO_FONTS, "TkFixedFont")
+    except Exception:
+        pass
+
+
+class _Tip:
+    """Small hover tooltip."""
+
+    def __init__(self, widget, text):
+        self.w, self.text, self.top, self.job = widget, text, None, None
+        widget.bind("<Enter>", self._sched, add="+")
+        widget.bind("<Leave>", self._hide, add="+")
+        widget.bind("<ButtonPress>", self._hide, add="+")
+        widget.bind("<Destroy>", self._hide, add="+")
+
+    def _sched(self, e=None):
+        self._hide()
+        self.job = self.w.after(450, self._show)
+
+    def _show(self):
+        self.job = None
+        try:
+            t = self.top = tk.Toplevel(self.w)
+            t.wm_overrideredirect(True)
+            t.configure(bg=BORDER)
+            tk.Label(t, text=self.text, bg=PANEL2, fg=TEXT, font=(UI_FONT, 9), padx=8, pady=3).pack(padx=1, pady=1)
+            t.geometry(f"+{self.w.winfo_rootx()}+{self.w.winfo_rooty() + self.w.winfo_height() + 4}")
+        except tk.TclError:
+            self.top = None
+
+    def _hide(self, e=None):
+        if self.job:
+            try:
+                self.w.after_cancel(self.job)
+            except tk.TclError:
+                pass
+            self.job = None
+        if self.top is not None:
+            try:
+                self.top.destroy()
+            except tk.TclError:
+                pass
+            self.top = None
+
+
+def saved_geometry(root, min_size=(760, 560), default="1000x720"):
+    """The Editor's last window geometry (Settings `gui.editor_geometry`), moved onto a monitor that exists."""
+    try:
+        from nova import config
+        geo = (config.Config().get("gui") or {}).get("editor_geometry") or default
+    except Exception:
+        geo = default
+    try:
+        return winplace.clamp_geometry(geo, winplace.monitor_work_areas(root), min_size)
+    except Exception:
+        return geo
+
+
+def save_geometry(geo):
+    try:
+        from nova import config
+        cfg = config.Config()
+        gui = dict(cfg.get("gui") or {})
+        gui["editor_geometry"] = geo
+        cfg.set("gui", gui)
+    except Exception:
+        pass
 
 
 def fmt_t(s):
@@ -80,16 +165,18 @@ class QuickEditor:
         self._req_id = self._shown_id = 0
         self._draft_busy = self._draft_again = False
         self._mtime_ns = 0
+        self._own_window = parent is None
+        _apply_palette(root)
         if parent is None:
             w = self.win = tk.Toplevel(root, bg=BG)
             w.title("KaiYou - Editor")
-            w.geometry("1000x720")
+            w.geometry(saved_geometry(w))
             w.minsize(760, 560)
             w.protocol("WM_DELETE_WINDOW", self.close)
             w.bind("<Escape>", lambda e: self.close())
             try:
                 from nova import winstyle
-                self._style_job = w.after(50, lambda: winstyle.apply(w, BG, BORDER, TEXT))
+                self._style_job = w.after(50, lambda: winstyle.apply(w, BG, BORDER, TEXT, dark=MODE == "dark"))
             except Exception:
                 pass
         else:
@@ -98,17 +185,22 @@ class QuickEditor:
         w.bind("<Destroy>", self._on_destroy, add="+")
         w.bind("i", lambda e: self.set_in())
         w.bind("o", lambda e: self.set_out())
+        uikit.accel(w, "o", lambda e: (self.pick(), "break")[1])
+        uikit.accel(w, "e", lambda e: (self.open_export() if self.kind in ("video", "audio") else None, "break")[1],
+                    shift=True)
         self._poll()
         if path:
             self.load(path)
 
     # ------------------------------------------------------------ UI
-    def _btn(self, parent, text, cmd, accent=False):
-        b = tk.Label(parent, text=text, bg=ACCENT if accent else BTN, fg="#111" if accent else TEXT,
-                     font=("Segoe UI", 9, "bold" if accent else "normal"), padx=10, pady=5, cursor="hand2")
+    def _btn(self, parent, text, cmd, accent=False, tip=None):
+        b = tk.Label(parent, text=text, bg=ACCENT if accent else BTN, fg=ON_ACCENT if accent else TEXT,
+                     font=(UI_FONT, 9, "bold" if accent else "normal"), padx=10, pady=5, cursor="hand2")
         b.bind("<Button-1>", lambda e: cmd())
-        b.bind("<Enter>", lambda e: b.configure(bg="#ffa64d" if accent else BTN_HI))
+        b.bind("<Enter>", lambda e: b.configure(bg=ACCENT_HI if accent else BTN_HI))
         b.bind("<Leave>", lambda e: b.configure(bg=ACCENT if accent else BTN))
+        if tip:
+            _Tip(b, tip)
         return b
 
     def _build(self):
@@ -118,14 +210,14 @@ class QuickEditor:
                      lightcolor=ACCENT, darkcolor=ACCENT, sliderlength=14)
         top = tk.Frame(w, bg=BG)
         top.pack(fill="x", padx=14, pady=(12, 6))
-        tk.Label(top, text="Editor", bg=BG, fg=ACCENT, font=("Segoe UI", 14, "bold")).pack(side="left")
-        self._btn(top, "Open file...", self.pick, accent=True).pack(side="right")
+        tk.Label(top, text="Editor", bg=BG, fg=ACCENT, font=(UI_FONT, 14, "bold")).pack(side="left")
+        self._btn(top, "Open file...", self.pick, accent=True, tip=uikit.tip("Open a video, photo or audio file", "O")).pack(side="right")
         self._btn(top, "Play in default player", self.play).pack(side="right", padx=6)
         self.info = tk.Label(w, text="Open a video, photo or audio file to start.", bg=BG, fg=MUTED,
-                             font=("Segoe UI", 9), anchor="w")
+                             font=(UI_FONT, 9), anchor="w")
         self.info.pack(fill="x", padx=14)
 
-        self.preview = tk.Label(w, bg=PANEL2, fg=MUTED, text="No file", font=("Segoe UI", 11), height=16)
+        self.preview = tk.Label(w, bg=PANEL2, fg=MUTED, text="No file", font=(UI_FONT, 11), height=16)
         self.preview.pack(fill="both", expand=True, padx=14, pady=(8, 6))
 
         tl = tk.Frame(w, bg=BG)
@@ -139,18 +231,18 @@ class QuickEditor:
         self.scrub.bind("<ButtonRelease-1>", self._scrub_release, add="+")
         row = tk.Frame(tl, bg=BG)
         row.pack(fill="x", pady=4)
-        self.pos_lbl = tk.Label(row, text="0:00.00", bg=BG, fg=TEXT, font=("Consolas", 10))
+        self.pos_lbl = tk.Label(row, text="0:00.00", bg=BG, fg=TEXT, font=(MONO_FONT, 10))
         self.pos_lbl.pack(side="left")
         self._btn(row, "Set In  [i]", self.set_in).pack(side="left", padx=(12, 4))
         self._btn(row, "Set Out  [o]", self.set_out).pack(side="left")
-        self.range_lbl = tk.Label(row, text="", bg=BG, fg=ACCENT, font=("Consolas", 10))
+        self.range_lbl = tk.Label(row, text="", bg=BG, fg=ACCENT, font=(MONO_FONT, 10))
         self.range_lbl.pack(side="left", padx=12)
 
         self.actions = tk.Frame(w, bg=PANEL)
         self.actions.pack(fill="x", padx=14, pady=(6, 4))
-        self.log = tk.Text(w, bg=PANEL2, fg=TEXT, relief="flat", height=6, font=("Consolas", 9), wrap="word",
+        self.log = tk.Text(w, bg=PANEL2, fg=TEXT, relief="flat", height=6, font=(MONO_FONT, 9), wrap="word",
                            padx=8, pady=6, highlightthickness=1, highlightbackground=BORDER, state="disabled")
-        self.log.tag_configure("link", foreground="#6cb6ff", underline=True)
+        self.log.tag_configure("link", foreground=LINK, underline=True)
         self.log.tag_bind("link", "<Button-1>", self._open_out)
         self.log.tag_bind("link", "<Enter>", lambda e: self.log.configure(cursor="hand2"))
         self.log.tag_bind("link", "<Leave>", lambda e: self.log.configure(cursor=""))
@@ -172,12 +264,12 @@ class QuickEditor:
                     self._btn(inner, f"Open in {nice} ↗", lambda: self._say(craft.open_app(big, self.src))).pack(side="right")
                 else:
                     tk.Label(inner, text=f"Need more? /craft install {big}", bg=PANEL, fg=MUTED,
-                             font=("Segoe UI", 8)).pack(side="right")
+                             font=(UI_FONT, 8)).pack(side="right")
         except Exception:
             pass
         q = lambda s: f'"{self.src}"'  # noqa: E731
         if self.kind in ("video", "audio"):
-            self._btn(inner, "Export…", self.open_export, True).pack(side="right", padx=(6, 0))
+            self._btn(inner, "Export…", self.open_export, True, tip=uikit.tip("Export with a preset", "E", shift=True)).pack(side="right", padx=(6, 0))
         if self.kind == "video":
             self.exact = tk.BooleanVar(value=True)
             self.exact.trace_add("write", lambda *a: self._note("exact", self.exact.get()))
@@ -246,7 +338,7 @@ class QuickEditor:
 
         def row(label, values, default, key, width=30):
             r = len(rows)
-            tk.Label(body, text=label, bg=PANEL, fg=MUTED, font=("Segoe UI", 9), anchor="w").grid(row=r, column=0, sticky="w", pady=3)
+            tk.Label(body, text=label, bg=PANEL, fg=MUTED, font=(UI_FONT, 9), anchor="w").grid(row=r, column=0, sticky="w", pady=3)
             v = tk.StringVar(value=default)
             cb = ttk.Combobox(body, textvariable=v, values=values, state="readonly", width=width)
             cb.grid(row=r, column=1, sticky="w", pady=3, padx=(10, 0))
@@ -264,7 +356,7 @@ class QuickEditor:
             row("Codec", ep.CODECS, ep.CODECS[0], "codec")
             row("Quality", ep.QUALITY, ep.QUALITY[0], "quality")
             r = len(rows)
-            tk.Label(body, text="Size limit (MB)", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)).grid(row=r, column=0, sticky="w", pady=3)
+            tk.Label(body, text="Size limit (MB)", bg=PANEL, fg=MUTED, font=(UI_FONT, 9)).grid(row=r, column=0, sticky="w", pady=3)
             size = tk.Entry(body, width=8, bg=PANEL2, fg=TEXT, insertbackground=ACCENT, relief="flat",
                             highlightthickness=1, highlightbackground=BORDER)
             size.insert(0, "19")
@@ -281,7 +373,7 @@ class QuickEditor:
                            activeforeground=TEXT, highlightthickness=0, bd=0).grid(row=len(rows), column=0, columnspan=2,
                                                                                     sticky="w", pady=(6, 0))
             rows.append(None)
-        info = tk.Label(body, text="", bg=PANEL, fg=MUTED, font=("Segoe UI", 8), justify="left", anchor="w", wraplength=380)
+        info = tk.Label(body, text="", bg=PANEL, fg=MUTED, font=(UI_FONT, 8), justify="left", anchor="w", wraplength=380)
         info.grid(row=len(rows), column=0, columnspan=2, sticky="w", pady=(8, 0))
         rows.append(info)
         res_names = {v: n for n, v in ep.RESOLUTIONS}
@@ -377,8 +469,9 @@ class QuickEditor:
 
         btns = tk.Frame(win, bg=PANEL)
         btns.pack(fill="x", padx=16, pady=(0, 14))
-        self._btn(btns, "Export", go, accent=True).pack(side="right")
-        self._btn(btns, "Cancel", win.destroy).pack(side="right", padx=6)
+        ok_btn = self._btn(btns, "Export", go, accent=True)
+        cancel_btn = self._btn(btns, "Cancel", win.destroy)
+        uikit.pack_buttons(ok_btn, cancel_btn, gap=6)
         self._cancel_export = cancel
         win.bind("<Return>", lambda e: go())
         win.bind("<Escape>", lambda e: win.destroy())
@@ -569,7 +662,7 @@ class QuickEditor:
     def _wave_async(self):
         def work():
             out = os.path.join(self.tmp, "wave.png")
-            self._ff(["-i", self.src, "-filter_complex", "showwavespic=s=1200x68:colors=#ff8a1f", "-frames:v", "1", out])
+            self._ff(["-i", self.src, "-filter_complex", f"showwavespic=s=1200x68:colors={ACCENT}", "-frames:v", "1", out])
             self.q.put(("wave", out if os.path.exists(out) else None))
         threading.Thread(target=work, daemon=True).start()
 
@@ -584,7 +677,7 @@ class QuickEditor:
         c.create_rectangle(x_out, 0, W, 74, fill="#000000", stipple="gray50", outline="", tags="marks")
         c.create_line(x_in, 0, x_in, 74, fill=ACCENT, width=3, tags="marks")
         c.create_line(x_out, 0, x_out, 74, fill=ACCENT, width=3, tags="marks")
-        c.create_line(x_pos, 0, x_pos, 74, fill="#ffffff", width=2, tags="marks")
+        c.create_line(x_pos, 0, x_pos, 74, fill=TEXT if self.kind == "audio" else "#ffffff", width=2, tags="marks")
 
     def _strip_click(self, e):
         if self.dur:
@@ -766,6 +859,12 @@ class QuickEditor:
         if self._closed:
             return
         self._closed = True
+        if self._own_window:
+            try:
+                if self.win.state() == "normal":
+                    save_geometry(self.win.geometry())
+            except tk.TclError:
+                pass
         if QuickEditor._open is self:
             QuickEditor._open = None
         for job in (self._seek_job, self._poll_job, self._style_job, self._settle_job):
