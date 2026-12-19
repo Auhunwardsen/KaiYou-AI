@@ -12,7 +12,8 @@ Everything runs on your PC. No accounts, no credits. Files: `nova/create.py` (pi
 | `/create setup` | Shows the exact pip packages (right PyTorch build for your GPU brand) and model downloads with sizes and licenses. Installs nothing |
 | `/create setup yes` | Installs. Recorded in `/changes`; `/revert` uninstalls the packages it added |
 | `/create settings` / `set <key> <value>` / `profile auto\|cpu\|low\|mid\|high` / `reset` | View and change every setting |
-| `/create unload` | Free GPU memory now (also happens by itself after 10 idle minutes) |
+| `/create unload` | Free GPU memory now and end the worker process (also happens by itself after 10 idle minutes) |
+| `/jobs` / `pause\|resume\|cancel <id>` / `priority <id> high\|normal\|low` / `clear` | The queue of picture, video and 3D jobs |
 | `/hardware [refresh]` | CPU, RAM, GPU(s), chosen backend and profile |
 
 ## Output names
@@ -121,6 +122,48 @@ None of these forbid personal use. Sizes are from the Hugging Face file listings
 
 The CUDA and ROCm index versions move; check pytorch.org if a newer one is out.
 
+## The worker, the job queue and the VRAM watchdog
+
+**Worker process.** The heavy part of `/image` and `/makevideo` (loading models, denoising, decoding) runs in a
+separate process, `python -m nova.genworker` (`nova/genworker.py`), started and watched by `nova/genclient.py`. They talk over
+a localhost connection protected by a random key, with progress messages. A GPU driver crash, or the system killing a
+process that ran out of memory, now ends the worker, not KaiYou. No `fork` is used, so it behaves the same on
+Windows, macOS and Linux.
+
+- The model stays loaded in the worker between jobs. After `idle_unload_minutes` (default 10) without work the
+  worker unloads everything and exits (this also releases the driver context); the next job starts a new one.
+  Before a GPU run KaiYou still asks Ollama to unload the chat model.
+- Crash: the job stops with a message that says what happened (for example "crashed ... often a GPU driver fault" or
+  "killed (usually by the system when memory ran out)"), KaiYou keeps running, the next job starts a fresh worker.
+  For `/makevideo` with an image, a crashed worker falls back to the camera-motion video, as a failed model did before.
+- Hang: if the worker sends no progress message for `worker_hang_seconds` (default 900; every denoising step
+  counts as progress) it is stopped and the same message and restart follow.
+- Cancel: `/jobs cancel <id>` ends the worker; the next job starts a fresh one.
+- Setting `worker` = `inprocess` (or the environment variable `NOVA_GEN_WORKER=inprocess`) runs everything inside
+  KaiYou as before, without crash protection. The tests use it because they mock torch and diffusers.
+
+**Job queue** (`nova/jobs.py`). `/image`, `/makevideo` and `/model3d` go through one queue, one heavy job at a time.
+Order is priority (`high`, `normal`, `low`), then first come. `/jobs` lists id, kind, state, priority and progress
+(the last progress line and, for steps, a percentage); `/jobs pause <id>` holds a queued job back or stops a running
+one at its next step (image drafts, between video steps that report progress; a running worker call itself is not
+interrupted); `/jobs resume <id>`; `/jobs cancel <id>`. Polite mode applies: a job waits before it starts while a
+fullscreen game, FL Studio or another DAW is open, or the PC is on battery (`--now` on `/image` skips this, `polite`
+off in the settings turns it off), and gives up after 30 minutes. The queue is saved to `data/jobs.json`; after a
+restart, jobs that had not finished are listed as "not run" with their command, and nothing re-runs by itself. A 3D
+job (Blender) cannot be stopped in the middle: a cancel takes effect after the current Blender run.
+
+**VRAM watchdog** (`nova/vramwatch.py`, used by `GuardedEngine` in `nova/genclient.py` and by `/makevideo`). Before
+each generation call it reads the free graphics memory: an already-loaded torch (CUDA, ROCm, Intel XPU), else
+`nvidia-smi`, `rocm-smi` or amdgpu sysfs; on Apple it is the free RAM (unified memory). Intel without torch loaded,
+DirectML and CPU-only runs report "unknown", and unknown means the profile is trusted unchanged. If the estimated need
+is above the free memory, it steps down in this order, taking only as many steps as needed:
+fp16, VAE tiling and slicing, model CPU offload, sequential CPU offload, smaller size (25 % per step, never below
+256 px); if even that does not fit you get a message instead of a crash. DirectML skips the offload steps (its hooks
+do not work there). On a real out-of-memory error the call is retried once, one step further down. What worked is
+recorded in the learning layer (area `vram`: profile, steps, model, backend, size); after an out-of-memory error the
+next run starts at that step even if the reading says everything fits. The numbers are estimates from the model
+file sizes, so the out-of-memory retry is the safety net. Settings: `vram_watch` (on), `worker`, `worker_hang_seconds`.
+
 ## Safety
 
 - Prompts asking for sexual content involving minors, or sexual or defamatory pictures of real, identifiable
@@ -136,7 +179,15 @@ for NVIDIA, AMD, Intel, Apple and no GPU; the hardware-changed notice; Draft-the
 seeds, sizes, steps x strength, pause, safety-blocked drafts); naming and sidecars; missing-dependency messages;
 setup needing yes; settings.
 
+Also verified with mocks and fake workers (`tests/test_genworker.py`, `tests/test_jobs.py`,
+`tests/test_vramwatch.py`): real worker subprocesses that crash, hang, are killed or run out of memory (clear message,
+the next job works, the app survives); the queue's priority, pause, resume, cancel, polite waiting and restart
+listing; the VRAM step-down choices for NVIDIA, AMD (ROCm and DirectML), Intel, Apple and CPU-only; the
+out-of-memory retry and what is learned from it.
+
 Not verified: the real diffusers calls in `Engine` (loading, prompt-embedding reuse, TAESD decode, offload
-switching between text-to-image and image-to-image), DirectML / ROCm-on-Windows / XPU behavior, actual speed
+switching between text-to-image and image-to-image), a real CUDA crash or out-of-memory kill of the worker, real
+free-memory readings from `nvidia-smi`, `rocm-smi` and torch (only parsers and stand-ins are tested), whether the
+memory estimates match real cards, DirectML / ROCm-on-Windows / XPU behavior, actual speed
 and VRAM use, and the Windows registry/PowerShell probes on a real PC. First thing to try on the RTX 3080:
 `/hardware`, `/create setup`, then `/image a cozy studio desk at night --seed 1`.

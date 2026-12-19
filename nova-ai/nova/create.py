@@ -469,7 +469,28 @@ class Engine:
         self.embeds = {}
         self.last_used = 0.0
         self._timer = None
+        self.progress = None   # set by nova/genworker.py: called with a line of text at every denoising step
         self._lock = threading.RLock()
+
+    @staticmethod
+    def signature(prof):
+        """The settings that change how a pipeline is built; a different signature means rebuilding it."""
+        return (prof.get("dtype"), prof.get("offload", "none"), bool(prof.get("vae_tiling")),
+                bool(prof.get("vae_slicing")), bool(prof.get("attention_slicing")), prof.get("device"))
+
+    def is_loaded(self, key, prof):
+        p = self.pipes.get(key)
+        return bool(p) and p.get("sig") == self.signature(prof)
+
+    def _step_cb(self, label, steps):
+        """callback_on_step_end kwargs when somebody listens (the worker's watchdog), else nothing."""
+        if not self.progress:
+            return {}
+
+        def cb(pipe, i, t, kwargs):
+            self.progress(f"{label} step {i + 1}/{steps}\n")
+            return kwargs
+        return {"callback_on_step_end": cb}
 
     def device(self, prof):
         if prof["device"] == "directml":
@@ -566,9 +587,11 @@ class Engine:
             if self._timer is not None:
                 self._timer.cancel()
                 self._timer = None
-            if key in self.pipes:
+            if key in self.pipes and self.pipes[key].get("sig") == self.signature(prof):
                 return self.pipes[key]
-            self.unload()  # one generator at a time keeps VRAM free
+            self.unload()  # one generator at a time keeps VRAM free (also rebuilds after a VRAM step-down)
+            if self.progress:
+                self.progress(f"Loading {key}...\n")
             spec = MODELS[key]
             torch = _torch()
             from diffusers import AutoPipelineForImage2Image, AutoPipelineForText2Image
@@ -593,7 +616,8 @@ class Engine:
             if spec.get("tiny") and prof.get("tiny_vae"):
                 from diffusers import AutoencoderTiny
                 tiny = AutoencoderTiny.from_pretrained(spec["tiny"], torch_dtype=dt).to(self.device(prof))
-            self.pipes[key] = {"t2i": t2i, "i2i": i2i, "tiny": tiny, "active": "t2i", "spec": spec}
+            self.pipes[key] = {"t2i": t2i, "i2i": i2i, "tiny": tiny, "active": "t2i", "spec": spec,
+                               "sig": self.signature(prof)}
             return self.pipes[key]
 
     def _embeds(self, key, pipe, spec, prompt):
@@ -667,7 +691,7 @@ class Engine:
         with _infer():
             out = pipe(**kw, num_images_per_prompt=len(seeds), width=size[0], height=size[1],
                        num_inference_steps=steps, guidance_scale=spec["guidance"], generator=gens,
-                       output_type="latent" if latent_mode else "pil")
+                       output_type="latent" if latent_mode else "pil", **self._step_cb("draft", steps))
         res = []
         if latent_mode:
             lat = out.images
@@ -701,7 +725,7 @@ class Engine:
         with _infer():
             out = pipe(**kw, image=image, strength=strength, num_inference_steps=steps,
                        guidance_scale=spec["guidance"], generator=torch.Generator("cpu").manual_seed(int(seed)),
-                       **extra)
+                       **extra, **self._step_cb("refine", steps))
         flags = getattr(out, "nsfw_content_detected", None) or [False]
         self._touch(prof)
         return out.images[0], bool(flags[0])
@@ -711,8 +735,15 @@ _ENGINE = [None]
 
 
 def get_engine():
+    """The shared engine: a VRAM-guarded proxy to the generation worker process (nova/genclient.py), or the in-process
+    Engine when the `worker` setting is 'inprocess'. Switching the setting takes effect after the next /create unload."""
     if _ENGINE[0] is None:
-        _ENGINE[0] = Engine()
+        from nova import genclient
+        try:
+            prof = current_profile()
+        except Exception:
+            prof = {}
+        _ENGINE[0] = genclient.make_engine(prof)
     return _ENGINE[0]
 
 
@@ -790,6 +821,7 @@ def draft_then_refine(prompt, prof, opts, engine=None, folder=None):
         t1 = time.time()
         drafts += engine.t2i(plan["model"], prof, prompt, plan["seeds"][i:i + plan["batch"]], plan["draft_size"],
                              plan["steps"])
+        yield from _engine_notes(engine)
         yield f"Draft {len(drafts)}/{plan['drafts']} ready ({time.time() - t1:.1f} s).\n"
     if not drafts:
         yield {"ok": False, "paused": paused, "plan": plan}
@@ -812,6 +844,14 @@ def draft_then_refine(prompt, prof, opts, engine=None, folder=None):
     yield from _finish_image(prompt, prof, plan, engine, drafts[best], best, folder, stamp, t0)
 
 
+def _engine_notes(engine):
+    """Lines the VRAM guard wants to tell the user (what it stepped down and why)."""
+    take = getattr(engine, "take_notes", None)
+    for n in (take() if take else ()):
+        _state.setdefault("vram_notes", []).append(n.strip())
+        yield n
+
+
 def _finish_image(prompt, prof, plan, engine, chosen, index, folder, stamp, t0):
     from PIL import Image
     nsfw = False
@@ -821,6 +861,7 @@ def _finish_image(prompt, prof, plan, engine, chosen, index, folder, stamp, t0):
         yield f"Refining at {w}x{h}: strength {plan['strength']:.2f}, {plan['refine_executed']} denoising step(s).\n"
         final, nsfw = engine.i2i(plan["model"], prof, prompt, up, chosen["seed"], plan["refine_steps"],
                                  plan["strength"])
+        yield from _engine_notes(engine)
     elif plan["full_decode"] and chosen.get("latent") is not None:
         final = engine.decode_full(plan["model"], prof, chosen)  # the winner gets the full-quality VAE decode
     else:
@@ -836,6 +877,7 @@ def _finish_image(prompt, prof, plan, engine, chosen, index, folder, stamp, t0):
                          "method": "draft-then-refine", "plan": plan, "profile": prof["name"],
                          "backend": prof["backend"], "dtype": prof["dtype"], "offload": prof["offload"],
                          "seconds": round(secs, 2), "versions": _versions(),
+                         **({"vram_steps": _state.pop("vram_notes")} if _state.get("vram_notes") else {}),
                          "reproduce": f"/image {prompt} --seed {chosen['seed']} --drafts 1 --size "
                                       f"{plan['final_size'][0]}x{plan['final_size'][1]} --steps {plan['steps']}"
                                       + ("" if plan["refine"] else " --no-refine")})
@@ -850,12 +892,17 @@ def _versions():
 
 def _text_only(gen):
     """Progress for the chat: drop the result dicts, show their error text."""
-    for piece in gen:
-        if isinstance(piece, dict):
-            if piece.get("error"):
-                yield piece["error"]
-            continue
-        yield piece
+    from nova import genclient, vramwatch
+    try:
+        for piece in gen:
+            if isinstance(piece, dict):
+                if piece.get("error"):
+                    yield piece["error"]
+                continue
+            yield piece
+    except (genclient.WorkerError, vramwatch.VramError) as e:   # crash, hang, cancel, out of memory: say it, stay up
+        _state.pop("vram_notes", None)
+        yield "\n" + str(e) + "\n"
 
 
 def cmd_image(args):
@@ -879,7 +926,9 @@ def cmd_image(args):
         plan_image(prof, opts)
     except ValueError as e:
         return _r(str(e))
-    return _text_only(draft_then_refine(prompt, prof, opts))
+    from nova import jobs
+    return jobs.submit_run("image", prompt, "/image " + a, lambda: _text_only(draft_then_refine(prompt, prof, opts)),
+                           polite=bool(prof.get("polite", True)) and not opts.get("now"))
 
 
 def _pick(n):
@@ -893,14 +942,19 @@ def _pick(n):
     from PIL import Image
     plan = dict(last["plan"], refine=True)
     chosen = {"image": Image.open(last["drafts"][n - 1]).convert("RGB"), "latent": None, "seed": last["seeds"][n - 1]}
-    return _text_only(_finish_image(last["prompt"], prof, plan, get_engine(), chosen, n - 1, last["folder"],
-                                    time.strftime("%Y%m%d-%H%M%S"), time.time()))
+    from nova import jobs
+    return jobs.submit_run("image", "refine draft %d: %s" % (n, last["prompt"]), "/image pick %d" % n,
+                           lambda: _text_only(_finish_image(last["prompt"], prof, plan, get_engine(), chosen, n - 1,
+                                                            last["folder"], time.strftime("%Y%m%d-%H%M%S"),
+                                                            time.time())),
+                           polite=bool(prof.get("polite", True)))
 
 
 # ------------------------------------------------------------------ /create and /hardware
 SETTINGS_SHOWN = ["image_model", "drafts", "draft_size", "draft_steps", "refine", "refine_size", "refine_strength",
                   "dtype", "offload", "vae_tiling", "attention_slicing", "tiny_vae", "video_model", "video_size",
-                  "i2v_model", "backend", "output_dir", "idle_unload_minutes", "free_llm_vram", "polite", "scorer"]
+                  "i2v_model", "backend", "output_dir", "idle_unload_minutes", "free_llm_vram", "polite", "scorer", "worker",
+                  "worker_hang_seconds", "vram_watch"]
 
 
 def cmd_create(args):
@@ -911,6 +965,12 @@ def cmd_create(args):
         return _settings(rest.strip())
     if sub == "unload":
         n = get_engine().unload()
+        try:
+            from nova import genclient
+            if genclient.get_client().alive():
+                genclient.shutdown()   # also ends the worker process, which releases the GPU driver context
+        except Exception:
+            pass
         return _r(f"Freed GPU memory ({n} model(s) unloaded)." if n else "Nothing was loaded.")
     prof = current_profile()
     if sub == "setup":

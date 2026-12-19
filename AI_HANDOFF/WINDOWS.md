@@ -1,5 +1,7 @@
 # Windows verification and handoff
 
+All results here were measured on one Windows test PC. KaiYou also imports and starts on Linux in the automated tests (`tests/test_universal.py`); macOS and real non-NVIDIA GPUs are not yet tested on hardware.
+
 ## Latest device run
 
 See [On-device verification](ON_DEVICE.md), [GPU tests](GPU_VIDEO.md), [FL validation](FL_VALIDATION.md) and [regression results](REGRESSION.md). The updated run reached 295 distinct passes with two skips. The sections below preserve the earlier baseline.

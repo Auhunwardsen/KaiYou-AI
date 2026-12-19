@@ -40,7 +40,8 @@ log = logging.getLogger("nova")
 APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../nova-ai
 COPY_DIRS = ("nova", "tests", "dev")
 SUITE_EXTRAS = ("Samples", "fl-companion")
-PROTECTED = ("nova/engines/", "nova/selfrepair.py", "nova/journal.py", "nova/plugins.py", "nova/polite.py")
+PROTECTED = ("nova/engines/", "nova/selfrepair.py", "nova/journal.py", "nova/plugins.py", "nova/polite.py",
+             "nova/updater.py", "nova/safemode.py")  # safety code the model may never rewrite
 MAX_KEEP = 20
 AUTO_EVERY_HOURS = 6
 TEST_TIMEOUT = 1200

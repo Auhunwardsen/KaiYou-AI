@@ -4,11 +4,31 @@ import json
 import math
 import re
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODELS = ["qwen3.5:9b", "qwen3.5:4b", "nomic-embed-text:latest"]
 DIM = 768
 LAST = {}  # last chat request body (tests inspect the system prompt)
+PULLED = []  # model names requested through /api/pull
+BASE_MODELS = list(MODELS)
+
+# Failure switches for tests (call reset() afterwards). All optional:
+#   chat_error:  {model: (http_code, "error text")}   /api/chat answers with an HTTP error for that model
+#   stream_error: {model: "error text"}               error line in the stream before any text
+#   delay: seconds                                    wait before answering /api/chat (model "loading")
+#   cut_after: n                                      close the connection after n pieces, no "done" line
+#   empty: True                                       answer with no text at all
+#   bad_bytes: True                                   the first piece contains invalid UTF-8
+#   reply: str                                        answer with this text instead of the echo
+FAIL = {}
+
+
+def reset():
+    FAIL.clear()
+    PULLED.clear()
+    LAST.clear()
+    MODELS[:] = BASE_MODELS
 
 
 def fake_embed(text):
@@ -58,12 +78,24 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/api/generate":
             return self._json({"done": True})
         if self.path == "/api/pull":
+            PULLED.append(model)
+            if model not in MODELS:
+                MODELS.append(model)
+            return self._json({"status": "success"})
+        if self.path == "/api/create":
+            if model not in MODELS:
+                MODELS.append(model)
             return self._json({"status": "success"})
         if self.path == "/api/chat":
             LAST.clear()
             LAST.update(body)
             msgs = body.get("messages", [])
             last = msgs[-1]["content"] if msgs else ""
+            if FAIL.get("delay"):
+                time.sleep(FAIL["delay"])
+            if model in FAIL.get("chat_error", {}):
+                code, text = FAIL["chat_error"][model]
+                return self._json({"error": text}, code)
             if body.get("format") == "json":
                 if "long-term memory" in last:
                     m = re.search(r"USER: (.+)", last)
@@ -77,22 +109,40 @@ class H(BaseHTTPRequestHandler):
                 else:
                     content = "{}"
             else:
-                content = f"Mock answer about: {last[:40]}"
+                content = FAIL.get("reply") if FAIL.get("reply") is not None else f"Mock answer about: {last[:40]}"
+                if FAIL.get("empty"):
+                    content = ""
             if not body.get("stream"):
                 return self._json({"message": {"role": "assistant", "content": content}, "done": True})
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson")
             self.end_headers()
+            if model in FAIL.get("stream_error", {}):
+                self.wfile.write((json.dumps({"error": FAIL["stream_error"][model]}) + "\n").encode())
+                return
+            sent = 0
             for word in re.findall(r"\S+\s*", content):
-                self.wfile.write((json.dumps({"message": {"content": word}, "done": False}) + "\n").encode())
+                if FAIL.get("bad_bytes") and sent == 0:
+                    self.wfile.write(b'{"message": {"content": "caf\xe9 "}, "done": false}\n')
+                else:
+                    self.wfile.write((json.dumps({"message": {"content": word}, "done": False}) + "\n").encode())
                 self.wfile.flush()
+                sent += 1
+                if FAIL.get("cut_after") is not None and sent >= FAIL["cut_after"]:
+                    self.wfile.flush()
+                    return  # connection closes with no "done" line
             self.wfile.write((json.dumps({"message": {"content": ""}, "done": True}) + "\n").encode())
             return
         self._json({"error": "not found"}, 404)
 
 
+class _Server(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        pass  # clients that press Stop leave broken pipes; that is expected in tests
+
+
 def start(port=0):
-    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    srv = _Server(("127.0.0.1", port), H)
     srv.daemon_threads = True
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv

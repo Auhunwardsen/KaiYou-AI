@@ -1,6 +1,6 @@
-# KaiYou 1.3 production monitor
+# KaiYou production monitor
 
-[Open the status preview](STATUS.md) or [the local interactive board](http://127.0.0.1:8766). In a portable extraction use runtime/python.exe in place of python below. Open Project Board.bat once for the live viewer. Use Copy handoff on any task to pass its current details to another model. The Markdown preview is generated on each CLI write. Leave it out of manual edits.
+[Open the status preview](STATUS.md) or [the local interactive board](http://127.0.0.1:8766). In a portable extraction use runtime/python.exe in place of python below. Open Project Board.bat once for the live viewer. For a simpler native, read-only viewer, run Project Monitor.bat or `python project-board/monitor.py` (requires Tk, no AI dependencies). It refreshes every three seconds, retains the last good snapshot after a read error, and reports only updates published by local tools. Use Copy handoff on any task to pass its current details to another model. The Markdown preview is generated on each CLI write. Leave it out of manual edits.
 
 
 `progress.json` is the shared source for the browser viewer, native hub and other local consumers. From the suite root, run:
@@ -37,4 +37,4 @@ Run the tests with `python -B -m unittest discover -s project-board`.
 
 ## Production limit
 
-KaiYou 1.3 accepts up to 15 running entries on the production board. Keep additional tasks queued until a running task finishes. Existing entries can still be updated. The board tracks reported work. It cannot stop external applications or enforce another provider’s concurrency rules.
+The board accepts up to 15 running entries on the production board. Keep additional tasks queued until a running task finishes. Existing entries can still be updated. The board tracks reported work. It cannot stop external applications or enforce another provider’s concurrency rules.

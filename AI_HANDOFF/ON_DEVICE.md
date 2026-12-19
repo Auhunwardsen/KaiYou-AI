@@ -1,6 +1,6 @@
 # On-device verification
 
-The live run used a Windows PC with an i7-13700K, 32 GB RAM and a 10 GB GeForce RTX 3080. KaiYou identified the CUDA backend. Results apply to this machine.
+Measured on one test PC, not a target spec: a Windows PC with an i7-13700K, 32 GB RAM and a 10 GB GeForce RTX 3080. KaiYou identified the CUDA backend. Results apply to this machine only.
 
 ## 3D rendering
 

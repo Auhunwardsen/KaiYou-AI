@@ -312,6 +312,63 @@ def _default_pipeline_factory(model, prof, progress):
     return run
 
 
+def _use_worker(prof):
+    """True when video models run in the generation worker process (nova/genclient.py), the default."""
+    try:
+        from nova import genclient
+        return genclient.worker_mode(prof) == "process"
+    except Exception:
+        return False
+
+
+def _worker_factory():
+    from nova import genclient
+    return genclient.remote_video_factory
+
+
+def _run_guarded(run_fn, fac, model, prof, image, prompt, size, frames, fps, steps, seed, say, use_worker):
+    """Run the model once. Before it, the VRAM watchdog may shrink the size; on a real out-of-memory error it retries
+    once, one step further down. Returns (frames, w, h, prof_used). Injected test factories skip the watchdog."""
+    from nova import vramwatch
+    if not use_worker or not prof.get("vram_watch", True):
+        w, h = size
+        return run_fn(image, prompt, w, h, frames, fps, steps, seed), w, h, prof
+    free = vramwatch.free_vram_gb(prof)
+    start = vramwatch.learned_start(prof, model, free is not None)
+    dec = vramwatch.plan(prof, "video", model, size, free, frames=frames, start=start)
+    if not dec.fits:
+        raise vramwatch.VramError(dec.message)
+    note = vramwatch.describe(dec, size)
+    if note:
+        say(note)
+    mode = "plan"
+    try:
+        out = _call_video(fac, model, dec, image, prompt, frames, fps, steps, seed, say)
+    except Exception as e:
+        nxt = vramwatch.one_more(dec, "video", model, frames) if vramwatch.is_oom(e) else None
+        if nxt is None:
+            raise
+        say("Ran out of graphics memory; trying again with " + vramwatch.describe(nxt, size).split("using ", 1)[-1])
+        try:
+            out = _call_video(fac, model, nxt, image, prompt, frames, fps, steps, seed, say)
+        except Exception as e2:
+            vramwatch.record(prof, model, nxt, "oom", ok=False)
+            if vramwatch.is_oom(e2):
+                raise vramwatch.VramError(f"Still out of graphics memory after stepping down to {nxt.label} at "
+                                          f"{nxt.size[0]}x{nxt.size[1]}. Try a shorter clip or a smaller size.") from e2
+            raise
+        dec, mode = nxt, "oom"
+    if dec.steps:
+        vramwatch.record(prof, model, dec, mode)
+    return out, dec.size[0], dec.size[1], dec.prof
+
+
+def _call_video(fac, model, dec, image, prompt, frames, fps, steps, seed, say):
+    """The remote factory is cheap to call (the worker keeps the loaded model), so each attempt asks for its own."""
+    w, h = dec.size
+    return fac(model, dec.prof, say)(image, prompt, w, h, frames, fps, steps, seed)
+
+
 def _release_gpu():
     """Free pipeline memory after a run: the factory's closure is gone, so collect and empty the GPU caches.
     Only touches torch when it is already imported (a motion-only run never loads it)."""
@@ -419,7 +476,8 @@ def generate_video(prompt_or_image, seconds=None, fps=None, size=None, seed=None
         return _result(False, f"Video model {HF_REPOS[engine]} (about {MODEL_GB.get(engine, 5):g} GB) is not "
                        "downloaded yet. Download it now? It is stored locally and used offline afterwards.",
                        needs_confirm=True, confirm_cmd=f"/makevideo confirm {src}", error="needs download")
-    fac = pipeline_factory or _default_pipeline_factory
+    use_worker = pipeline_factory is None and _use_worker(prof)
+    fac = pipeline_factory or (_worker_factory() if use_worker else _default_pipeline_factory)
     w = h = _even(size)
     n = int(round(seconds * min(fps, 24)))
     n = max(9, (n - 1) // 8 * 8 + 1)  # LTX/Wan want 8k+1 frames
@@ -427,20 +485,25 @@ def generate_video(prompt_or_image, seconds=None, fps=None, size=None, seed=None
     if engine == "ltx-video":
         steps = int(prof.get("ltx_steps") or steps or 30)
     gen_fps = min(fps, 24)
+    frames = None
     try:
-        if pipeline_factory is None:
-            _free_image_engine()
-        say(f"Loading {engine}...\n")
+        if pipeline_factory is None and not use_worker:
+            _free_image_engine()   # (the worker unloads its own image pipelines before it loads a video model)
+        if not use_worker:
+            say(f"Loading {engine}...\n")
         run_fn = fac(engine, prof, say)
         say("Generating frames...\n")
-        frames = run_fn(src if is_img else None, text, w, h, n, gen_fps, steps, seed)
+        frames, w, h, prof_used = _run_guarded(run_fn, fac, engine, prof, src if is_img else None, text, (w, h), n,
+                                               gen_fps, steps, seed, say, use_worker)
         if not frames:
             raise RuntimeError("the model returned no frames")
         say("Encoding...\n")
         ok, err = _frames_to_video(frames, out, gen_fps, fps if fps > gen_fps else None)
         if not ok:
             raise RuntimeError(f"ffmpeg failed: {err}")
-    except Exception as e:  # out of memory, missing torch/diffusers, driver trouble
+        if (w, h) != (_even(size), _even(size)):
+            meta["generated_size"] = [w, h]
+    except Exception as e:  # out of memory, missing torch/diffusers, driver trouble, a crashed or hung worker
         if is_img:
             say(f"{engine} failed ({e}); using the camera-motion fallback instead.\n")
             mv = motion if motion in MOTIONS else MOTIONS[seed % len(MOTIONS)]
@@ -452,8 +515,10 @@ def generate_video(prompt_or_image, seconds=None, fps=None, size=None, seed=None
         return _result(False, f"Video generation failed: {e}", error=str(e))
     finally:
         run_fn = None  # drop the pipelines, then give the VRAM back (otherwise it stays held until exit)
-        if pipeline_factory is None:
+        if pipeline_factory is None and not use_worker:
             _release_gpu()
+        if frames is not None and hasattr(frames, "cleanup"):
+            frames.cleanup()
     meta["steps"] = steps
     sc = _write_sidecar(out, meta)
     return _result(True, f"Video ready ({seconds:g}s, {fps} fps, {engine}): `{out}`", path=out, sidecar=sc)
@@ -501,4 +566,6 @@ def run(name, args=""):
         yield "\n" + res["text"]
         if res.get("needs_confirm"):
             yield f"\nReply `{res['confirm_cmd']}` to continue."
-    return gen()
+    from nova import jobs
+    title = rest[12:] if rest.lower().startswith("interpolate ") else rest
+    return jobs.submit_run("video", title, "/makevideo " + args, gen, polite=False)  # generate_video waits politely

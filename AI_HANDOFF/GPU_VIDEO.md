@@ -1,6 +1,6 @@
 # Windows GPU video verification
 
-The test PC has an NVIDIA GeForce RTX 3080 with 10,240 MiB of VRAM and driver 621.47, as reported by `nvidia-smi`. The isolated FFmpeg executable was the Windows 9.0.2 Gyan essentials build. It listed CUDA, DXVA2, D3D11VA, D3D12VA, QSV, VAAPI and AMF as compiled acceleration methods. The render checks exercised CUDA and NVIDIA H.264 NVENC on this PC.
+Everything below was measured on one test PC, not a target spec. The test PC has an NVIDIA GeForce RTX 3080 with 10,240 MiB of VRAM and driver 621.47, as reported by `nvidia-smi`. The isolated FFmpeg executable was the Windows 9.0.2 Gyan essentials build. It listed CUDA, DXVA2, D3D11VA, D3D12VA, QSV, VAAPI and AMF as compiled acceleration methods. The render checks exercised CUDA and NVIDIA H.264 NVENC on this PC.
 
 | Check | Measured result |
 | --- | --- |

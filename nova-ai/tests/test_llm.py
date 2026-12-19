@@ -34,7 +34,7 @@ def test_chat_stream_requires_ollama_done_marker(monkeypatch):
     stream = llm.chat_stream([{"role": "user", "content": "hello"}])
     assert next(stream) == "partial"
     assert next(stream) == " answer"
-    with pytest.raises(OllamaError, match="ended before the answer was complete"):
+    with pytest.raises(OllamaError, match="cut off"):
         next(stream)
     assert response.closed
 

@@ -35,6 +35,20 @@ class BoardTest(unittest.TestCase):
         self.assertEqual([task["status"] for task in result], ["running", "queued"])
         self.assertEqual(result[0]["detail"], "Rendering")
 
+    def test_invalid_display_text(self):
+        for field in ("title", "owner", "detail"):
+            for value in ("bad\0text", "\ud800"):
+                sample = copy.deepcopy(SAMPLE)
+                sample["tasks"][0][field] = value
+                self.path.write_text(json.dumps(sample), encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "invalid text"):
+                    read_board(self.path)
+
+    def test_deeply_nested_file_is_a_read_error(self):
+        self.path.write_bytes(b"[" * 5000 + b"]" * 5000)
+        with self.assertRaises(ValueError):
+            read_board(self.path)
+
     def test_strict_schema_and_concurrent_writes(self):
         sample = copy.deepcopy(SAMPLE)
         sample["tasks"].append(dict(sample["tasks"][0]))

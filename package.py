@@ -6,15 +6,19 @@ import re
 import sys
 
 root = Path(__file__).resolve().parent
+version_match = re.search(r'(?m)^__version__ = "([0-9]+(?:\.[0-9]+)+)"$', (root / "nova-ai/nova/__init__.py").read_text(encoding="utf-8"))
+if not version_match:
+    raise RuntimeError("Could not determine KaiYou version")
+version = version_match.group(1)
 portable = "--portable" in sys.argv
 candidate = "--candidate" in sys.argv
 out_dir = root.parent / "release-candidates" if candidate else root.parent
 out_dir.mkdir(parents=True, exist_ok=True)
 suffix = " - Candidate" if candidate else ""
-out = out_dir / (f"KaiYou Suite 1.3.0 - Windows Portable{suffix}.zip" if portable
-                 else f"KaiYou Suite 1.3.0 - Live Handoff{suffix}.zip")
+out = out_dir / (f"KaiYou Suite {version} - Windows Portable{suffix}.zip" if portable
+                 else f"KaiYou Suite {version} - Live Handoff{suffix}.zip")
 files = {}
-for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
+for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", root/"DEVELOPMENT_PLAN.md", root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
     if not path.name.startswith("~"):
         files[path.name] = path
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
@@ -22,7 +26,7 @@ GENERATED = ("nova-ai/tests/screens/", "nova-ai/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
 PORTABLE_SKIP = {"Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
 # Screenshots are documentation only: in the source handoff, not in the portable app download.
-folders = ("AI_HANDOFF", "nova-ai", "fl-companion", "Craft Patches", "Samples", "project-board")
+folders = ("AI_HANDOFF", "nova-ai", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")
 for folder in folders if portable else folders + ("Screenshots",):
     for path in (root / folder).rglob("*"):
         if any(p.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp")) or p in {"__pycache__", "venv", "node_modules"} for p in path.relative_to(root).parts):

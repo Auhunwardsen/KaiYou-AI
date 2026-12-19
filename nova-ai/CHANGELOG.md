@@ -1,5 +1,91 @@
 # KaiYou changelog
 
+## 1.5.1 (Dec 19, 2026): stability and reliability pass
+
+- New profiles keep background web learning off until explicitly enabled. Existing saved choices are preserved.
+- Worker-report parsing isolates corrupt, oversized, stale, or non-file inputs; stream cleanup releases active chat state, and shutdown rejects newly submitted chats.
+- Project Monitor.bat opens a small native read-only view of the existing task board without launching Ollama, a profile, or learning workers. It polls the local snapshot and retains the last successful view during read errors. The Hub's existing project view and optional browser board remain available.
+- Generation queue recovers usable job records from malformed snapshots, pins persistence to the original profile, saves priority changes immediately and preserves terminal outcomes when a result stream closes. CLI reports malformed input instead of crashing.
+- Memory import validates the exported collection shapes and rolls back a failed database merge rather than retaining the partial import.
+- FL Companion preserves earlier MIDI, audio, beat and sample-pack exports under unique names, switches project notes safely, uses atomic local settings/notes writes, and closes its watcher gracefully; the built-in music command bridge also protects repeated MIDI exports.
+- Command Center reports independent worker sources and unavailable data more clearly, and can continue after a failed refresh.
+- Release ZIP names derive from the package version. Verification now checks malformed manifests, duplicate/escaping paths, modified files, and local desktop dependencies separately.
+
+## 1.5.0 (Dec 19, 2026): blueprint Phase A
+**Crash-proof AI jobs**
+- Picture and video models run in a separate worker process. A GPU driver crash, out-of-memory kill or hang stops
+  the job, not KaiYou: you get a plain message and the next job starts a fresh worker. A watchdog stops a worker
+  that sends no progress for 15 minutes; the model stays loaded between jobs and unloads after 10 idle minutes.
+- One job queue for pictures, video and 3D (`/jobs`, `/jobs pause|resume|cancel|priority <id>`), polite waiting,
+  and a "not run" list after a restart (nothing re-runs by itself).
+- VRAM watchdog: reads free graphics memory (NVIDIA, AMD, Intel, Apple where readable) and steps down instead of
+  failing (half precision, tiling, CPU offload, smaller size). After a real out-of-memory error it retries once one
+  step down and remembers what worked.
+
+**Your work survives a crash**
+- Skin Studio keeps an append-only edit journal per project. After a crash it offers to replay the unsaved edits;
+  a step that can't be replayed is skipped and named. The Editor restores your trim and export settings.
+- Disk cache for rendered layers, maps and preview frames (`/cache`, `cache_max_mb`): a 2048 px Skin Studio
+  composite went from about 670 ms to about 36 ms on reopen, an Editor preview frame from 339 ms to a cache hit.
+- Exact frame rates (29.97 is 30000/1001) and frame-number trims in the Editor and `/export`, so long exports
+  don't drift. The Editor preview shows half-size drafts while scrubbing, then the full frame.
+
+**Batch work without the window**
+- `python -m nova.cli "/pc"`, `--file batch.txt`, `--json`, standard input. Same yes rule as the window.
+
+**KaiYou knows itself**
+- `docs/KAIYOU_SELF.md` (rules, concepts, features, what is planned) is indexed with the other guides, and the
+  default inner prompt tells KaiYou to use it and to say what is built, untested or only planned.
+
+Tests: 622 passed. Fuzz: 112 commands x 10 hostile inputs, 0 crashes. All GPU-crash and out-of-memory paths are
+simulated; none has been tried on a real GPU yet.
+
+## 1.4.0 (Dec 19, 2026)
+**Works for anyone, on any PC**
+- Neutral defaults: nothing assumes one person's name, hobbies, software or graphics card. Optional "About you"
+  (name, interests, answer style) in Settings and in the first-run chat setup (`/setup`, skippable).
+- First run detects the hardware, picks a model size that fits (NVIDIA, AMD, Intel, Apple or CPU only) and shows
+  what would download before anything does.
+- Startup and imports work on Windows, macOS and Linux; Windows-only tools say so instead of failing.
+- Welcome screen and quick buttons are general (PC health, pictures, ideas, optimizations, teach KaiYou about you).
+
+**Replies that always work or explain why**
+- Clear messages when Ollama is not running or not installed, a model is missing (download offered, only after
+  yes), a model takes too long, memory runs out (falls back to the lite model), a reply is cut off or empty.
+- Very long conversations are trimmed to fit the model instead of failing. Stop works while a model is loading.
+
+**Self-update that works**
+- Git installs: the repo root above `nova-ai/` is found (before, the update check looked in the wrong folder and
+  never ran). Local edits or a diverged branch block the update with an explanation instead of being overwritten.
+- ZIP installs: `/update` gets the newest GitHub release (`update_source` setting), checks its SHA-256 when the
+  release lists one, self-tests the new version before and after copying it, moves removed files aside instead of
+  deleting them, and rolls back on any failure. `/revert` restores the backup. A daily idle check only tells you.
+
+**Stability**
+- Safe mode: if KaiYou crashes while starting, the next start skips plugins and says so; it clears after two
+  clean runs (`/safemode`, `/safemode off|on`). Errors in background threads are logged instead of vanishing.
+- Fuzz test: 110 commands x 10 hostile inputs, 0 crashes. `/web` no longer treats a plain word as a website.
+- Self-repair may not rewrite the updater or safe mode.
+
+**Speed**
+- Skin Studio 3D preview: 30% faster per frame (one integer depth sort instead of two float sorts).
+- Language review (`AI_HANDOFF/LANGUAGE.md`): the app stays Python; the slow parts already run in native code.
+
+**Memory and storage**
+- Recall works without the embedding model: a stemmed keyword index (SQLite FTS5, with a LIKE fallback) ranks
+  saved facts and reference passages, and the old strict 50 percent word gate no longer hides a fact that matches the
+  one rare word in a question.
+- Duplicates are caught by normalised text and near-identical wording even with no embeddings.
+- Corrections ("actually ...", "I moved ...") replace the contradicted fact; "forget ..." removes it at once.
+- Facts the learner picked up on its own fade when unused for months and are tidied away; facts you typed never fade.
+- Exchanges the model could not learn from (Ollama down) are retried after a minute and survive a crash.
+- Storage: schema version table with forward migrations and a copy of the old file before the first one,
+  integrity check at start with automatic recovery (the bad file is kept), busy timeout, size cap
+  (`memory_max_mb`), daily tidy, `/memory export|import|status|tidy|repair`.
+- Faster: tagged vector search no longer loops over every row (8.3 ms to 0.02 ms for the mask at 200k rows);
+  listing ZIP members in the Blackhole memory no longer scans every stored file (62 ms to 0.004 ms at 1M files).
+- Learning prompts and the web starter topics no longer assume one user's hobbies or software.
+
 ## 1.3.1 candidate (Dec 18, 2026)
 **Self-repair and self-build**
 - KaiYou fixes errors it hits, builds goals you queue with `/selfbuild <goal>` and improves its weakest command. All of this happens in a testing version, a private copy of the app. The test suite must pass before anything is offered. `/selfrepair show`, `try` and `apply <id> yes` let you review, try and apply it. Applying is backed up, checked at start, rolled back automatically on failure and undone with `/revert`. Every attempt is saved as a lesson.

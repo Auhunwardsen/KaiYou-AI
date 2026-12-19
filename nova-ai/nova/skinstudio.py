@@ -23,9 +23,9 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import colorchooser, filedialog, simpledialog, ttk
+from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from nova import finish_library, learn, skins as sk, valve_models, weapon_library
+from nova import diskcache, finish_library, learn, skins as sk, valve_models, weapon_library
 from nova.embedded_tool import mount_frame
 
 BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER = ("#101114", "#18191e", "#141519", "#ececf1", "#9a9dab",
@@ -300,6 +300,7 @@ class SkinStudio:
         self.q = queue.Queue()
         self.doc, self.folder = None, None
         self.hist = sk.History()
+        self.pj = None  # edit journal (crash recovery), attached once the project has a folder
         self.sel = 0
         self.mesh = self.m3 = None
         self._mesh_revision = 0
@@ -832,6 +833,7 @@ class SkinStudio:
         self.doc, self.folder = doc, folder
         self._tex_color = None
         self.hist = sk.History()
+        self._pj_attach()
         self.sel = 0
         self.last_export = None
         self.style_var.set(doc.get("style", "custom"))
@@ -858,8 +860,78 @@ class SkinStudio:
         except Exception as e:
             self._status(f"Could not open {path}: {e}")
             return
+        note = self._offer_recovery(doc, folder)
+        if note is not None:
+            doc = note[0]
         self._set_doc(doc, folder)
-        self._status(f"Opened {doc['name']} ({folder})")
+        if note is not None:
+            self._pj_save(force=True)  # the recovered state becomes the new snapshot; the journal is compacted
+            self._status(note[1])
+        else:
+            self._status(f"Opened {doc['name']} ({folder})")
+
+    # ------------------------------------------------------------ crash recovery (edit journal)
+    def _ask_recover(self, found):
+        """Yes/no question; a method of its own so tests can answer it without a dialog."""
+        return messagebox.askyesno(
+            "Recover edits",
+            f"Skin Studio found {found} edit(s) that were not saved. It may have closed unexpectedly.\n\n"
+            "Recover them?", parent=self.win.winfo_toplevel())
+
+    def _offer_recovery(self, doc, folder):
+        """-> (recovered_doc, message) when the user recovers journaled edits, else None. A declined or empty
+        journal is discarded so the question is asked once."""
+        try:
+            rec = sk.recover_project(folder)
+        except Exception:
+            rec = None
+        if not rec:
+            return None
+        new, info = rec
+        if info["applied"] and self._ask_recover(info["found"]):
+            msg = f"Recovered {info['applied']} of {info['found']} unsaved edit(s) in {new.get('name', 'project')}."
+            skip = sk.describe_skipped(info["skipped"])
+            return new, (msg + " " + skip).strip()
+        try:
+            from nova import editlog
+            editlog.Journal(sk.journal_path(folder)).compact()
+        except Exception:
+            pass
+        return None
+
+    def _pj_attach(self):
+        if self.pj is not None:
+            try:
+                self.pj.close()
+            except Exception:
+                pass
+            self.pj = None
+        if self.doc and self.folder and os.path.isdir(self.folder):
+            try:
+                self.pj = sk.ProjectJournal(self.folder, self.doc)
+            except Exception:
+                self.pj = None
+
+    def _pj_record(self):
+        if self.pj is None and self.doc and self.folder and os.path.isdir(self.folder):
+            self._pj_attach()  # the project got its folder after it was opened (first save)
+        if self.pj is not None and self.doc:
+            try:
+                self.pj.record(self.doc)
+            except Exception:
+                pass
+
+    def _pj_save(self, force=False):
+        """Write the snapshot (project.json), then compact the journal. Used by Save, autosave and close."""
+        had = self.folder
+        self.folder = sk.save_project(self.doc, self.folder)
+        if self.pj is None or had != self.folder:
+            self._pj_attach()
+        if self.pj is not None:
+            try:
+                self.pj.saved(self.doc)
+            except Exception:
+                pass
 
     def ask_new(self):
         name = simpledialog.askstring("New Skin", "Project name:", parent=self.win.winfo_toplevel(),
@@ -877,10 +949,11 @@ class SkinStudio:
     def save(self):
         if not self.doc:
             return
-        self.folder = sk.save_project(self.doc, self.folder)
+        self._pj_save()
         self._status(f"Saved {self.doc['name']} to {self.folder}")
 
     def _changed(self, render=True, rebuild_props=False, relist=False):
+        self._pj_record()
         if relist:
             self._refresh_list()
         if rebuild_props:
@@ -898,7 +971,7 @@ class SkinStudio:
         self._save_job = None
         if self.doc:
             try:
-                self.folder = sk.save_project(self.doc, self.folder)
+                self._pj_save()
             except Exception as e:
                 if self.status.winfo_exists():
                     self._status(f"Auto-save failed: {e}")
@@ -1509,7 +1582,7 @@ class SkinStudio:
         self._ev.set()
 
     def _worker(self):
-        cache = sk.RenderCache()
+        cache = sk.RenderCache(disk=diskcache.default())
         islands = {}
         while self._alive:
             self._ev.wait(0.5)
@@ -1863,7 +1936,8 @@ class SkinStudio:
         def work():
             try:
                 start = time.monotonic()
-                result = sk.export(doc, folder, mesh=mesh, settings=st)
+                result = sk.export(doc, folder, mesh=mesh, settings=st,
+                                   cache=sk.RenderCache(max_bytes=256 * 1024 * 1024, disk=diskcache.default()))
                 learn.note("skin", "export", seconds=time.monotonic()-start, style=doc["style"], size=doc["size"])
                 self.q.put(("export", result))
             except Exception as e:
@@ -2126,6 +2200,11 @@ class SkinStudio:
         if self._save_job:
             self.win.after_cancel(self._save_job)
             self._autosave()
+        if self.pj is not None:
+            try:
+                self.pj.close()
+            except Exception:
+                pass
         if SkinStudio._open is self:
             SkinStudio._open = None
 

@@ -10,10 +10,13 @@ inner prompt that both the user and KaiYou can update, and tool calling.
 | VRAM | Model | Context | Lite |
 |---|---|---|---|
 | 15 GB+ | qwen3:14b | 32K | qwen3.5:4b |
-| 9.5 GB+ (RTX 3080 10 GB) | qwen3.5:9b | 32K | qwen3.5:4b |
+| 9.5 GB+ (example: a 10 GB card) | qwen3.5:9b | 32K | qwen3.5:4b |
 | 7 GB+ | qwen3.5:9b | 16K | qwen3.5:4b |
 | 3.5 GB+ | qwen3.5:4b | 16K | qwen3.5:2b |
 | CPU / integrated | qwen3.5:2b | 8K | qwen3.5:0.8b |
+| CPU only, under 6 GB RAM | qwen3.5:0.8b | 4K | qwen3.5:0.8b |
+
+Apple Silicon uses 60% of unified memory as VRAM (16 GB RAM or more). Sizes shown to the user before any download are in `model_setup.SIZE_GB`.
 
 - `/model setup` previews the plan. `/model setup yes` pulls the base model, saves a
   variant `<base>-agent` with the larger `num_ctx` (Ollama `/api/create`), and points
@@ -94,3 +97,26 @@ Each call is logged to the activity feed.
   now sends bare numbers as ints; (2) qwen3.5 thinking mode sometimes ends with empty content (about half the
   time after a tool result), so an empty round is retried once with `think: false`.
 - Suite: 410 passed after these fixes. The torch speedups are still untested against real torch.
+
+## 5. First run and chat failures (universal use)
+
+First run (`nova/firstrun.py`, `/setup`): if `setup_done` is false, the window sends `/setup` once. It is a chat
+flow: optional name, interests, tone (saved as `user_name`, `user_interests`, `tone`; `Config.get("personality")`
+adds them as one sentence), then a hardware check, the recommended model with its download size, and a yes/no.
+Nothing downloads without `yes`. Any normal question typed mid-setup ends the setup and is answered. Existing
+installs are marked done on load (and the old "music producer" personality is moved into `user_interests`).
+
+Chat failures never show a traceback or hang (`llm.py`, `service.py`, tests in `tests/test_universal.py` using
+the switches in `tests/mock_ollama.py`):
+
+| Case | What the user sees |
+|---|---|
+| Ollama not running / not installed | how to start it / where to install it; commands without a model still work |
+| Model missing | offer to download (size shown); only a `yes` as the next message starts it |
+| Load timeout, server timeout | "took too long": wait or use `/lite` (`llm.stream_timeout`, default 600 s) |
+| Not enough memory | one retry with `lite_model` (remembered 10 minutes) plus a note; clear message if that fails too |
+| Stream cut mid-answer | the partial text is kept and marked as cut off |
+| Input longer than `num_ctx` | `llm.fit_messages` drops old messages, then shortens the longest ones; a note says so |
+| Empty reply | brain retries once without thinking, then a short message |
+| Non-UTF-8 output | decoded with replacement characters |
+| Stop | works while the model is still loading (`_open_cancellable`) and mid-answer |

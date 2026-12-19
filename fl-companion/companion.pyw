@@ -11,11 +11,14 @@ import math
 import queue
 import os
 import random
+import re
+import subprocess
 import sys
 import threading
 import time
 import tkinter as tk
 from datetime import datetime
+from pathlib import Path
 from tkinter import ttk
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +26,7 @@ import music_engine as me  # noqa: E402
 import synth  # noqa: E402
 import commands as cmds  # noqa: E402
 import icons as ui_icons  # noqa: E402
+from local_files import replace_text, write_export  # noqa: E402
 
 try:
     import winsound  # Windows only, part of stdlib
@@ -84,25 +88,39 @@ def apply_prefs(s):
 def load_settings():
     try:
         with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
-            return {**DEFAULTS, **json.load(f)}
-    except Exception:
-        return dict(DEFAULTS)
+            settings = json.load(f)
+    except (OSError, ValueError):
+        settings = {}
+    if not isinstance(settings, dict):
+        settings = {}
+    choices = {"key": me.NOTES, "mood": list(me.MOODS), "genre": list(me.GENRES),
+               "accent": list(ACCENTS), "bars_per_chord": [1, 2],
+               "chord_rhythm": ["Sustain", "Stabs", "Syncopated"]}
+    for key, default in DEFAULTS.items():
+        value = settings.get(key)
+        types = (float, int) if key == "ui_scale" else (type(default),)
+        if type(value) not in types or (key in choices and value not in choices[key]):
+            settings[key] = default
+    if not math.isfinite(settings["ui_scale"]):
+        settings["ui_scale"] = DEFAULTS["ui_scale"]
+    if not re.fullmatch(r"\d+x\d+[+-]\d+[+-]\d+", settings["geometry"]):
+        settings["geometry"] = ""
+    return settings
 
 
 def save_settings(s):
-    os.makedirs(DATA_DIR, exist_ok=True)
-    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
-        json.dump(s, f, indent=2)
+    replace_text(SETTINGS_FILE, json.dumps(s, indent=2))
 
 
 def open_folder(path):
+    path = os.path.abspath(path)
     os.makedirs(path, exist_ok=True)
     if sys.platform.startswith("win"):
         os.startfile(path)  # noqa
     elif sys.platform == "darwin":
-        os.system(f'open "{path}"')
+        subprocess.Popen(["open", path])
     else:
-        os.system(f'xdg-open "{path}" >/dev/null 2>&1 &')
+        subprocess.Popen(["xdg-open", path], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 # ------------------------------------------------------------------ tiny preview synth
@@ -204,6 +222,7 @@ class Companion(tk.Tk):
         self.grid_data = None
         self.taps = []
         self._q = queue.Queue()
+        self._closing = False
 
         top = tk.Frame(self, bg=BG)
         top.pack(fill="x", padx=18, pady=(12, 10))
@@ -267,12 +286,12 @@ class Companion(tk.Tk):
         self._tick()
         self._autosave_notes()
         self._poll_q()
-        if self.embedded and os.environ.get("KAIYOU_HUB_PIPE") and sys.stdin:
+        if (os.environ.get("KAIYOU_HUB_PIPE") or os.environ.get("KAIYOU_FL_WATCHER_PIPE")) and sys.stdin:
             def wait_for_parent():
                 try:
                     sys.stdin.read(1)
                 finally:
-                    self.after(0, self._close)
+                    self._q.put(self._close)
             threading.Thread(target=wait_for_parent, daemon=True).start()
         if not self.embedded:
             self.protocol("WM_DELETE_WINDOW", self._close)
@@ -367,10 +386,8 @@ class Companion(tk.Tk):
             return 140
 
     def _export(self, midi, kind, label):
-        os.makedirs(EXPORT_DIR, exist_ok=True)
         fname = f"{datetime.now():%m%d_%H%M%S} {kind} {label}.mid".replace("/", "-").replace("#", "s")
-        path = os.path.join(EXPORT_DIR, fname)
-        midi.save(path)
+        path = write_export(os.path.join(EXPORT_DIR, fname), midi.to_bytes())
         if kind in ("Chords", "Melody", "Drums", "Arp"):
             try:
                 from suite_events import record_midi
@@ -379,7 +396,7 @@ class Companion(tk.Tk):
                 pass  # Learning is optional when Companion runs alone.
         self.clipboard_clear()
         self.clipboard_append(path)
-        self._say(f"Saved {fname} (path copied). Drag it from the Exports folder into FL.")
+        self._say(f"Saved {os.path.basename(path)} (path copied). Drag it from the Exports folder into FL.")
         return path
 
     # ---------------------------------------------------------- Chords
@@ -716,14 +733,22 @@ class Companion(tk.Tk):
         row.pack(fill="x", pady=(10, 4))
         self._label(row, "Project").pack(side="left")
         self.proj_var = tk.StringVar(value=f"Beat {datetime.now():%b %d}")
-        tk.Entry(row, textvariable=self.proj_var, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
-                 highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT).pack(side="left", fill="x", expand=True, padx=6)
+        project = tk.Entry(row, textvariable=self.proj_var, bg=PANEL, fg=FG, insertbackground=FG, relief="flat",
+                           highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
+        project.pack(side="left", fill="x", expand=True, padx=6)
+        for event in ("<Return>", "<FocusOut>"):
+            project.bind(event, lambda _: self._switch_notes())
         ttk.Button(row, text="Notes folder", command=lambda: open_folder(NOTES_DIR)).pack(side="right")
 
         self._label(f, "Session notes (auto-saved)", bold=True).pack(fill="x", pady=(6, 2))
         self.notes_box = self._text(f, height=7)
+        self.notes_box.configure(state="disabled")
         self.notes_box.pack(fill="x")
-        self._load_notes()
+        self.notes_status = self._label(f, "", color=MUTED, wrap=True)
+        self.notes_status.pack(fill="x")
+        self._active_notes_path = None
+        self._active_notes_text = ""
+        self._switch_notes()
 
         ib = tk.Frame(f, bg=BG)
         ib.pack(fill="x", pady=8)
@@ -743,21 +768,37 @@ class Companion(tk.Tk):
         safe = "".join(ch for ch in self.proj_var.get() if ch.isalnum() or ch in " -_").strip() or "Session"
         return os.path.join(NOTES_DIR, safe + ".md")
 
-    def _load_notes(self):
-        p = self._notes_path()
-        if os.path.exists(p):
-            with open(p, "r", encoding="utf-8") as fh:
-                self._set_text(self.notes_box, fh.read())
+    def _switch_notes(self):
+        path = self._notes_path()
+        if path == self._active_notes_path or not self._save_notes():
+            return
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            text = ""
+        except (OSError, UnicodeError) as exc:
+            self.notes_status.configure(text=f"Could not open {os.path.basename(path)}. {exc}")
+            return
+        self._set_text(self.notes_box, text)
+        self._active_notes_path = path
+        self._active_notes_text = text
+        self.notes_status.configure(text="")
 
     def _save_notes(self):
+        path = self._active_notes_path
+        if path is None:
+            return True
+        text = self.notes_box.get("1.0", "end-1c")
+        if text == self._active_notes_text:
+            return True
         try:
-            txt = self.notes_box.get("1.0", "end").strip()
-            if txt:
-                os.makedirs(NOTES_DIR, exist_ok=True)
-                with open(self._notes_path(), "w", encoding="utf-8") as fh:
-                    fh.write(txt + "\n")
-        except Exception:
-            pass
+            replace_text(path, text)
+        except OSError as exc:
+            self.notes_status.configure(text=f"Could not save {os.path.basename(path)}. {exc}")
+            return False
+        self._active_notes_text = text
+        self.notes_status.configure(text="")
+        return True
 
     def _autosave_notes(self):
         self._save_notes()
@@ -843,6 +884,8 @@ class Companion(tk.Tk):
                     fn()
                 except Exception as e:
                     self._say(f"Error: {e}")
+                if self._closing:
+                    return
         except queue.Empty:
             pass
         self.after(40 if busy or threading.active_count() > 1 else 200, self._poll_q)
@@ -885,8 +928,8 @@ class Companion(tk.Tk):
         name, _, args = text[1:].partition(" ")
         name, args = name.lower(), args.strip()
         st = self._state()
-        p = cmds.parse_common(args, st)
         try:
+            p = cmds.parse_common(args, st) if name in {"beat", "pack", "chords", "drums", "arrange", "key", "bpm", "genre"} else {}
             if name == "help":
                 self._out(cmds.help_text())
             elif name == "beat":
@@ -1113,7 +1156,7 @@ class Companion(tk.Tk):
         def done(res):
             if isinstance(res, Exception):
                 local = cmds.fl_answer(text)
-                self._out(local[0] if local else "KaiYou isn't running (start it with start_kaiyou.bat) and nothing in the "
+                self._out(local[0] if local else "KaiYou isn't running (open the KaiYou app first) and nothing in the "
                                                  "FL guide matched. Try /help.")
             else:
                 self._out(res)
@@ -1209,7 +1252,7 @@ class Companion(tk.Tk):
             self._gen_sound()
             return
         path = os.path.join(EXPORT_DIR, "Sounds", cmds._safe(f"{self._last_kind} {datetime.now():%H%M%S}.wav"))
-        synth.save_wav(self._last_buf, path)
+        path = write_export(path, synth.to_wav_bytes(self._last_buf))
         self._say(f"Saved {os.path.basename(path)}")
         self._out_path(f"Saved sound {os.path.basename(path)}", path)
 
@@ -1294,8 +1337,8 @@ class Companion(tk.Tk):
         self.after(1000, self._tick)
 
     def _close(self):
-        self._save_notes()
-        stop_audio()
+        if not self._save_notes():
+            return
         self.s.update(key=self.key_var.get(), mood=self.mood_var.get(), bpm=self._bpm(), on_top=self.on_top_var.get(),
                       genre=self.genre_var.get(), bars_per_chord=int(self.bpc_var.get()),
                       chord_rhythm=self.crh_var.get(), sevenths=self.sev_var.get())
@@ -1303,7 +1346,13 @@ class Companion(tk.Tk):
             self.s["geometry"] = self.geometry()
         try:
             save_settings(self.s)
-        except Exception:
+        except OSError as exc:
+            self._say(f"Could not save settings. {exc}")
+            return
+        self._closing = True
+        try:
+            stop_audio()
+        except RuntimeError:
             pass
         self.destroy()
 

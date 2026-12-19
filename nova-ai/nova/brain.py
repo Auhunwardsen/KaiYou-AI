@@ -19,6 +19,7 @@ from collections import OrderedDict, deque
 
 from . import agent_tools, preferences
 from .llm import Cancelled, OllamaError, ToolCalls
+from .store import jaccard, tokens
 
 log = logging.getLogger("nova")
 
@@ -30,6 +31,7 @@ SUMMARIZE_AFTER = 24
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_FILES = 5000
 CHUNK_SIZE, CHUNK_OVERLAP = 900, 150
+KEYWORD_MIN_MATCH = 0.3   # share of a question's informative words a stored fact must contain (no-embedding mode)
 
 TEXT_EXT = {".txt", ".md", ".markdown", ".py", ".js", ".ts", ".json", ".csv", ".log", ".html", ".htm", ".xml", ".ini",
             ".cfg", ".yaml", ".yml", ".bat", ".ps1", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".toml",
@@ -46,9 +48,12 @@ Rules:
   people in their life, routines, recurring problems and what fixed them. Skip small talk, one-off questions,
   general knowledge and anything the assistant said unless the user confirmed it.
 - kind "idea": a creative or project idea the user expressed. kind "todo": something the user committed to do.
-- Write each item as one short standalone sentence, e.g. "User makes trap beats in FL Studio 21".
+- Write each item as one short standalone sentence, e.g. "User uses Blender 4.2 for 3D modelling".
 - If an existing item should change, use "update" with its id. If it is now wrong, "delete" it.
+  When the user corrects themselves ("actually...", "no, it's...", "I moved/switched/stopped..."), the old fact is
+  wrong: "update" it with the corrected sentence, or "delete" it and "add" the new one. Never keep both.
   Never add something that an existing item already says.
+- Requests to forget something are handled elsewhere: do not save them as facts.
 - importance: 1 (minor) to 5 (core identity / big goal).
 - If nothing is worth saving return {"operations": []}.
 
@@ -69,6 +74,17 @@ def _clip(text, n):
 
 def _now_str():
     return time.strftime("%A, %B %d %Y, %I:%M %p")
+
+
+# A message that starts like this corrects or withdraws something said before.
+CORRECTION_CUE = re.compile(
+    r"^\W*(?:actually|correction|scratch that|no[,.!]|nope|wait[,.!]|that(?:'s| is| was) (?:not|wrong|incorrect)|"
+    r"that isn'?t (?:right|true)|i meant|i mean[t]? to say|i (?:no longer|don'?t .{1,40} anymore|moved|switched|"
+    r"changed|stopped|quit)|not anymore)", re.I)
+# "forget my favourite colour", "please forget that I own a car": an explicit request to drop a memory.
+FORGET_CUE = re.compile(
+    r"^\W*(?:please\s+)?(?:forget|stop remembering|don'?t remember|erase from (?:your )?memory)\s+"
+    r"(?:about\s+|that\s+|what i (?:said|told you) about\s+)?(.{3,200}?)\W*$", re.I | re.S)
 
 
 # ---------------------------------------------------------------- file reading
@@ -156,6 +172,7 @@ class Brain:
         self.activity = deque(maxlen=300)  # {"time","source","text"} newest last
         self._step = None                  # what the background worker is doing right now
         self._last_idle_llm = 0.0
+        self._retry_at = 0.0               # when to retry a queue that Ollama could not take
         self._load_queue()
         self._worker = None
 
@@ -166,6 +183,9 @@ class Brain:
             return
         self._worker = threading.Thread(target=self._work_loop, name="nova-learner", daemon=True)
         self._worker.start()
+        if getattr(self.store, "recovered_from", None):
+            self.log_activity("memory", "The memory database was damaged; it was rebuilt and the old file kept as "
+                              + os.path.basename(self.store.recovered_from))
         self._wake.set()  # run housekeeping once (re-embed, leftover queue)
         if self.cfg.get("watch_folders"):
             self.rescan_folders(self.cfg.get("watch_folders"), delay=20.0)
@@ -209,9 +229,16 @@ class Brain:
             p = self._prefix("d")
             return self.llm.embed([p + t for t in texts])
         except OllamaError as e:
-            log.info("embed failed: %s", e)
-            self._embed_fail_until = time.time() + 30
+            self._embed_failed(e)
             return None
+
+    def _embed_failed(self, error):
+        log.info("embed failed: %s", error)
+        self._embed_fail_until = time.time() + 30
+        if not getattr(self, "_embed_warned", False):
+            self._embed_warned = True  # told once, by the background worker (never in the middle of a chat turn)
+            self._embed_notice = ("No embedding model is available, so I search my memory by keywords "
+                                  f"instead ({_clip(str(error), 100)}). Pull the model named in Settings to improve recall.")
 
     def embed_query(self, text):
         key = text[:500]
@@ -223,9 +250,9 @@ class Brain:
         try:
             vec = self.llm.embed([self._prefix("q") + key])[0]
         except OllamaError as e:
-            log.info("embed failed: %s", e)
-            self._embed_fail_until = time.time() + 30
+            self._embed_failed(e)
             return None
+        self._embed_warned = False
         self._qcache[key] = vec
         if len(self._qcache) > 64:
             self._qcache.popitem(last=False)
@@ -246,21 +273,16 @@ class Brain:
     # ------------------------------------------------------------ items
     def add_item(self, kind, text, importance=3, meta=None, embed_text=None, dedupe=None):
         """Add an item; for memory/idea/todo, near-duplicates reinforce the existing one.
-        Returns (id, created: bool)."""
+        Returns (id, created: bool). Works with no embedding model: duplicates are then found by identical
+        normalised text, then by near-identical wording."""
         text = text.strip()
         if dedupe is None:
             dedupe = kind in ("memory", "idea", "todo")
         vecs = self.embed_docs([embed_text or text])
         vec = vecs[0] if vecs else None
         if dedupe:
-            if vec:
-                same = self.store.search_items(vec, kinds=[kind], k=1, min_sim=0.92)
-                same = [s for s in same if not s["done"]]
-            else:
-                same = [s for s in self.store.keyword_search_items(text, kinds=[kind], k=5)
-                        if s["text"].strip().lower() == text.lower() and not s["done"]]
-            if same:
-                old = same[0]
+            old = self._find_duplicate(kind, text, vec)
+            if old:
                 self.store.touch_items([old["id"]])
                 if importance > old["importance"]:
                     self.store.update_item(old["id"], importance=importance)
@@ -270,6 +292,20 @@ class Brain:
             n = int(self.store.kv_get("mem_since_profile", "0")) + 1
             self.store.kv_set("mem_since_profile", n)
         return rid, True
+
+    def _find_duplicate(self, kind, text, vec):
+        same = self.store.find_exact(kind, text)
+        if same:
+            return same
+        if vec:
+            near = [s for s in self.store.search_items(vec, kinds=[kind], k=1, min_sim=0.92) if not s["done"]]
+            if near:
+                return near[0]
+        mine = tokens(text)
+        for cand in self.store.keyword_search_items(text, kinds=[kind], k=5):
+            if not cand["done"] and jaccard(mine, tokens(cand["text"])) >= 0.8:
+                return cand
+        return None
 
     def update_item_text(self, item_id, text):
         vecs = self.embed_docs([text])
@@ -285,7 +321,7 @@ class Brain:
         if len(res) < k:
             seen = {r["id"] for r in res}
             for r in self.store.keyword_search_items(q, kinds=kinds, k=k):
-                if r["id"] not in seen and r["score"] >= 0.5:
+                if r["id"] not in seen and r.get("match", 0) >= KEYWORD_MIN_MATCH:
                     res.append(r)
         return res[:k]
 
@@ -300,7 +336,7 @@ class Brain:
     def retrieve(self, query):
         vec = self.embed_query(query)
         if vec:
-            mems = self.store.search_items(vec, kinds=["memory", "idea", "todo", "note"], k=8, min_sim=0.35)
+            mems = self.search_items(query, kinds=["memory", "idea", "todo", "note"], k=8, min_sim=0.35)
             examples = self.store.search_items(vec, kinds=["example"], k=2, min_sim=0.6)
             corrections = self.store.search_items(vec, kinds=["correction"], k=3, min_sim=0.55)
             chunks = self.store.search_chunks(vec, k=4, min_sim=0.45)
@@ -313,7 +349,7 @@ class Brain:
                         if len(chunks) == 4:
                             break
         else:
-            mems = self.store.keyword_search_items(query, kinds=["memory", "idea", "todo", "note"], k=8)
+            mems = self.search_items(query, kinds=["memory", "idea", "todo", "note"], k=8)
             examples, corrections = [], []
             chunks = [c for c in self.store.keyword_search_chunks(query, k=4) if c["score"] >= 0.5]
         mems = [m for m in mems if not (m["kind"] == "todo" and m["done"])]
@@ -566,15 +602,43 @@ class Brain:
             return len(self._queue)
 
     def queue_exchange(self, conv_id, user_text, assistant_text):
+        entry = {"conv_id": conv_id, "user": _clip(user_text, 1500), "assistant": _clip(assistant_text, 800)}
+        try:
+            if self.forget_request(user_text):
+                return  # handled right away; nothing for the learner to extract
+        except Exception:
+            log.exception("forget request failed")
+        if CORRECTION_CUE.match(user_text or ""):
+            entry["correction"] = True
         with self._qlock:
-            self._queue.append({"conv_id": conv_id, "user": _clip(user_text, 1500),
-                                "assistant": _clip(assistant_text, 800)})
+            self._queue.append(entry)
             del self._queue[:-60]  # bound memory if Ollama is down for a long time
+        self._save_queue()  # survives a crash or a forced close before the learner runs
         self._wake.set()
 
+    def forget_request(self, user_text):
+        """"forget X": remove the best matching saved facts now, without the model. Returns the removed items."""
+        m = FORGET_CUE.match(user_text or "")
+        if not m:
+            return []
+        topic = m.group(1).strip()
+        hits = self.search_items(topic, kinds=["memory", "idea", "todo", "note"], k=3, min_sim=0.5)
+        hits = [h for h in hits if h.get("match", 0) >= KEYWORD_MIN_MATCH or h.get("sim", 0) >= 0.55]
+        if not hits:
+            return []
+        best = hits[0].get("score", 0)
+        gone = [h for h in hits if h.get("score", 0) >= best - 0.08][:2]
+        for h in gone:
+            self.store.delete_item(h["id"])
+        self.log_activity("memory", "Forgot: " + "; ".join(_clip(h["text"], 80) for h in gone))
+        return gone
+
     def _save_queue(self):
-        with self._qlock:
-            self.store.kv_set("learn_queue", json.dumps(self._queue))
+        try:
+            with self._qlock:
+                self.store.kv_set("learn_queue", json.dumps(self._queue))
+        except Exception:
+            log.info("could not save the learning queue", exc_info=True)
 
     def _load_queue(self):
         try:
@@ -601,12 +665,17 @@ class Brain:
 
     def _work_loop(self):
         from . import polite
-        polite.background_thread(True)  # learning never competes with games/FL Studio for CPU or disk
+        polite.background_thread(True)  # learning never competes with games or music apps for CPU or disk
         while not self._stop.is_set():
             woke = self._wake.wait(timeout=self.idle_after)
             self._wake.clear()
             if self._stop.is_set():
                 break
+            notice, self._embed_notice = getattr(self, "_embed_notice", None), None
+            if notice:
+                self.log_activity("memory", notice)
+            if not woke and self.queue_size() and time.time() >= self._retry_at:
+                woke = True  # exchanges that could not be learned earlier (Ollama was down): try again
             if woke:
                 # Debounce: wait until the user has been quiet for `delay` seconds.
                 while not self._stop.is_set():
@@ -668,7 +737,9 @@ class Brain:
 
     def _idle_cycle(self):
         steps = [("Rescanning watched folders", self._idle_rescan),
+                 ("Embedding saved items", self._reembed_missing),
                  ("Merging duplicate memories", self._idle_consolidate),
+                 ("Tidying my memory", self._idle_maintain),
                  ("Refreshing your profile", self._idle_profile),
                  ("Reflecting on today's chats", self._idle_reflect),
                  ("Updating my inner prompt notes", self._idle_inner_prompt)]
@@ -735,6 +806,15 @@ class Brain:
         n = self.consolidate()
         if n:
             self.log_activity("memory", f"Merged {n} duplicate memor{'y' if n == 1 else 'ies'}")
+
+    def _idle_maintain(self):
+        """Once a day: let unused learned facts fade out, cap examples, enforce the size limit."""
+        if not self._every("maintain", 86400):
+            return
+        r = self.store.maintain(self.cfg.get("memory_max_mb", 0) or 0)
+        if r["faded"] or r["sources"]:
+            self.log_activity("memory", f"Tidied memory: {r['faded']} faded fact(s) removed, "
+                                        f"{r['sources']} old reference source(s) dropped to stay under the size limit")
 
     def _idle_profile(self):
         since = int(self.store.kv_get("mem_since_profile", "0"))
@@ -815,7 +895,12 @@ class Brain:
                 log.info("learning postponed: %s", e)
                 with self._qlock:
                     self._queue = batch + self._queue
+                self._retry_at = time.time() + 60
                 break
+            except Exception as e:  # a bad batch must not block the queue forever
+                log.exception("learner dropped a batch")
+                self.log_activity("learner", f"Skipped {len(batch)} exchange(s) it could not process: {e}")
+                continue
             touched.update(b["conv_id"] for b in batch if b["conv_id"])
             if self._idle_for() < self.delay:  # user is back: yield the GPU
                 self._wake.set()
@@ -837,10 +922,14 @@ class Brain:
         prompt = LEARN_PROMPT.replace("EXISTING", existing).replace("EXCHANGES", exchanges)
         raw = self.llm.chat([{"role": "user", "content": prompt}], format="json", options={"temperature": 0.1})
         ops = self._parse_ops(raw)
-        added = self.apply_ops(ops, shown)
+        corrective = any(b.get("correction") for b in batch)
+        before = self.store.counts()["memory"]
+        added = self.apply_ops(ops, shown, corrective=corrective, related=related)
         changed = sum(1 for o in ops if o.get("op") in ("update", "delete"))
         if added or changed:
             self.log_activity("learner", f"Learned {added} new thing(s), updated {changed} from your chats")
+        elif not ops:
+            log.debug("learner found nothing to save (%d memories stored)", before)
 
     @staticmethod
     def _parse_ops(raw):
@@ -855,9 +944,13 @@ class Brain:
         ops = data.get("operations") if isinstance(data, dict) else data
         return [o for o in (ops or []) if isinstance(o, dict)][:12]
 
-    def apply_ops(self, ops, allowed_ids):
-        """Apply learner operations. update/delete only touch items the model was shown."""
+    def apply_ops(self, ops, allowed_ids, corrective=False, related=()):
+        """Apply learner operations. update/delete only touch items the model was shown.
+
+        corrective: the user was correcting themselves, so a new fact replaces the older fact it contradicts
+        (found among `related`) instead of sitting beside it."""
         added = 0
+        removed = set()
         for op in ops:
             kind = op.get("op")
             text = str(op.get("text") or "").strip()
@@ -871,13 +964,28 @@ class Brain:
                     imp = max(1, min(5, int(op.get("importance", 3))))
                 except (TypeError, ValueError):
                     imp = 3
-                _, created = self.add_item(k, text, importance=imp, meta={"source": "auto"})
+                new_id, created = self.add_item(k, text, importance=imp, meta={"source": "auto"})
                 added += created
+                if corrective and created:
+                    removed |= self._supersede(new_id, k, text, related, removed)
             elif kind == "update" and rid in allowed_ids and 4 <= len(text) <= 400:
                 self.update_item_text(rid, text)
             elif kind == "delete" and rid in allowed_ids:
                 self.store.delete_item(rid)
         return added
+
+    def _supersede(self, new_id, kind, text, related, already):
+        """Delete older facts of the same kind that the new fact contradicts (same subject, different value)."""
+        mine = tokens(text)
+        gone = set()
+        for old in related:
+            if old["id"] == new_id or old["id"] in already or old["kind"] != kind:
+                continue
+            if jaccard(mine, tokens(old["text"])) >= 0.34:
+                self.store.delete_item(old["id"])
+                gone.add(old["id"])
+                self.log_activity("memory", f"Replaced \"{_clip(old['text'], 70)}\" with the corrected fact")
+        return gone
 
     def _maybe_refresh_profile(self):
         since = int(self.store.kv_get("mem_since_profile", "0"))

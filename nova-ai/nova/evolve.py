@@ -6,7 +6,8 @@ Self-management for KaiYou: it builds new features, tunes itself, removes what y
   /tune [apply] [yes]    Usage report (what you use, what's slow, what's never used) + switch off unused plugins and
                          modules so they stop loading (less RAM, faster start). Reversible.
   /update [yes]          Update plugins (from their GitHub source), AI models (ollama pull - only changed parts
-                         download) and the app itself when its folder is a git clone (backup + rollback first).
+                         download) and the app itself (git clone: git pull; ZIP install: newest GitHub release),
+                         always with a backup, a self-test and automatic rollback.
   /usage                 Command usage stats.
 
 Usage stats live in ~/KaiYou/data/usage.json. Nothing here ever runs without you seeing it first.
@@ -364,41 +365,22 @@ def cmd_build_install(folder, ctx):
 
 
 # ------------------------------------------------------------------ /update
-def _git(args, cwd=APP_ROOT, timeout=60):
-    return subprocess.run(["git"] + args, cwd=cwd, capture_output=True, text=True, timeout=timeout,
-                          creationflags=NO_WINDOW)
-
-
-def _app_update_status():
-    if not os.path.isdir(os.path.join(APP_ROOT, ".git")) or not shutil.which("git"):
-        return None, "App updates: keep the KaiYou folder as a git clone of your own GitHub repo to enable this."
-    try:
-        _git(["fetch", "--quiet"])
-        head = _git(["rev-parse", "HEAD"]).stdout.strip()
-        behind = _git(["rev-list", "--count", "HEAD..@{u}"]).stdout.strip()
-        n = int(behind or 0)
-        return (head, n), (f"App: {n} new update(s) available." if n else "App: up to date.")
-    except Exception as e:
-        return None, f"App: couldn't check ({e})."
+def _app_update_status(fetch=True):
+    """Kept for callers: (status_dict_or_None, message)."""
+    from nova import updater
+    st = updater.status(fetch=fetch)
+    return (st if st.get("kind") else None), st.get("message", "App: couldn't check.")
 
 
 def _backup_app():
-    dest_dir = os.path.join(config.home(), "backups")
-    os.makedirs(dest_dir, exist_ok=True)
-    dest = os.path.join(dest_dir, f"app_{time.strftime('%Y%m%d_%H%M%S')}.zip")
-    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
-        for root, dirs, files in os.walk(APP_ROOT):
-            dirs[:] = [d for d in dirs if d not in (".git", "__pycache__", "tests")]
-            for f in files:
-                p = os.path.join(root, f)
-                z.write(p, os.path.relpath(p, APP_ROOT))
-    return dest
+    from nova import updater
+    return updater.backup_app(APP_ROOT)
 
 
 def cmd_update(args, ctx):
+    from nova import updater
     yes = args.strip().lower().endswith("yes")
     lines = ["## Updates"]
-    # plugins with a source
     plug = []
     if ctx.plugins is not None:
         for name, info in ctx.plugins.registry().items():
@@ -407,9 +389,9 @@ def cmd_update(args, ctx):
     lines.append("Plugins with a source: " + (", ".join(plug) if plug else "none"))
     models = [m for m in {ctx.cfg.get("model"), ctx.cfg.get("lite_model"), ctx.cfg.get("embed_model"),
                           ctx.cfg.get("code_model")} if m]
-    lines.append("AI models: " + ", ".join(models) + " (ollama pull only downloads what changed)")
-    app, app_msg = _app_update_status()
-    lines.append(app_msg)
+    lines.append("AI models: " + (", ".join(sorted(models)) or "none") + " (ollama pull only downloads what changed)")
+    st = updater.status(fetch=True)
+    lines.append(st.get("message", "App: couldn't check."))
     try:
         from nova import craft as _craft
         capps = [a for a in _craft._load()["apps"] if a in _craft.APPS]
@@ -417,13 +399,16 @@ def cmd_update(args, ctx):
     except Exception:
         capps = []
     if not yes:
-        yield "\n".join(lines) + "\n\nType `/update yes` to update all of it (app gets a backup first)."
+        yield "\n".join(lines) + "\n\nType `/update yes` to update all of it (the app gets a backup first)."
         return
     yield "\n".join(lines) + "\n\n"
     for name in plug:
-        yield f"- Plugin {name}: " + ctx.plugins.update(name, yes=True).splitlines()[0] + "\n"
+        try:
+            yield f"- Plugin {name}: " + ctx.plugins.update(name, yes=True).splitlines()[0] + "\n"
+        except Exception as e:
+            yield f"- Plugin {name}: failed ({e})\n"
     if shutil.which("ollama"):
-        for m in models:
+        for m in sorted(models):
             try:
                 r = subprocess.run(["ollama", "pull", m], capture_output=True, text=True, timeout=3600,
                                    creationflags=NO_WINDOW)
@@ -431,29 +416,25 @@ def cmd_update(args, ctx):
             except Exception as e:
                 yield f"- Model {m}: failed ({e})\n"
     else:
-        yield "- Models: `ollama` command not found - skipped.\n"
+        yield "- Models: the `ollama` command was not found, so models were skipped.\n"
     for a in capps:
         yield f"- {_craft.APPS[a][0]}: "
-        for piece in _craft.install(a, yes=True):
-            yield piece.strip().splitlines()[-1] + "\n" if piece.strip() else ""
-    if app and app[1] > 0:
+        try:
+            for piece in _craft.install(a, yes=True):
+                yield piece.strip().splitlines()[-1] + "\n" if piece.strip() else ""
+        except Exception as e:
+            yield f"failed ({e})\n"
+    if st.get("ready"):
         try:
             snapshot("before-update")
         except Exception:
             pass
-        backup = _backup_app()
-        r = _git(["pull", "--ff-only"], timeout=180)
-        if r.returncode == 0:
-            ok, why = validate_install()
-            if not ok:
-                _git(["reset", "--hard", app[0]], timeout=60)
-                yield f"- App: the update failed KaiYou's self-test ({why}) - automatically rolled back. Nothing changed.\n"
-                return
-            journal.record("update", f"Updated the KaiYou app ({app[1]} change(s))",
-                           {"type": "command", "cmd": ["git", "-C", APP_ROOT, "reset", "--hard", app[0]]})
-            yield f"- App: updated and self-tested ({why}). Backup: `{backup}`. Restart KaiYou. `/revert` rolls it back.\n"
-        else:
-            yield f"- App: update failed, nothing changed ({r.stderr.strip()[-200:]}). Backup kept: `{backup}`\n"
+        try:
+            yield from updater.apply(st, lambda root: validate_install(root=root), journal=journal, root=APP_ROOT)
+        except Exception as e:
+            yield f"- App: update stopped ({e}). Nothing was changed that a backup can't restore; see `/versions`.\n"
+    else:
+        yield "- App: nothing to install.\n"
 
 
 # ------------------------------------------------------------------ versions (snapshots) + rollback
@@ -539,7 +520,7 @@ def rollback(name):
     return current
 
 
-def validate_install(timeout=120):
+def validate_install(timeout=120, root=None):
     """Self-test a (new) version of KaiYou in a separate process: every .py compiles, every core and built-in module
     imports, the command registry builds. Returns (ok, details). Used after /update, /rollback and /build install,
     so a bad update is rolled back automatically instead of leaving KaiYou broken."""
@@ -568,7 +549,7 @@ def validate_install(timeout=120):
         "n = len(commands.list_commands())\n"
         "assert n > 20, 'too few commands: %%d' %% n\n"
         "print('OK %%d commands' %% n)\n"
-    ) % (APP_ROOT, APP_ROOT, APP_ROOT, APP_ROOT)
+    ) % (((root or APP_ROOT),) * 4)
     exe = sys.executable
     if exe.lower().endswith("pythonw.exe") and os.path.exists(exe[:-5] + ".exe"):
         exe = exe[:-5] + ".exe"
@@ -812,6 +793,12 @@ def on_idle(ctx=None):
             ins = learn.insights()
             if ins:  # surfaces in the Learning Dashboard activity feed
                 ctx.brain.log_activity("learner", "Learned from app use: " + ins[0].replace("**", "")[:150])
+        if ctx is not None and alert is None:
+            try:
+                from nova import updater
+                alert = updater.daily_check()
+            except Exception:
+                alert = None
         u = _load_usage()
         last = u.get("last_tune_check", 0)
         if time.time() - last < 7 * 86400 or ctx is None:

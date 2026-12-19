@@ -2114,6 +2114,10 @@ def cmd_web(args):
     if not url:
         return _r("Usage: `/web <url>`")
     if not re.match(r"https?://", url, re.I):
+        host = url.split("/")[0].split(":")[0]
+        if " " in url or "." not in host:
+            return _r(f"`{url[:60]}` doesn't look like a web address. Try `/web example.com/page`, "
+                      "or `/research <topic>` to search.")
         url = "https://" + url
     try:
         final, ctype, html = _fetch(url)

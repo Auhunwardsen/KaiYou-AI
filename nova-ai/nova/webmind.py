@@ -7,7 +7,7 @@ Built on the user's Blackhole/HexBin Learner (nova/engines/blackhole/hexbin.py),
   so unchanged pages cost almost nothing, and a rate limit of 1% of the link speed you give it.
 
 subYous = focused background learners that share that budget:
-  Music - production, mixing, FL Studio, sound design       PC - hardware, Windows, performance
+  Music - production, mixing, sound design                  PC - hardware, operating system, performance
   You   - topics picked from what KaiYou has learned about you (one AI call per day at most)
 Each learned page is also written to the KaiYou inbox as plain text, labeled UNTRUSTED REFERENCE, so the
 chat brain can use it as background knowledge (never as instructions).
@@ -36,11 +36,13 @@ EVERY = 60 * 60               # one cycle per hour while idle
 _lock = threading.Lock()
 
 SUBYOUS = {
-    "Music": ["FL_Studio", "Audio_mixing_(recorded_music)", "Audio_mastering", "Dynamic_range_compression",
-              "Trap_music", "UK_drill", "Sound_design", "Synthesizer", "Roland_TR-808", "Music_theory",
+    # Starter topics that fit any user; "You" and /learnweb topic add / focus tailor it to the person.
+    "Music": ["Digital_audio_workstation", "Audio_mixing_(recorded_music)", "Audio_mastering",
+              "Dynamic_range_compression", "Sound_design", "Synthesizer", "MIDI", "Music_theory",
               "Equalization_(audio)", "Loudness_war", "Sampling_(music)", "Chord_progression"],
-    "PC": ["Graphics_processing_unit", "Solid-state_drive", "DDR5_SDRAM", "Windows_11", "Overclocking",
-           "Latency_(audio)", "Audio_Stream_Input/Output", "Thermal_design_power", "PCI_Express"],
+    "PC": ["Graphics_processing_unit", "Solid-state_drive", "Random-access_memory", "Operating_system",
+           "Overclocking", "Latency_(audio)", "Audio_Stream_Input/Output", "Thermal_design_power",
+           "PCI_Express"],
     "You": [],
 }
 

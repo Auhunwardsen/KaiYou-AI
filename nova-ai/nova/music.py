@@ -77,22 +77,23 @@ def run(name, args=""):
             key = p.get("key", st["key"])
             bpm = p.get("bpm", st["bpm"])
             prog = me.build_progression(me.NOTES.index(key), mood)
-            os.makedirs(EXPORT_DIR, exist_ok=True)
             tag = flc._safe(f"{key} {' '.join(prog['names'])}")
-            path = me.progression_to_midi(prog, bpm).save(os.path.join(EXPORT_DIR, f"Chords {tag}.mid"))
+            path = flc.write_export(os.path.join(EXPORT_DIR, f"Chords {tag}.mid"),
+                                    me.progression_to_midi(prog, bpm).to_bytes())
             text = (f"**{'  '.join(prog['names'])}**  ({' - '.join(prog['romans'])}, {key} {prog['scale']})\n"
                     f"Saved `{path}`")
             if name == "melody":
                 mel = me.generate_melody(me.NOTES.index(key), prog["scale"], prog["voicings"])
-                mpath = me.melody_to_midi(mel, bpm).save(os.path.join(EXPORT_DIR, f"Melody {tag}.mid"))
+                mpath = flc.write_export(os.path.join(EXPORT_DIR, f"Melody {tag}.mid"),
+                                         me.melody_to_midi(mel, bpm).to_bytes())
                 text += f"\nMelody: {' '.join(me.note_name(n) for _, _, n in mel[:24])}\nSaved `{mpath}`"
             return _ok(text)
         if name == "drums":
             genre = p.get("genre", st["genre"])
             bpm = p.get("bpm", me.GENRES[genre][0])
             grid = me.drum_pattern(genre, 2, 0.6)
-            os.makedirs(EXPORT_DIR, exist_ok=True)
-            path = me.drums_to_midi(grid, bpm).save(os.path.join(EXPORT_DIR, flc._safe(f"Drums {genre} {bpm}bpm.mid")))
+            path = flc.write_export(os.path.join(EXPORT_DIR, flc._safe(f"Drums {genre} {bpm}bpm.mid")),
+                                    me.drums_to_midi(grid, bpm).to_bytes())
             rows = "\n".join(f"{r[:6]:<7}" + "".join("x" if v == 1 else (str(v) if v else ".") for v in grid[r][:16])
                              for r in me.DRUM_ROWS)
             return _ok(f"```\n{rows}\n```\n{genre} at {bpm} BPM. Saved `{path}`")

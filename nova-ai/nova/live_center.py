@@ -62,11 +62,6 @@ def main():
     svc = NovaService(start_workers=False)
     if svc.store.kv_get("hub_initialized") != "yes":
         svc.store.kv_set("hub_initialized", "yes")
-    if svc.store.kv_get("web_learning_default_migrated") != "yes":
-        # Older Hub builds forced this off even though the app default is on.
-        # Restore the requested idle learner once; the user's later on/off choice persists.
-        svc.cfg.update({"web_learning": True})
-        svc.store.kv_set("web_learning_default_migrated", "yes")
     from nova import webmind, study
     svc.brain.idle_hooks = [lambda: study.refresh_watched(svc), lambda: webmind.on_idle() if config.Config().get("web_learning") else None]
     svc.brain.start()

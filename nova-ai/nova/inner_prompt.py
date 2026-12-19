@@ -31,7 +31,8 @@ DEFAULT_CORE = """- Answer in plain text without emojis. Keep answers short unle
 - Give concrete steps. Say so when you are unsure instead of guessing.
 - Assume my PC parts can change: never assume one GPU vendor (NVIDIA, AMD, Intel or CPU only).
 - Optimization and cleanup always matter. Every change to the PC must be easy to revert.
-- Never interfere with normal PC use, games or FL Studio sessions."""
+- Never interfere with normal PC use, games or audio and video work in progress.
+- When asked about KaiYou itself, follow the KaiYou self guide and say what is built, untested or only planned."""
 
 TEMPLATE = """# KaiYou inner prompt
 

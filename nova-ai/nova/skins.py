@@ -30,6 +30,7 @@ import math
 import os
 import random
 import re
+import threading
 import time
 
 from nova import config
@@ -285,6 +286,181 @@ class History:
         self.undo_stack.append(json.dumps(doc))
         self._last_key = None
         return json.loads(self.redo_stack.pop())
+
+
+# ------------------------------------------------------------------ edit journal (crash recovery)
+# Every user edit becomes one small absolute command appended to <project>/journal.jsonl (see nova/editlog.py):
+#   {"op":"top","k":key,"v":value} / {"op":"top","k":key,"del":1}   a document field other than layers
+#   {"op":"layer","id":id,"at":index,"v":layer}                      add or replace one layer
+#   {"op":"del","id":id}                                              remove one layer
+#   {"op":"order","ids":[...]}                                        layer order (top layer first)
+# Commands are found by diffing the document against the last journaled state, so undo, redo, presets and every
+# slider are captured without each editing function having to know about the journal.
+JOURNAL_NAME = "journal.jsonl"
+
+
+def journal_path(folder):
+    return os.path.join(folder, JOURNAL_NAME)
+
+
+def _dumps(v):
+    return json.dumps(v, sort_keys=True, separators=(",", ":"))
+
+
+class DocTracker:
+    """Remembers the last journaled state of a document and turns the next state into commands."""
+
+    def __init__(self, doc=None):
+        self.top, self.layers, self.order = {}, {}, []
+        if doc is not None:
+            self.reset(doc)
+
+    def reset(self, doc):
+        self.top = {k: _dumps(v) for k, v in doc.items() if k != "layers"}
+        self.layers = {l.get("id"): _dumps(l) for l in doc.get("layers", [])}
+        self.order = [l.get("id") for l in doc.get("layers", [])]
+
+    def diff(self, doc):
+        """-> list of command dicts (without n/t) that turn the last state into `doc`; updates the tracker."""
+        cmds = []
+        top = {k: _dumps(v) for k, v in doc.items() if k != "layers"}
+        for k, js in top.items():
+            if self.top.get(k) != js:
+                cmds.append({"op": "top", "k": k, "v": doc[k]})
+        for k in self.top:
+            if k not in top:
+                cmds.append({"op": "top", "k": k, "del": 1})
+        layers = doc.get("layers", [])
+        new_layers = {l.get("id"): _dumps(l) for l in layers}
+        new_order = [l.get("id") for l in layers]
+        for old in self.layers:
+            if old not in new_layers:
+                cmds.append({"op": "del", "id": old})
+        for i, l in enumerate(layers):
+            if self.layers.get(l.get("id")) != new_layers[l.get("id")]:
+                cmds.append({"op": "layer", "id": l.get("id"), "at": i, "v": l})
+        kept = [i for i in self.order if i in new_layers]
+        if new_order != self.order and (kept != [i for i in new_order if i in self.layers] or len(set(new_order)) != len(new_order)):
+            cmds.append({"op": "order", "ids": new_order})
+        self.top, self.layers, self.order = top, new_layers, new_order
+        return cmds
+
+
+def apply_command(doc, cmd):
+    """Apply one journal command to `doc` in place. Raises ValueError/KeyError/TypeError on a bad command."""
+    op = cmd.get("op")
+    if op == "top":
+        k = cmd["k"]
+        if not isinstance(k, str) or k == "layers":
+            raise ValueError("bad document field")
+        if cmd.get("del"):
+            doc.pop(k, None)
+        else:
+            doc[k] = copy.deepcopy(cmd["v"])
+    elif op == "layer":
+        layer = cmd["v"]
+        if not isinstance(layer, dict) or layer.get("id") != cmd["id"] or "type" not in layer:
+            raise ValueError("bad layer")
+        layers = doc.setdefault("layers", [])
+        for i, l in enumerate(layers):
+            if l.get("id") == cmd["id"]:
+                layers[i] = copy.deepcopy(layer)
+                break
+        else:
+            layers.insert(max(0, min(int(cmd.get("at", 0)), len(layers))), copy.deepcopy(layer))
+    elif op == "del":
+        layers = doc.get("layers", [])
+        doc["layers"] = [l for l in layers if l.get("id") != cmd["id"]]
+    elif op == "order":
+        ids = cmd["ids"]
+        by = {l.get("id"): l for l in doc.get("layers", [])}
+        if not isinstance(ids, list) or set(ids) != set(by) or len(ids) != len(by):
+            raise ValueError("layer order does not match the layers")
+        doc["layers"] = [by[i] for i in ids]
+    else:
+        raise ValueError(f"unknown command {op!r}")
+
+
+def replay_journal(doc, entries):
+    """Replay journal entries onto a copy of the snapshot `doc`.
+    Each entry is applied to a scratch copy first; if it raises, that entry is skipped (the document stays as it
+    was before it) and replay continues with the next one. Returns (new_doc, applied_count, skipped) where
+    skipped is a list of {"n", "op", "error"} so the user can be told which steps were lost."""
+    cur = copy.deepcopy(doc)
+    applied, skipped = 0, []
+    for e in entries:
+        try:
+            trial = copy.deepcopy(cur)
+            apply_command(trial, e)
+            if not isinstance(trial.get("layers", []), list) or any(not isinstance(l, dict) for l in trial.get("layers", [])):
+                raise ValueError("layers are not a list of objects")
+            cur = trial
+            applied += 1
+        except Exception as ex:  # a corrupt or incompatible entry must never block recovery of the rest
+            skipped.append({"n": e.get("n"), "op": e.get("op"), "error": f"{type(ex).__name__}: {ex}"})
+    return cur, applied, skipped
+
+
+def pending_entries(folder):
+    """Journal entries newer than the project snapshot (what a crash left unsaved). -> (entries, bad_lines)."""
+    _h, entries, bad = _read_journal(journal_path(folder))
+    try:
+        snap = os.path.getmtime(os.path.join(folder, "project.json"))
+    except OSError:
+        snap = 0.0
+    # a few ms of tolerance for coarse file timestamps; replaying a line the snapshot already holds is harmless
+    return [e for e in entries if float(e.get("t", 0) or 0) > snap - 0.01], bad
+
+
+def _read_journal(path):
+    from nova import editlog
+    return editlog.read_journal(path)
+
+
+def recover_project(folder):
+    """Load the snapshot and replay the journal on it. -> (doc, info) where info = {"found": n entries, "applied": n,
+    "skipped": [...], "bad_lines": n}; None when there is nothing to recover. Pure: no GUI, writes nothing."""
+    entries, bad = pending_entries(folder)
+    if not entries:
+        return None
+    doc, _folder = load_project(folder)
+    new, applied, skipped = replay_journal(doc, entries)
+    return new, {"found": len(entries), "applied": applied, "skipped": skipped, "bad_lines": bad}
+
+
+def describe_skipped(skipped):
+    """Plain sentence for the user about steps that could not be replayed."""
+    if not skipped:
+        return ""
+    names = ", ".join(f"step {s.get('n')} ({s.get('op')})" for s in skipped[:5])
+    more = f" and {len(skipped) - 5} more" if len(skipped) > 5 else ""
+    return f"Skipped {len(skipped)} step(s) that could not be replayed: {names}{more}."
+
+
+class ProjectJournal:
+    """Glue used by the window: record(doc) after each edit, saved(doc) after each snapshot."""
+
+    def __init__(self, folder, doc, sync_s=2.0):
+        from nova import editlog
+        self.folder = folder
+        self.tracker = DocTracker(doc)
+        self.j = editlog.Journal(journal_path(folder), sync_s=sync_s, header={"project": doc.get("name", "")})
+
+    def record(self, doc):
+        """Journal whatever changed since the last call. Returns the number of commands written."""
+        cmds = self.tracker.diff(doc)
+        for c in cmds:
+            op = c.pop("op")
+            self.j.append(op, **c)
+        return len(cmds)
+
+    def saved(self, doc):
+        """The snapshot now holds everything: compact the journal to its header."""
+        self.tracker.reset(doc)
+        return self.j.compact()
+
+    def close(self):
+        self.j.close()
 
 
 # ------------------------------------------------------------------ .obj mesh + UV islands
@@ -736,25 +912,73 @@ def blend_px(mode, a, b):
     return b
 
 
-class RenderCache:
-    """Small LRU of rendered layer contents keyed by their parameters (so opacity/blend tweaks are instant)."""
+CACHE_VERSION = 1  # bump when render_layer output changes, so old disk entries are never reused
+DISK_MIN_S = 0.06  # only layers that took longer than this to render are worth a disk write
+DISK_MIN_COMPOSITE_S = 0.12  # same for a whole flattened map
 
-    def __init__(self, max_bytes=96 * 1024 * 1024):
+
+def _img_to_blob(im):
+    head = json.dumps({"m": im.mode, "w": im.size[0], "h": im.size[1]}).encode() + b"\n"
+    return head + im.tobytes()
+
+
+def _img_from_blob(blob):
+    head, _, raw = blob.partition(b"\n")
+    meta = json.loads(head)
+    im = Image.frombytes(meta["m"], (int(meta["w"]), int(meta["h"])), raw)  # raises on a length mismatch -> miss
+    return im
+
+
+class RenderCache:
+    """Small LRU of rendered layer contents keyed by their parameters (so opacity/blend tweaks are instant).
+    With `disk` (a nova.diskcache.DiskCache) it is a two-tier cache: RAM first, then hash-keyed files that survive
+    restarts and are shared by every project (the same pattern, seed and size is only generated once)."""
+
+    def __init__(self, max_bytes=96 * 1024 * 1024, disk=None, disk_min_s=DISK_MIN_S):
         self.max_bytes, self.d, self.size = max_bytes, {}, 0
+        self.disk, self.disk_min_s = disk, disk_min_s
+        self.disk_hits = self.disk_puts = 0
+        self._lock = threading.Lock()
+
+    def _disk_key(self, key):
+        from nova import diskcache
+        return diskcache.make_key("skin-layer", CACHE_VERSION, np is not None, key)
+
+    def _make(self, key, make):
+        """RAM miss: disk tier, then really render (and store on disk when it was slow)."""
+        if self.disk is not None and self.disk.enabled():
+            dk = self._disk_key(key)
+            blob = self.disk.get("skins", dk)
+            if blob is not None:
+                try:
+                    v = _img_from_blob(blob)
+                    self.disk_hits += 1
+                    return v
+                except Exception:
+                    self.disk.drop("skins", dk)  # damaged or from another version: a miss
+            t0 = time.perf_counter()
+            v = make()
+            if time.perf_counter() - t0 >= self.disk_min_s and self.disk.put("skins", dk, _img_to_blob(v)):
+                self.disk_puts += 1
+            return v
+        return make()
 
     def get(self, key, make):
-        if key in self.d:
-            v = self.d.pop(key)
-            self.d[key] = v
-            return v
-        v = make()
+        with self._lock:
+            if key in self.d:
+                v = self.d.pop(key)
+                self.d[key] = v
+                return v
+        v = self._make(key, make)
         nb = v.size[0] * v.size[1] * len(v.getbands())
-        self.d[key] = v
-        self.size += nb
-        while self.size > self.max_bytes and len(self.d) > 1:
-            k = next(iter(self.d))
-            old = self.d.pop(k)
-            self.size -= old.size[0] * old.size[1] * len(old.getbands())
+        with self._lock:
+            if key not in self.d:
+                self.d[key] = v
+                self.size += nb
+            while self.size > self.max_bytes and len(self.d) > 1:
+                k = next(iter(self.d))
+                old = self.d.pop(k)
+                self.size -= old.size[0] * old.size[1] * len(old.getbands())
         return v
 
 
@@ -770,9 +994,47 @@ def _layer_key(layer, w, h, folder):
     return json.dumps([layer.get("type"), p, layer.get("transform"), w, h, extra], sort_keys=True)
 
 
+def composite_key(doc, w, target, islands, folder):
+    """Hash of everything that decides the flattened pixels of one target (None when there is nothing to hash)."""
+    from nova import diskcache
+    parts, uses_uv = [], False
+    for layer in doc.get("layers", []):
+        if not layer.get("visible", True) or layer.get("target", "color") != target:
+            continue
+        if float(layer.get("opacity", 1.0)) <= 0:
+            continue
+        m = layer.get("mask") or {}
+        uses_uv = uses_uv or m.get("type") in ("uv", "uv_invert")
+        parts.append([_layer_key(layer, w, w, folder), layer.get("opacity"), layer.get("blend"), m])
+    isl = islands.tobytes() if (uses_uv and islands is not None) else b""
+    return diskcache.make_key("skin-composite", CACHE_VERSION, np is not None, w, target, parts, isl)
+
+
 def composite(doc, size=None, target="color", islands=None, folder=None, cache=None):
-    """Flatten the visible layers of one target into RGBA (color) or L (grayscale targets)."""
+    """Flatten the visible layers of one target into RGBA (color) or L (grayscale targets).
+    With a disk-backed RenderCache the finished result is also cached on disk (when it was slow to build), so a
+    restart, an export at the preview size or a contact sheet of unchanged maps skips the whole blend."""
     _need_pil()
+    disk = getattr(cache, "disk", None)
+    if disk is None or not disk.enabled():
+        return _composite(doc, size, target, islands, folder, cache)
+    w = int(size or doc.get("size", 2048))
+    ck = composite_key(doc, w, target, islands, folder)
+    blob = disk.get("skins", ck)
+    if blob is not None:
+        try:
+            cache.disk_hits += 1
+            return _img_from_blob(blob)
+        except Exception:
+            disk.drop("skins", ck)
+    t0 = time.perf_counter()
+    out = _composite(doc, size, target, islands, folder, cache)
+    if time.perf_counter() - t0 >= DISK_MIN_COMPOSITE_S and disk.put("skins", ck, _img_to_blob(out)):
+        cache.disk_puts += 1
+    return out
+
+
+def _composite(doc, size=None, target="color", islands=None, folder=None, cache=None):
     w = h = int(size or doc.get("size", 2048))
     bg = TARGET_BG.get(target)
     out = Image.new("RGBA", (w, h), (0, 0, 0, 0) if bg is None else (bg, bg, bg, 255))
@@ -1276,9 +1538,16 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=N
     face = face_ids[tri]
     depth = w0 * z[F[face, 0]] + w1 * z[F[face, 1]] + w2 * z[F[face, 2]]
     pix = py * w + px
-    order = np.lexsort((depth, pix))
-    _, first = np.unique(pix[order], return_index=True)
-    win = order[first]
+    # z-buffer as one integer sort: pixel index in the high bits, quantized depth in the low 22 bits.
+    # One argsort on an int64 key is several times faster than lexsort + unique on two float keys.
+    zlo, zhi = float(depth.min()), float(depth.max())
+    dq = ((depth - zlo) * (4_194_303.0 / max(zhi - zlo, 1e-9))).astype(np.int64)
+    order = np.argsort((pix << 22) | dq, kind="stable")
+    sp = pix[order]
+    keep = np.empty(sp.size, dtype=bool)
+    keep[0] = True
+    np.not_equal(sp[1:], sp[:-1], out=keep[1:])
+    win = order[keep]
     face, pix, w0, w1, w2 = face[win], pix[win], w0[win], w1[win], w2[win]
     # shading from the face normal (two-sided)
     n = m3["normals"] @ R.T

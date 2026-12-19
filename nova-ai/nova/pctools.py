@@ -62,13 +62,13 @@ COMMANDS: dict[str, dict] = {
     "clean":   {"usage": "/clean [yes]", "desc": "Preview, then clear old temp files and crash dumps"},
     "startup": {"usage": "/startup", "desc": "Apps that start with Windows"},
     "find":    {"usage": "/find <name>", "desc": "Find files in Desktop, Documents, Downloads, Music..."},
-    "open":    {"usage": "/open <app|path|url>", "desc": "Open FL Studio, a folder, a file, settings or a site"},
+    "open":    {"usage": "/open <app|path|url>", "desc": "Open an app (FL Studio too), a folder, a file, settings or a site"},
     "net":     {"usage": "/net", "desc": "Local IP, router, internet ping and DNS check"},
     "kill":    {"usage": "/kill <name|pid> [yes]", "desc": "Close a stuck app (asks first)"},
     "power":   {"usage": "/power [list|balanced|high|ultimate] [yes]", "desc": "Show or switch the power plan"},
     "sysinfo": {"usage": "/sysinfo", "desc": "Windows version, CPU, RAM, GPU, driver, board"},
     "updates": {"usage": "/updates", "desc": "App updates available through winget (never installs)"},
-    "audio":   {"usage": "/audio", "desc": "Audio devices, ASIO drivers and FL Studio tips"},
+    "audio":   {"usage": "/audio", "desc": "Audio devices and ASIO drivers (Windows), with FL Studio tips"},
     "boost":   {"usage": "/boost [yes]", "desc": "Music session mode: free RAM/VRAM tips + High performance plan"},
 }
 for _v in COMMANDS.values():
@@ -482,7 +482,7 @@ def cmd_pc(args: str = "") -> dict:
         issues.append(f"Up for {_fmt_dur(up)}. A restart can clear leaks and pending updates.")
 
     top = ", ".join(f"{a[0]}" + (f" ×{a[2]}" if a[2] > 1 else "") + f" {_human(a[1])}" for a in agg[:5])
-    verdict = "\n".join(f"- Warning: {i}" for i in issues) if issues else "All good. Ready to make beats."
+    verdict = "\n".join(f"- Warning: {i}" for i in issues) if issues else "All good."
     text = f"### PC at a glance\n{_table(['', ''], rows)}\n\n**Top RAM:** {top or 'n/a'}\n\n**Verdict:**\n{verdict}"
     return _res(text)
 
@@ -597,9 +597,9 @@ def cmd_gpu(args: str = "") -> dict:
     lm = _ollama_loaded()
     if lm:
         names = ", ".join(f"{m.get('name')} ({_human(m.get('size_vram', 0))} VRAM)" for m in lm)
-        parts.append(f"KaiYou's model is loaded: {names}. Run `/unload` before a heavy FL Studio session.")
+        parts.append(f"KaiYou's model is loaded: {names}. Run `/unload` before a heavy game or audio session.")
     else:
-        parts.append("_Tip: `/unload` frees KaiYou's model from VRAM before a heavy FL Studio session._")
+        parts.append("_Tip: `/unload` frees KaiYou's model from VRAM before a heavy game or audio session._")
     return _res("\n\n".join(parts))
 
 

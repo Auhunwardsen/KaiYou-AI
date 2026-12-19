@@ -428,4 +428,5 @@ def run(name, args=""):
             res = generate(args, progress=pieces.append)
         yield from pieces
         yield "\n" + res["text"]
-    return gen()
+    from nova import jobs
+    return jobs.submit_run("3d", args[4:].strip() if args.lower().startswith("run ") else args, "/model3d " + args, gen)

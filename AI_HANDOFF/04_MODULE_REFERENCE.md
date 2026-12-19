@@ -44,6 +44,7 @@ Run from `nova-ai/`. Line counts are approximate.
 
 ## Other code
 - `nova/engines/blackhole/`: the user's Blackhole/HexBin engine, unmodified.
+- `nova/agent_runtime/`: structure-only logical roles, task/context contracts, and future executor/model-pool/supervisor interfaces; not an autonomous runtime.
 - `nova/assets/`: icons.bin (45 line icons), kaiyou and flcompanion .ico/.png.
 - `tests/`: one test file per area; `fake_service.py` and `mock_ollama.py` are test doubles.
 - `docs/`: CREATE.md, MODEL3D.md, SKIN_STUDIO.md.

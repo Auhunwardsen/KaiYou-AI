@@ -94,12 +94,14 @@ OVERRIDABLE = {
     "video_seconds": float, "video_fps": int, "video_steps": int, "i2v_model": str, "backend": str,
     "output_dir": str, "idle_unload_minutes": int, "free_llm_vram": bool, "polite": bool, "blender_timeout": int,
     "triposr_dir": str, "scorer": str, "ltx_steps": int, "torch_compile": bool, "vae_slicing": bool,
+    "worker": str, "worker_hang_seconds": int, "vram_watch": bool,
 }
 CHOICES = {"dtype": ("float32", "float16", "bfloat16"), "offload": ("none", "model", "sequential"),
-           "backend": ("auto", "cuda", "rocm", "directml", "xpu", "mps", "cpu"), "scorer": ("heuristic", "clip", "first")}
+           "backend": ("auto", "cuda", "rocm", "directml", "xpu", "mps", "cpu"), "scorer": ("heuristic", "clip", "first"),
+           "worker": ("process", "inprocess")}
 GENERAL_DEFAULTS = {"backend": "auto", "output_dir": "", "idle_unload_minutes": 10, "free_llm_vram": True,
                     "polite": True, "blender_timeout": 180, "triposr_dir": "", "scorer": "heuristic", "ltx_steps": 30,
-                    "torch_compile": False}
+                    "torch_compile": False, "worker": "process", "worker_hang_seconds": 900, "vram_watch": True}
 
 _cache = {}
 

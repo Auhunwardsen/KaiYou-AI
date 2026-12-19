@@ -1,10 +1,13 @@
-# KaiYou 1.3 for Windows
+# KaiYou 1.3
 
 Start with [the suite quick start](../QUICK%20START.txt). This folder also contains the classic desktop entry point.
 
-KaiYou is a **Windows desktop app** (a real window, no browser, no cloud, no credits). It chats with you,
-remembers what matters, learns from your files and (politely) from the web, keeps your PC fast and tidy,
-edits video/photo/audio, and helps you make music next to FL Studio.
+KaiYou is a **desktop app** (a real window, no browser, no cloud, no credits) for anyone, on any hardware
+(NVIDIA, AMD, Intel, Apple or CPU only). It chats with you, remembers what matters, learns from your files and
+(politely) from the web, keeps your PC fast and tidy and edits video/photo/audio. Music tools (and FL Studio
+helpers) are optional extras.
+Windows has the most features. On macOS and Linux the chat, notes, learning, search and media tools run, and
+Windows-only tools (registry, startup, power plans, debloat) tell you so instead of failing.
 The AI runs locally through **Ollama** with free open models. Chat runs locally. Optional web research, learning and downloads use the network.
 
 ## Live Command Center
@@ -23,7 +26,13 @@ Type /center or press Ctrl+D. The dashboard shows current work, worker reports a
      (reads text in images), **Ollama** (the AI engine)
    - the models `llama3.1:8b` + `nomic-embed-text` (~5 GB), optional `llama3.2:3b` "lite"
    - optional desktop shortcut and start-at-login
-2. Open **KaiYou** (shortcut or `start_kaiyou.bat`).
+   On **macOS or Linux**: install Python 3.10+ with Tk, install [Ollama](https://ollama.com), then run
+   `python3 -m nova.app` from this folder (`pip install psutil` is recommended).
+2. Open **KaiYou** (shortcut, `start_kaiyou.bat`, or `python3 -m nova.app`).
+   **First run:** KaiYou offers a short chat setup (`/setup`). It asks for an optional name, interests and tone,
+   looks at your hardware, and picks a model size that fits. It tells you what would be downloaded and how big
+   it is, and downloads nothing until you answer `yes`. Every question can be skipped, and you can run
+   `/setup` again or change one item with `/setup name <x>`, `/setup interests <x>`, `/setup tone <x>`.
 3. Talk to it, click the icons on the left, or type **`/`** to see every command.
 
 `stop_kaiyou.bat` closes KaiYou and frees the GPU. Manual start: `pyw -m nova.app`.
@@ -127,12 +136,17 @@ longer exists, switch it back to Auto. Your memories, notes and settings are unt
 ## How KaiYou learns (honestly)
 KaiYou does **not** retrain the AI model's weights. It learns by **saving, organizing and retrieving**:
 - **Memory:** after you chat (and pause ~15 s) it pulls out facts, ideas and to-dos, merges duplicates and
-  updates old facts. Your profile rebuilds itself.
+  updates old facts. Your profile rebuilds itself. Say "actually ..." and the old fact is replaced, say
+  "forget my ..." and it is removed at once. Facts it picked up on its own fade if never used for many months;
+  facts you typed with `/remember` never fade. Without the embedding model it still recalls by keywords.
+- **Backup and move:** `/memory export` writes everything to one JSON file, `/memory import <file>` merges it
+  back (no duplicates), `/memory status` shows size and health, `/memory tidy` compacts, `/memory repair`
+  rebuilds the search indexes. A damaged database is kept aside and rebuilt automatically.
 - **Feedback:** saves an answer as a style example; + a note saves a correction it follows next time.
 - **Your files:** `/learn <folder>` indexes docs/code/PDF/Word; watched folders are re-indexed when idle.
 - **Retrieval:** every answer pulls in the most relevant memories, file snippets, examples and corrections.
-- **Web (subYous):** while you're idle it reads a small approved list of HTTPS pages (music production, PC,
-  and topics about you), at **1 % of your internet speed** with a **daily MB cap**. Pages are saved as
+- **Web (subYous):** while you're idle it reads a small approved list of HTTPS pages (general music production
+  and PC basics, plus topics about you), at **1 % of your internet speed** with a **daily MB cap**. Pages are saved as
   *untrusted reference*, never followed as instructions. `/learnweb off yes` turns it off.
 - **Blackhole:** files you drop in the inbox become verified, compressed long-term memory (below).
 - **Self-maintenance:** `/build` writes new commands as plugins (sandbox-tested, you approve), `/tune`
@@ -204,6 +218,7 @@ Generated from the code (same list as `/help`). Optional parts are in `[brackets
 - `/remember <fact>` — Teach me something about you
 - `/forget <what> | #id | all <kind> yes` — Delete a memory/idea/note/todo
 - `/memories [search]` — List or search what I remember about you
+- `/memory [status|export|import|tidy|repair]` — Check, back up, move or tidy my memory
 - `/profile [refresh]` — Show (or rebuild) my summary of you
 
 **Ideas & Notes**
@@ -302,7 +317,10 @@ Generated from the code (same list as `/help`). Optional parts are in `[brackets
 **Self**
 - `/build <idea>` — KaiYou writes a new command for itself (tested + safety-scanned, you approve)
 - `/tune [apply yes]` — Self-tune: switch off what you never use, fit AI memory to your habits
-- `/update [yes]` — Update plugins, AI models and the app (backup + rollback)
+- `/update [yes]` — Update plugins, AI models and the app (git clone or ZIP install; backup, self-test and rollback)
+- Without the window: `python -m nova.cli "/pc"`, `python -m nova.cli --file batch.txt` (one command per line), `--json` for scripts
+- `/safemode [on|off]` — Safe mode: after a crashed start KaiYou skips plugins until it runs cleanly again
+- `/setup` — Tell KaiYou your name, interests and answer style (all optional)
 - `/usage` — Which commands you use, how often, how fast
 - `/versions [save]` — KaiYou's saved versions of itself (made before every self-change)
 - `/rollback <n> yes` — Go back to an earlier version of KaiYou
@@ -341,14 +359,20 @@ Make your own: drop a `.py` in `%USERPROFILE%\KaiYou\plugins` or run `/plugin ne
 ---
 
 ## Troubleshooting
-- **"Ollama isn't running"** → run `start_kaiyou.bat`, or start Ollama from the Start menu.
-- **"Model isn't installed"** → `/model pull llama3.1:8b`.
+- **"Ollama isn't running"** → start Ollama (Start menu on Windows, the Ollama app on macOS, `ollama serve` on Linux), then send the message again.
+- **"Ollama isn't installed"** → install it from ollama.com, then type `/setup`. Commands that don't need a model still work.
+- **"The model ... isn't installed"** → KaiYou offers to download it. Reply `yes`, or type `/model setup` to pick one that fits.
+- **"needs more memory"** → KaiYou retries once with the lite model and says so. Close other apps, or use `/lite`.
+- **"took too long"** → the model may still be loading. Wait a minute and try again, or use `/lite`.
+- **"The answer was cut off"** → the connection dropped. The part that arrived is kept. Send the message again.
+- **Very long messages** → older messages are left out automatically so the chat fits the model's context size.
+- **Stop** ends an answer at once, even while the model is still loading.
 - **`/absorb` says "skipped" / Blackhole paused** → install psutil (`py -m pip install --user psutil`);
   it also waits while the PC is busy, gaming, on battery or FL Studio is open — check `/capabilities`.
 - **Video/audio tools say ffmpeg is missing** → `winget install -e --id Gyan.FFmpeg`, then restart KaiYou.
 - **No text from images** → install Tesseract (setup offers it) and open a new window so PATH updates.
 - **Search feels dumb** → make sure `nomic-embed-text` is installed (keyword search is the fallback).
-- **Slow answers / FL Studio crackles** → `/lite`, `/unload`, or lower `num_ctx` in Settings.
+- **Slow answers / audio crackles in a music app** → `/lite`, `/unload`, or lower `num_ctx` in Settings.
 - **Nothing opens** → see `%USERPROFILE%\KaiYou\data\nova.log`, or run `py -m nova.app` in a terminal.
 - **Something broke after an update** → `/selfcheck`, then `/versions` and `/rollback <n> yes`.
 

@@ -153,7 +153,7 @@ def test_chat_stream_without_tools_is_unchanged(monkeypatch):
     assert "tools" not in sent
     resp2 = Response([b'{"message":{"content":"a"}}\n'])
     monkeypatch.setattr(llm, "_open", lambda *a, **k: resp2)
-    with pytest.raises(OllamaError, match="ended before"):
+    with pytest.raises(OllamaError, match="cut off"):
         list(llm.chat_stream([{"role": "user", "content": "hi"}]))
 
 

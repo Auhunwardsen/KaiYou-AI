@@ -28,13 +28,13 @@ from .store import USER_KINDS
 log = logging.getLogger("nova")
 START_TIME = time.time()
 
-BUILTIN_MODULES = ["nova.pctools", "nova.optimize", "nova.journal", "nova.powertools", "nova.music", "nova.daily",
-                   "nova.labs", "nova.export_presets", "nova.skins", "nova.create", "nova.model3d", "nova.videogen", "nova.learn", "nova.craft", "nova.absorb", "nova.webmind", "nova.evolve", "nova.selfrepair"]
+BUILTIN_MODULES = ["nova.pctools", "nova.optimize", "nova.journal", "nova.safemode", "nova.powertools", "nova.music", "nova.daily",
+                   "nova.labs", "nova.export_presets", "nova.diskcache", "nova.skins", "nova.create", "nova.jobs", "nova.model3d", "nova.videogen", "nova.learn", "nova.craft", "nova.absorb", "nova.webmind", "nova.evolve", "nova.selfrepair", "nova.firstrun"]
 RAW_FOLLOWUP = {"research", "web", "price", "learnweb"}  # modules that send a complete, source-grounded prompt
 ALWAYS_ON = {"nova.optimize", "nova.journal", "nova.evolve"}  # safety + maintenance can't be switched off
-_DEFAULT_GROUPS = {"nova.pctools": "PC", "nova.optimize": "PC", "nova.journal": "PC", "nova.powertools": "Power tools",
+_DEFAULT_GROUPS = {"nova.safemode": "Safety", "nova.pctools": "PC", "nova.optimize": "PC", "nova.journal": "PC", "nova.powertools": "Power tools",
                    "nova.music": "Music", "nova.daily": "Daily", "nova.labs": "Labs",
-                   "nova.webmind": "Self", "nova.evolve": "Self", "nova.absorb": "Self", "nova.craft": "Media", "nova.export_presets": "Media", "nova.skins": "Media", "nova.create": "Create", "nova.model3d": "Media", "nova.videogen": "Media", "nova.learn": "Self", "nova.selfrepair": "Self"}
+                   "nova.webmind": "Self", "nova.evolve": "Self", "nova.absorb": "Self", "nova.craft": "Media", "nova.export_presets": "Media", "nova.diskcache": "Tools", "nova.skins": "Media", "nova.create": "Create", "nova.jobs": "Create", "nova.model3d": "Media", "nova.videogen": "Media", "nova.learn": "Self", "nova.selfrepair": "Self"}
 
 
 class Ctx(PluginContext):
@@ -519,6 +519,12 @@ def cmd_forget(args, ctx):
         item = hits[0]
     ctx.store.delete_item(item["id"])
     return f"Forgot ({item['kind']}) `#{item['id']}`: _{item['text']}_"
+
+
+@command("memory", "/memory [status|export [file]|import <file>|tidy|repair]", "Check, back up, move or tidy my memory", "Memory")
+def cmd_memory(args, ctx):
+    from . import memory_io
+    return memory_io.run(args, ctx)
 
 
 @command("memories", "/memories [search]", "List or search what I remember about you", "Memory")

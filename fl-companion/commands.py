@@ -20,6 +20,7 @@ from datetime import datetime
 import fl_help
 import music_engine as me
 import synth
+from local_files import new_export_folder, write_export
 
 AI_URL = "http://127.0.0.1:8765/api/ask"
 
@@ -95,8 +96,7 @@ def build_beat(state, genre=None, key=None, bpm=None, progress=None):
     root = me.NOTES.index(key)
     mood = GENRE_TO_MOOD.get(genre, "Dark / Trap")
     seed = random.random()
-    folder = os.path.join(export_dir(state), _safe(f"Beat {datetime.now():%m-%d %H%M} {genre} {key} {bpm}bpm"))
-    os.makedirs(folder, exist_ok=True)
+    folder = new_export_folder(os.path.join(export_dir(state), _safe(f"Beat {datetime.now():%m-%d %H%M} {genre} {key} {bpm}bpm")))
     say = progress or (lambda m: None)
 
     say("Writing chords + melody...")
@@ -142,6 +142,7 @@ def build_beat(state, genre=None, key=None, bpm=None, progress=None):
         bufs[kind] = buf
 
     say("Rendering an audio preview of the whole beat...")
+    preview_ok = False
     try:
         import render
         bass_notes = [(n[0] / bass.ppq, n[1] / bass.ppq, n[2]) for n in bass.notes]
@@ -150,11 +151,13 @@ def build_beat(state, genre=None, key=None, bpm=None, progress=None):
                                     "hat": bufs.get("Closed Hat"), "ohat": bufs.get("Open Hat"), "perc": bufs.get("Perc")},
                                    bpc, loops=2, progress=say)
         synth.save_wav(audio, os.path.join(folder, "0 Beat preview.wav"))
+        preview_ok = True
     except Exception as e:  # the kit is still complete without the preview
         say(f"Preview skipped: {e}")
 
+    preview_note = "Listen first: '0 Beat preview.wav' (a quick mix of everything below)" if preview_ok else "Audio preview unavailable. The MIDI and sounds are ready to use."
     plan_txt = (f"BEAT KIT - {genre}, {key} {prog['scale']}, {bpm} BPM\n"
-                "Listen first: '0 Beat preview.wav' (a quick mix of everything below)\n"
+                f"{preview_note}\n"
                 f"Chords: {'  '.join(prog['names'])}   ({' - '.join(prog['romans'])}), {bpc} bar(s) each\n\n"
                 "HOW TO USE IN FL STUDIO\n"
                 f"1. Set FL's tempo to {bpm}.\n"
@@ -189,14 +192,13 @@ def render_current(state, prog, grid, melody, bpm, bars_per_chord=1, progress=No
         grid = {r: [0] * 16 for r in me.DRUM_ROWS}
     audio = render.render_beat(prog, grid, bass, melody or [], bpm, sounds, bars_per_chord, loops=2, progress=progress)
     path = os.path.join(export_dir(state), "Previews", _safe(f"Preview {datetime.now():%m-%d %H%M%S} {state.get('key')} {bpm}bpm.wav"))
-    synth.save_wav(audio, path)
-    return path
+    return write_export(path, synth.to_wav_bytes(audio))
 
 
 def build_pack(state, key=None, count=2, progress=None):
     key = key or state.get("key", "A")
     root = me.NOTES.index(key)
-    folder = os.path.join(export_dir(state), _safe(f"Sample Pack {datetime.now():%m-%d %H%M} {key}"))
+    folder = new_export_folder(os.path.join(export_dir(state), _safe(f"Sample Pack {datetime.now():%m-%d %H%M} {key}")))
     rnd = random.Random()
     total = len(synth.SOUND_TYPES) * count
     done = 0
@@ -230,8 +232,7 @@ def make_sound(state, kind, args):
                      drive=rnd.uniform(0.15, 0.45), punch=rnd.uniform(0.4, 0.8), seed=rnd.random())
     label = f"{kind} {me.note_name(note) if note else ''}".strip()
     path = os.path.join(export_dir(state), "Sounds", _safe(f"{label} {datetime.now():%H%M%S}.wav"))
-    synth.save_wav(buf, path)
-    return path, buf
+    return write_export(path, synth.to_wav_bytes(buf)), buf
 
 
 # ---------------------------------------------------------------- ideas bank

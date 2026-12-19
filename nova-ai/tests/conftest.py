@@ -60,3 +60,14 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if _opens_windows(item, cache):
             item.add_marker(skip)
+
+
+@_pytest.fixture(autouse=True)
+def _generation_in_process(monkeypatch):
+    """Tests mock torch and diffusers in this process, so generation runs in-process unless a test asks for the
+    worker (tests/test_genworker.py sets NOVA_GEN_WORKER=process itself)."""
+    monkeypatch.setenv("NOVA_GEN_WORKER", "inprocess")
+    from nova import create as _create
+    _create._ENGINE[0] = None
+    yield
+    _create._ENGINE[0] = None
