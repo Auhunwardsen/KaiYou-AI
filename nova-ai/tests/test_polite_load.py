@@ -102,3 +102,17 @@ def test_real_sampler_starts_reads_and_ok_to_work_does_not_block():
     t0 = time.perf_counter()
     val = polite.cpu_percent_recent()
     assert time.perf_counter() - t0 < 0.1 and 0.0 <= val <= 100.0
+
+
+def test_wireless_mouse_battery_is_not_the_computer_running_on_battery(tmp_path):
+    from nova import polite as P
+    mouse = tmp_path / "hidpp_battery_0"
+    mouse.mkdir()
+    for key, value in {"type": "Battery", "status": "Discharging", "scope": "Device"}.items():
+        (mouse / key).write_text(value, encoding="utf-8")
+    assert P.linux_on_battery(str(tmp_path)) is False
+    laptop = tmp_path / "BAT0"
+    laptop.mkdir()
+    (laptop / "type").write_text("Battery", encoding="utf-8")
+    (laptop / "status").write_text("Discharging", encoding="utf-8")
+    assert P.linux_on_battery(str(tmp_path)) is True

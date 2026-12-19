@@ -177,6 +177,8 @@ def linux_on_battery(root=POWER_SUPPLY_DIR):
             except OSError:
                 return ""
         kind = read("type").lower()
+        if read("scope").lower() == "device":
+            continue  # the battery of a wireless mouse, keyboard or headset, not of this computer
         if kind == "battery":
             if read("status").lower() == "discharging":
                 discharging = True
