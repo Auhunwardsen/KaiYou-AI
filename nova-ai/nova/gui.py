@@ -34,7 +34,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
-from nova import uikit
+from nova import uikit, winplace
 
 IS_WIN = sys.platform == "win32"
 
@@ -817,8 +817,16 @@ class NovaWindow:
         self._style()
         self.name = (self.settings.get("name") or "KaiYou").strip() or "KaiYou"
         gui = self.settings.get("gui") or {}
+        self.sidebar_w = None  # None = never resized (default width); else the width the owner dragged it to
+        if gui.get("sidebar_w") is not None:
+            self.sidebar_w = winplace.clamp_pane_width(gui.get("sidebar_w"), None, UI_SCALE, int(56 * UI_SCALE))
         if not self.hosted:
-            root.geometry(gui.get("geometry") or "1100x750")
+            geo = gui.get("geometry") or "1100x750"
+            try:  # a saved position on a monitor that is gone (or off the edge) is pulled back onto a screen
+                geo = winplace.clamp_geometry(geo, winplace.monitor_work_areas(root), (420, 400))
+            except Exception:
+                pass
+            root.geometry(geo)
             if gui.get("zoomed") and IS_WIN:
                 try:
                     root.state("zoomed")
@@ -921,7 +929,7 @@ class NovaWindow:
         self._build_rail(r)
 
         # ---- sidebar
-        sb = self.sidebar = tk.Frame(r, bg=PANEL, width=max(248, round(214 * UI_SCALE)))
+        sb = self.sidebar = tk.Frame(r, bg=PANEL, width=self._sidebar_width())
         sb.grid(row=0, column=1, sticky="nsw")
         sb.grid_propagate(False)
         sb.pack_propagate(False)
@@ -980,6 +988,8 @@ class NovaWindow:
         self.act_text.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=(0, 8))
         asb.pack(side="right", fill="y", pady=(0, 8))
         self._act_job = None
+
+        self._build_splitter(sb)
 
         # ---- main column
         main = self.main = tk.Frame(r, bg=BG)
@@ -1081,7 +1091,70 @@ class NovaWindow:
             self.sidebar.grid_remove()
         self._input_binds()
         r.bind("<Configure>", self._on_root_resize, add="+")
+        self.splitter.lift()
         self._autogrow()
+
+    def _sidebar_default(self):
+        return max(248, round(214 * UI_SCALE))
+
+    def _sidebar_width(self, window_w=None):
+        return winplace.clamp_pane_width(self.sidebar_w, window_w, UI_SCALE, int(self.rail.cget("width")),
+                                         default=self._sidebar_default())
+
+    def _build_splitter(self, sb):
+        """Thin draggable edge on the right of the sidebar. Invisible until hovered or focused; arrow keys resize,
+        double-click or Home restores the default width."""
+        grip = self.splitter = tk.Frame(sb, width=5, bg=PANEL, cursor="sb_h_double_arrow", takefocus=1,
+                                        highlightthickness=0)
+        grip.place(relx=1.0, rely=0, relheight=1.0, anchor="ne")
+        self._grip_on = False
+
+        def paint(color=None):
+            grip.configure(bg=color or (ACCENT if grip.focus_get() is grip else PANEL))
+
+        def drag(e):
+            self._set_sidebar_width(e.x_root - sb.winfo_rootx())
+
+        def press(_e):
+            self._grip_on = True
+            paint(ACCENT)
+            grip.focus_set()
+
+        def release(_e):
+            self._grip_on = False
+            paint(BORDER)
+
+        def step(delta):
+            self._set_sidebar_width(sb.winfo_width() + delta)
+            return "break"
+
+        def reset(_e=None):
+            self.sidebar_w = None
+            self._apply_sidebar_width()
+            return "break"
+        grip.bind("<Enter>", lambda e: paint(BORDER))
+        grip.bind("<Leave>", lambda e: None if self._grip_on else paint())
+        grip.bind("<FocusIn>", lambda e: paint(ACCENT))
+        grip.bind("<FocusOut>", lambda e: paint(PANEL))
+        grip.bind("<ButtonPress-1>", press)
+        grip.bind("<B1-Motion>", drag)
+        grip.bind("<ButtonRelease-1>", release)
+        grip.bind("<Double-Button-1>", reset)
+        grip.bind("<Left>", lambda e: step(-16))
+        grip.bind("<Right>", lambda e: step(16))
+        grip.bind("<Home>", reset)
+        sb.bind("<Configure>", lambda e: self.item_hint.configure(wraplength=max(120, e.width - 12)), add="+")
+
+    def _set_sidebar_width(self, width):
+        ww = self.root.winfo_width()
+        self.sidebar_w = winplace.clamp_pane_width(width, ww if ww > 1 else None, UI_SCALE,
+                                                   int(self.rail.cget("width")))
+        self._apply_sidebar_width()
+
+    def _apply_sidebar_width(self):
+        want = self._sidebar_width(self.root.winfo_width() if self.root.winfo_width() > 1 else None)
+        if int(self.sidebar.cget("width")) != want:
+            self.sidebar.configure(width=want)
 
     def _layout_composer(self, event):
         compact = event.width < 570
@@ -1550,6 +1623,8 @@ class NovaWindow:
                     self._normal_geo = self.root.geometry()
             except tk.TclError:
                 return
+        if self.sidebar_w is not None:
+            self._apply_sidebar_width()
         if (e.width < 700) != getattr(self, "_narrow", None):
             self._narrow = e.width < 700
             self._apply_status(self.status_data)
@@ -2346,6 +2421,10 @@ class NovaWindow:
         if self.hosted:
             state = dict(self.settings.get("gui") or {})
             state["sidebar"] = bool(self.sidebar_on or self._auto_hidden)
+            if self.sidebar_w is not None:
+                state["sidebar_w"] = int(self.sidebar_w)
+            else:
+                state.pop("sidebar_w", None)
             return state
         try:
             zoomed = self.root.state() == "zoomed"
@@ -2354,6 +2433,8 @@ class NovaWindow:
         geo = self._normal_geo if zoomed and self._normal_geo else self.root.geometry()
         state = {k: v for k, v in (self.settings.get("gui") or {}).items() if k in ("accent", "ui_scale")}
         state.update(geometry=geo, zoomed=zoomed, sidebar=bool(self.sidebar_on or self._auto_hidden))
+        if self.sidebar_w is not None:
+            state["sidebar_w"] = int(self.sidebar_w)
         return state
 
     def close(self):
