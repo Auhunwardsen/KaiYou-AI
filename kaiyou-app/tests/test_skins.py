@@ -710,6 +710,13 @@ def run_window_test(shots=True):
     return True
 
 
+def _drop_timers(root):
+    """A crashed process has no timers left. Here the interpreter lives on, and a leftover timer can fire another
+    handler, because tkinter names handlers by memory address and Python reuses addresses."""
+    for job in root.tk.splitlist(root.tk.call("after", "info")):
+        root.after_cancel(job)
+
+
 def run_recovery_window_test():
     """Crash recovery through the real window: unsaved edits come back after an unexpected close, a bad journal
     entry is skipped and reported, a clean close leaves nothing to recover, declining discards the journal."""
@@ -745,6 +752,7 @@ def run_recovery_window_test():
     st.pj.close()  # Process exit releases the file handle but keeps unsaved journal entries.
     st.pj = None
     st._alive = False
+    _drop_timers(root)
     st.win.destroy()
     _pump(root, lambda: False, 0.2)
     skinstudio.SkinStudio._open = None
@@ -777,6 +785,7 @@ def run_recovery_window_test():
         st3.pj.close()  # Release the Windows file lock without saving the project.
         st3.pj = None
         st3._alive = False
+        _drop_timers(root)
         st3.win.destroy()
         skinstudio.SkinStudio._open = None
         skinstudio.SkinStudio._ask_recover = lambda self, found: (asked.append(found), False)[1]

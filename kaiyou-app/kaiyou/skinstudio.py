@@ -2364,7 +2364,7 @@ class SkinStudio:
         self._ev.set()
         self._ev3.set()
         for job in (self._render_job, self._settle_job, self._poll_job, self._style_job, self._view_job,
-                    self._redraw_job):
+                    self._redraw_job, self._retry3d):
             if job:
                 self.win.after_cancel(job)
         if self._save_job:
