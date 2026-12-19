@@ -34,7 +34,7 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
-from nova import theme, uikit, winplace
+from nova import filedrop, theme, uikit, winplace
 
 IS_WIN = sys.platform == "win32"
 
@@ -2574,67 +2574,25 @@ class NovaWindow:
         threading.Thread(target=loop, name="nova-hotkey", daemon=True).start()
 
     def _enable_dnd(self):
-        """Accept files dropped from Explorer (Windows only; silently off on failure).
-        UNTESTED on Linux (needs the Win32 API). Windows also blocks drops from a normal
-        Explorer into an app that runs as administrator."""
-        if not IS_WIN:
-            return
+        """Accept files dropped from the file manager (see nova/filedrop.py; Windows natively, elsewhere only
+        when tkdnd happens to be installed; silently off on failure). The window procedure only queues the files."""
         try:
-            import ctypes
-            from ctypes import wintypes
-            user32, shell32 = ctypes.windll.user32, ctypes.windll.shell32
-            LRESULT = ctypes.c_ssize_t
-            WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM)
-            user32.CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
-                                               wintypes.LPARAM]
-            user32.CallWindowProcW.restype = LRESULT
-            setwl = getattr(user32, "SetWindowLongPtrW", None) or user32.SetWindowLongW
-            setwl.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
-            setwl.restype = ctypes.c_void_p
-            shell32.DragQueryFileW.argtypes = [ctypes.c_void_p, wintypes.UINT, ctypes.c_wchar_p, wintypes.UINT]
-            shell32.DragQueryFileW.restype = wintypes.UINT
-            shell32.DragFinish.argtypes = [ctypes.c_void_p]
-            shell32.DragAcceptFiles.argtypes = [wintypes.HWND, wintypes.BOOL]
-            self.root.update_idletasks()
-            hwnds = {int(self.root.wm_frame(), 16), int(self.root.winfo_id())}
-            GWLP_WNDPROC, WM_DROPFILES = -4, 0x0233
-            for hwnd in hwnds:
-                old = [None]
-
-                def proc(h, msg, wp, lp, old=old):
-                    if msg == WM_DROPFILES:
-                        try:
-                            count = shell32.DragQueryFileW(wp, 0xFFFFFFFF, None, 0)
-                            files = []
-                            for i in range(count):
-                                ln = shell32.DragQueryFileW(wp, i, None, 0)
-                                buf = ctypes.create_unicode_buffer(ln + 1)
-                                shell32.DragQueryFileW(wp, i, buf, ln + 1)
-                                files.append(buf.value)
-                            shell32.DragFinish(wp)
-                            self.q.put(("drop", files))
-                        except Exception:
-                            pass
-                        return 0
-                    return user32.CallWindowProcW(old[0], h, msg, wp, lp)
-                cb = WNDPROC(proc)  # must stay referenced (self._dnd) or Windows calls freed memory
-                old[0] = setwl(hwnd, GWLP_WNDPROC, ctypes.cast(cb, ctypes.c_void_p).value)
-                if not old[0]:
-                    continue
-                shell32.DragAcceptFiles(hwnd, True)
-                self._dnd.append((hwnd, old[0], cb, setwl))
+            self._dnd = filedrop.enable(self.root, lambda files: self.q.put(("drop", files)))
         except Exception:
             self._dnd = []
 
     def _win_cleanup(self):
+        try:
+            if hasattr(self._dnd, "disable"):
+                self._dnd.disable()
+        except Exception:
+            pass
         if not IS_WIN:
             return
         try:
             import ctypes
             if self._hk_tid:
                 ctypes.windll.user32.PostThreadMessageW(self._hk_tid, 0x0012, 0, 0)  # WM_QUIT
-            for hwnd, old, _cb, setwl in self._dnd:
-                setwl(hwnd, -4, old)
         except Exception:
             pass
 
