@@ -69,6 +69,15 @@ class LLM:
         with self._open(path, payload, timeout) as r:
             return json.loads(r.read().decode("utf-8"))
 
+    def _keep_alive(self):
+        """Ollama's API wants a number for bare values ("-1" keeps the model loaded forever, "0" unloads)."""
+        value = self.cfg.get("keep_alive")
+        text = str(value).strip()
+        try:
+            return int(text)
+        except ValueError:
+            return text or "30m"
+
     def _options(self, extra=None) -> dict:
         opts = {"num_ctx": int(self.cfg.get("num_ctx"))}
         if extra:
@@ -101,7 +110,7 @@ class LLM:
         return name in names or f"{name}:latest" in names
 
     # -- generation ---------------------------------------------------
-    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None):
+    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None, think=None):
         """Yield text pieces as Ollama produces them. `cancel` is a threading.Event.
 
         With `tools` (Ollama function schemas) a ToolCalls object may also be yielded.
@@ -110,11 +119,13 @@ class LLM:
             "model": model or self.cfg.active_model(),
             "messages": messages,
             "stream": True,
-            "keep_alive": self.cfg.get("keep_alive"),
+            "keep_alive": self._keep_alive(),
             "options": self._options(options),
         }
         if tools:
             payload["tools"] = tools
+        if think is not None:  # thinking models (qwen3.5): False skips the reasoning pass
+            payload["think"] = bool(think)
         resp = self._open("/api/chat", payload, timeout=600)
         with self._lock:
             self._active.add(resp)
@@ -180,7 +191,7 @@ class LLM:
             "model": model or self.cfg.active_model(),
             "messages": messages,
             "stream": False,
-            "keep_alive": self.cfg.get("keep_alive"),
+            "keep_alive": self._keep_alive(),
             "options": self._options(options),
         }
         if format:
@@ -201,7 +212,7 @@ class LLM:
         payload = {
             "model": model or self.cfg.get("embed_model"),
             "input": [t[:6000] for t in texts],
-            "keep_alive": self.cfg.get("keep_alive"),
+            "keep_alive": self._keep_alive(),
             "truncate": True,
         }
         data = self._json("/api/embed", payload, timeout=180)

@@ -10,7 +10,7 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
-| Rebuild candidate ZIPs and verify with real Ollama | Release | Install Ollama, run /model setup yes, test a tool call and /prompt improve, then package.py --candidate. | 2026-12-18T21:49:29Z |
+| Rebuild candidate ZIPs and verify with real Ollama | Release | Ollama installed and /model setup verified live (tool calls, 32K on GPU). Remaining: package.py --candidate and launch the Hub GUI once. | 2026-12-18T22:32:39Z |
 
 ## Done
 

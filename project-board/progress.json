@@ -316,10 +316,10 @@
     {
       "id": "rebuild-candidate-zips",
       "status": "queued",
-      "detail": "Install Ollama, run /model setup yes, test a tool call and /prompt improve, then package.py --candidate.",
+      "detail": "Ollama installed and /model setup verified live (tool calls, 32K on GPU). Remaining: package.py --candidate and launch the Hub GUI once.",
       "title": "Rebuild candidate ZIPs and verify with real Ollama",
       "owner": "Release",
-      "updated": "2026-12-18T21:49:29Z"
+      "updated": "2026-12-18T22:32:39Z"
     }
   ]
 }

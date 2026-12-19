@@ -421,7 +421,7 @@ class Brain:
         """Plain streaming, or a bounded tool-calling loop when `agent_tools` is on."""
         model = self._model_name()
         if not self.cfg.get("agent_tools", True) or model in self._no_tools:
-            yield from self.llm.chat_stream(msgs, cancel=cancel)
+            yield from self._plain_answer(msgs, cancel)
             return
         tools = agent_tools.tool_schemas()
         msgs = list(msgs)
@@ -440,10 +440,14 @@ class Brain:
             except OllamaError as error:
                 if rnd == 0 and not text and self._tools_unsupported(error):
                     self._no_tools.add(model)
-                    yield from self.llm.chat_stream(msgs, cancel=cancel)
+                    yield from self._plain_answer(msgs, cancel)
                     return
                 raise
             if not calls:
+                if not "".join(text).strip():
+                    # Thinking models sometimes stop after reasoning with no answer: retry once, thinking off.
+                    self.log_activity("tools", "Empty answer from the model; retrying without thinking")
+                    yield from self.llm.chat_stream(msgs, cancel=cancel, think=False)
                 return
             msgs.append({"role": "assistant", "content": "".join(text), "tool_calls": calls})
             for call in calls:
@@ -452,6 +456,15 @@ class Brain:
                 name, args = agent_tools.parse_call(call)
                 self.log_activity("tools", f"Tool call: {name}({_clip(json.dumps(args, ensure_ascii=False), 120)})")
                 msgs.append({"role": "tool", "tool_name": name, "content": agent_tools.run_tool(self, name, args)})
+
+    def _plain_answer(self, msgs, cancel):
+        """Plain streaming; one retry without thinking if the model returned an empty answer."""
+        got = False
+        for piece in self.llm.chat_stream(msgs, cancel=cancel):
+            got = got or bool(str(piece).strip())
+            yield piece
+        if not got:
+            yield from self.llm.chat_stream(msgs, cancel=cancel, think=False)
 
     def _model_name(self):
         try:

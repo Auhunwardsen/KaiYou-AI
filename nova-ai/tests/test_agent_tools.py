@@ -34,8 +34,8 @@ class FakeLLM:
     def embed(self, *a, **k):
         raise OllamaError("no embeddings")
 
-    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None):
-        self.calls.append({"messages": [dict(m) for m in messages], "tools": tools})
+    def chat_stream(self, messages, model=None, options=None, cancel=None, tools=None, think=None):
+        self.calls.append({"messages": [dict(m) for m in messages], "tools": tools, "think": think})
         step = self.rounds.pop(0)
         if isinstance(step, Exception):
             raise step
@@ -174,3 +174,16 @@ def test_chat_with_tools_returns_message(monkeypatch):
     assert llm.chat([], tools=agent_tools.tool_schemas())["tool_calls"] == [1]
     monkeypatch.setattr(llm, "_json", lambda *a, **k: {"message": {"content": "hi"}})
     assert llm.chat([]) == "hi"
+
+
+def test_empty_answer_after_tool_retries_without_thinking(make):
+    brain = make([[call("current_time")], [], ["Final answer"]])
+    out = "".join(brain._stream_answer([{"role": "user", "content": "time?"}], None))
+    assert out == "Final answer"
+    assert brain.llm.calls[-1]["think"] is False
+
+
+def test_empty_plain_answer_retries_once(make):
+    brain = make([[], ["Recovered"]], cfg={"agent_tools": False})
+    assert "".join(brain._stream_answer([{"role": "user", "content": "hi"}], None)) == "Recovered"
+    assert [c["think"] for c in brain.llm.calls] == [None, False]

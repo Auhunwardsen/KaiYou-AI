@@ -49,3 +49,14 @@ def test_chat_stream_accepts_done_marker(monkeypatch):
 
     assert list(llm.chat_stream([{"role": "user", "content": "hello"}])) == ["complete"]
     assert response.closed
+
+def test_keep_alive_bare_numbers_are_sent_as_numbers():
+    class C(Config):
+        def __init__(self, value):
+            self.value = value
+
+        def get(self, key):
+            return self.value if key == "keep_alive" else Config.get(self, key)
+    assert LLM(C("-1"))._keep_alive() == -1
+    assert LLM(C("0"))._keep_alive() == 0
+    assert LLM(C("30m"))._keep_alive() == "30m"

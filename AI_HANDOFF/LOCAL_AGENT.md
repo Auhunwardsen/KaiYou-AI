@@ -84,6 +84,11 @@ Each call is logged to the activity feed.
 - Full suite: 407 passed, 4 skipped (`nova-ai/tests`). Board tests: 6 passed.
 - `model_setup.recommend()` on the real RTX 3080 returned qwen3.5:9b, a 32K context and the
   qwen3.5-9b-agent variant.
-- Not run: Ollama is not installed here, so no real tool-calling model, `/api/create` or
-  keep-alive behavior has been exercised. The torch speedups are untested against real torch.
-  The qwen3.5 model tags come from the user's notes and should be confirmed with `ollama pull`.
+- Live on this PC (later the same day): Ollama 0.40.23 was installed with winget, and `/model setup yes` ran on the Live
+  and classic profiles. qwen3.5:9b plus qwen3.5-9b-agent (32K), qwen3.5:4b and nomic-embed-text were installed.
+  `ollama ps` showed 100% GPU, a 32K context and keep-alive Forever, with 9.4 of 10 GB VRAM in use. Five live chats
+  answered correctly in 1-6 s with 8 real tool calls. /doctor ran with a model summary.
+- Two bugs were found only by the live run and fixed: (1) the API rejects keep_alive "-1" as a string, so `LLM._keep_alive()`
+  now sends bare numbers as ints; (2) qwen3.5 thinking mode sometimes ends with empty content (about half the
+  time after a tool result), so an empty round is retried once with `think: false`.
+- Suite: 410 passed after these fixes. The torch speedups are still untested against real torch.
