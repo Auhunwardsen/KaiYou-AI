@@ -714,7 +714,7 @@ def _drop_timers(root):
     """A crashed process has no timers left. Here the interpreter lives on, and a leftover timer can fire another
     handler, because tkinter names handlers by memory address and Python reuses addresses."""
     for job in root.tk.splitlist(root.tk.call("after", "info")):
-        root.after_cancel(job)
+        root.tk.call("after", "cancel", job)  # only the timer: the window deletes its own handlers
 
 
 def run_recovery_window_test():
