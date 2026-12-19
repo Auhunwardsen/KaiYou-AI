@@ -34,47 +34,37 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
+from nova import theme, uikit, winplace
+
 IS_WIN = sys.platform == "win32"
 
-# ---- palette (matches the FL Companion app) --------------------------------
-BG = "#111215"
-PANEL = "#1b1c20"
-PANEL2 = "#15161a"
-HOVER = "#27292f"
-BORDER = "#34363d"
-TEXT = "#f4f3f5"
-SOFT = "#d6d6dc"
-MUTED = "#a1a3af"
-ACCENT = "#ff994d"
-ACCENT_HI = "#ffb47c"
-ACCENT_BG = "#38271d"
-CODEBG = "#0b0c0f"
-CODEHDR = "#1c1d24"
-ICBG = "#24262d"
-GOOD = "#3ecf6e"
-BAD = "#ff5d5d"
-LINK = "#6cb6ff"
+# ---- palette: values live in nova/theme.py; apply_theme() copies the chosen theme in before widgets are built
+_P = theme.palette("dark")
+BG, PANEL, PANEL2, HOVER, BORDER = _P["BG"], _P["PANEL"], _P["PANEL2"], _P["HOVER"], _P["BORDER"]
+TEXT, SOFT, MUTED = _P["TEXT"], _P["SOFT"], _P["MUTED"]
+ACCENT, ACCENT_HI, ACCENT_BG, ON_ACCENT = _P["ACCENT"], _P["ACCENT_HI"], _P["ACCENT_BG"], _P["ON_ACCENT"]
+CODEBG, CODEHDR, ICBG, CODE_FG, IC_FG = _P["CODEBG"], _P["CODEHDR"], _P["ICBG"], _P["CODE_FG"], _P["IC_FG"]
+GOOD, BAD, LINK = _P["GOOD"], _P["BAD"], _P["LINK"]
+SCROLL, SCROLL_HI, LITE_FG = _P["SCROLL"], _P["SCROLL_HI"], _P["LITE_FG"]
+DANGER_BG, DANGER_FG, DANGER_HI = _P["DANGER_BG"], _P["DANGER_FG"], _P["DANGER_HI"]
+THEME_MODE = "dark"  # "dark" or "light": what is actually in use
+SP = theme.SPACE      # spacing scale: xs 4, sm 8, md 12, lg 16, xl 24
 
-# Accent choices (Settings -> Appearance). Each: (accent, hover/bright, dark tint for selected chips)
-ACCENTS = {
-    "Orange": ("#ff994d", "#ffb47c", "#38271d"),
-    "Blue": ("#4c9dff", "#7ab6ff", "#14243a"),
-    "Teal": ("#2ec4b6", "#5ad8cc", "#0f2b29"),
-    "Green": ("#4cc76b", "#74d98d", "#132b1b"),
-    "Purple": ("#a77bff", "#bf9dff", "#251b3a"),
-    "Pink": ("#ff6fa8", "#ff93bf", "#3a1828"),
-    "Red": ("#ff5a5a", "#ff8080", "#3a1616"),
-}
+# Accent choices (Settings -> Appearance): see nova/theme.py
+ACCENTS = theme.ACCENTS
 UI_SCALES = [("Small (90%)", 0.9), ("Normal (100%)", 1.0), ("Large (115%)", 1.15), ("Larger (130%)", 1.3),
              ("Largest (150%)", 1.5)]
 UI_SCALE = 1.0
 
 
 def apply_theme(gui_cfg: dict | None):
-    """Set the accent color and UI scale from saved settings. Call before building any widgets."""
-    global ACCENT, ACCENT_HI, ACCENT_BG, UI_SCALE
+    """Set the colors (theme: system, dark or light, plus accent) and UI scale from saved settings. Call before
+    building any widgets."""
+    global UI_SCALE, THEME_MODE
     gui_cfg = gui_cfg or {}
-    ACCENT, ACCENT_HI, ACCENT_BG = ACCENTS.get(gui_cfg.get("accent") or "Orange", ACCENTS["Orange"])
+    choice = str(gui_cfg.get("theme") or "dark").lower()
+    THEME_MODE = theme.resolve_mode(choice, theme.system_prefers_dark() if choice == "system" else None)
+    globals().update(theme.palette(THEME_MODE, gui_cfg.get("accent") or "Orange"))
     try:
         UI_SCALE = min(1.6, max(0.8, float(gui_cfg.get("ui_scale") or 1.0)))
     except (TypeError, ValueError):
@@ -285,10 +275,10 @@ class FlatButton(tk.Button):
 
     @staticmethod
     def make_kinds():
-        return {"ghost": (PANEL, TEXT, HOVER), "accent": (ACCENT, "#14100c", ACCENT_HI),
+        return {"ghost": (PANEL, TEXT, HOVER), "accent": (ACCENT, ON_ACCENT, ACCENT_HI),
                 "chip": (PANEL, SOFT, HOVER), "chipon": (ACCENT_BG, ACCENT_HI, HOVER),
-                "bare": (BG, SOFT, PANEL), "rail": (PANEL2, SOFT, HOVER),
-                "danger": ("#4a1e22", "#ffd7d7", "#5e252b"),
+                "bare": (BG, SOFT, PANEL if THEME_MODE == "dark" else HOVER), "rail": (PANEL2, SOFT, HOVER),
+                "danger": (DANGER_BG, DANGER_FG, DANGER_HI),
                 "tab": (PANEL, SOFT, HOVER), "tabon": (ACCENT_BG, ACCENT_HI, HOVER)}
     KINDS: dict = {}
 
@@ -335,7 +325,8 @@ FlatButton.KINDS = FlatButton.make_kinds()
 class PEntry(tk.Entry):
     """Entry with a placeholder."""
 
-    def __init__(self, master, placeholder="", font=None, bg=PANEL2, **kw):
+    def __init__(self, master, placeholder="", font=None, bg=None, **kw):
+        bg = bg or PANEL2
         super().__init__(master, font=font, bg=bg, fg=TEXT, insertbackground=TEXT, relief="flat",
                          highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
                          disabledbackground=bg, **kw)
@@ -390,7 +381,7 @@ def _center(top, parent):
     top.deiconify()
     try:
         from nova import winstyle
-        winstyle.apply(top, PANEL, BORDER, TEXT)
+        winstyle.apply(top, PANEL, BORDER, TEXT, dark=THEME_MODE == "dark")
     except Exception:
         pass
 
@@ -421,9 +412,12 @@ def ask_text(parent, title, prompt, initial="", multiline=False, font=None):
         res["v"] = get()
         top.destroy()
         return "break"
-    FlatButton(row, "Save", ok, "accent", font=font).pack(side="right")
-    FlatButton(row, "Cancel", top.destroy, "ghost", font=font).pack(side="right", padx=6)
-    w.bind("<Control-Return>" if multiline else "<Return>", ok)
+    uikit.pack_buttons(FlatButton(row, "Save", ok, "accent", font=font),
+                       FlatButton(row, "Cancel", top.destroy, "ghost", font=font))
+    if multiline:
+        uikit.accel(w, "Return", ok)
+    else:
+        w.bind("<Return>", ok)
     top.bind("<Escape>", lambda e: top.destroy())
     _center(top, parent)
     w.focus_set()
@@ -447,8 +441,8 @@ def ask_yes(parent, title, message, font=None, yes="Delete") -> bool:
     def ok(_e=None):
         res["v"] = True
         top.destroy()
-    FlatButton(row, yes, ok, "danger", font=font).pack(side="right")
-    FlatButton(row, "Cancel", top.destroy, "ghost", font=font).pack(side="right", padx=6)
+    uikit.pack_buttons(FlatButton(row, yes, ok, "danger", font=font),
+                       FlatButton(row, "Cancel", top.destroy, "ghost", font=font))
     top.bind("<Return>", ok)
     top.bind("<Escape>", lambda e: top.destroy())
     _center(top, parent)
@@ -513,7 +507,7 @@ class Transcript:
         T("quote", 10, 10, foreground=MUTED, font=f["italic"])
         T("hr", 0, 0, foreground=BORDER)
         T("codehdr", 0, 0, background=CODEHDR, foreground=MUTED, font=f["small"], spacing1=4, lmargincolor=BG, rmargincolor=BG)
-        T("code", 0, 0, background=CODEBG, font=f["mono"], foreground="#e6e1cf", wrap="char", spacing2=1, lmargincolor=BG, rmargincolor=BG)
+        T("code", 0, 0, background=CODEBG, font=f["mono"], foreground=CODE_FG, wrap="char", spacing2=1, lmargincolor=BG, rmargincolor=BG)
         T("table", 0, 0, font=f["mono"], wrap="none", spacing1=0, spacing3=0, spacing2=0)
         T("thead", 0, 0, font=f["mono_b"], foreground=TEXT)
         T("tline", 0, 0, foreground=BORDER)
@@ -523,7 +517,7 @@ class Transcript:
         T("act", 0, 0, foreground=MUTED, font=f["small"], spacing1=2, spacing3=2)
         T("limark", None, None, foreground=ACCENT)
         T("dim", None, None, foreground=MUTED)
-        T("ic", None, None, font=f["mono"], background=ICBG, foreground="#ffcf9a")
+        T("ic", None, None, font=f["mono"], background=ICBG, foreground=IC_FG)
         T("b", None, None, font=f["bold"])
         T("i", None, None, font=f["italic"])
         T("bi", None, None, font=f["bold_i"])
@@ -539,7 +533,7 @@ class Transcript:
             self.t.tag_bind(tag, "<Enter>", lambda e: self.t.configure(cursor="hand2"))
             self.t.tag_bind(tag, "<Leave>", lambda e: self.t.configure(cursor="arrow"))
         self.t.bind("<Configure>", self._on_resize)
-        self.t.bind("<Control-a>", lambda e: (self.t.tag_add("sel", "1.0", "end-1c"), "break")[1])
+        uikit.accel(self.t, "a", lambda e: (self.t.tag_add("sel", "1.0", "end-1c"), "break")[1])
 
     def _tag(self, name, l1, l2, **kw):
         if l1 is not None:
@@ -801,6 +795,7 @@ class NovaWindow:
         except Exception:
             self.settings = {}
         apply_theme(self.settings.get("gui") or {})
+        root.configure(bg=BG)  # again: the theme may just have changed the background
         try:
             from nova import icons
             icons.SCALE = UI_SCALE * max(1.0, root.winfo_fpixels("1i") / 96.0)
@@ -812,8 +807,16 @@ class NovaWindow:
         self._style()
         self.name = (self.settings.get("name") or "KaiYou").strip() or "KaiYou"
         gui = self.settings.get("gui") or {}
+        self.sidebar_w = None  # None = never resized (default width); else the width the owner dragged it to
+        if gui.get("sidebar_w") is not None:
+            self.sidebar_w = winplace.clamp_pane_width(gui.get("sidebar_w"), None, UI_SCALE, int(56 * UI_SCALE))
         if not self.hosted:
-            root.geometry(gui.get("geometry") or "1100x750")
+            geo = gui.get("geometry") or "1100x750"
+            try:  # a saved position on a monitor that is gone (or off the edge) is pulled back onto a screen
+                geo = winplace.clamp_geometry(geo, winplace.monitor_work_areas(root), (420, 400))
+            except Exception:
+                pass
+            root.geometry(geo)
             if gui.get("zoomed") and IS_WIN:
                 try:
                     root.state("zoomed")
@@ -864,23 +867,17 @@ class NovaWindow:
     # ------------------------------------------------------------------ setup
     def _fonts(self):
         fams = tkfont.families(self.root)
-        ui = _pick(fams, ["Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans", "Helvetica"],
-                   "TkDefaultFont")
-        disp = _pick(fams, ["Segoe UI Variable Display", "Segoe UI Semibold", "Inter", ui], ui)  # headings (Windows 11)
-        mono = _pick(fams, ["Cascadia Mono", "Consolas", "JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono",
-                            "Courier New"], "TkFixedFont")
+        ui = _pick(fams, theme.UI_FONTS, "TkDefaultFont")
+        disp = _pick(fams, theme.DISPLAY_FONTS + [ui], ui)  # headings (Windows 11)
+        mono = _pick(fams, theme.MONO_FONTS, "TkFixedFont")
+        family = {"ui": ui, "disp": disp, "mono": mono}
 
         def F(fam, size, *style):
             size = max(5, round(size * UI_SCALE))
             return tkfont.Font(self.root, family=fam, size=size, weight="bold" if "bold" in style else "normal",
                                slant="italic" if "italic" in style else "roman")
-        self.fonts = {
-            "body": F(ui, 11), "bold": F(ui, 11, "bold"), "italic": F(ui, 11, "italic"),
-            "bold_i": F(ui, 11, "bold", "italic"), "small": F(ui, 9), "small_b": F(ui, 9, "bold"),
-            "small_i": F(ui, 9, "italic"), "tiny": F(ui, 5), "ui": F(ui, 10), "ui_b": F(ui, 10, "bold"),
-            "chip": F(ui, 9, "bold"), "h1": F(disp, 16, "bold"), "h2": F(disp, 13, "bold"), "h3": F(disp, 11, "bold"),
-            "hero": F(disp, 30, "bold"), "logo": F(disp, 19, "bold"), "mono": F(mono, 10), "mono_b": F(mono, 10, "bold"),
-        }
+        self.fonts = {name: F(family[kind], size, *(["bold"] if bold else []), *(["italic"] if italic else []))
+                      for name, (kind, size, bold, italic) in theme.FONT_SPECS.items()}
 
     def _style(self):
         st = ttk.Style(self.root)
@@ -892,9 +889,9 @@ class NovaWindow:
             ("Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})]
         for name, trough in (("KaiYou.Vertical.TScrollbar", BG), ("Side.Vertical.TScrollbar", PANEL)):
             st.layout(name, slim)
-            st.configure(name, troughcolor=trough, background="#3a3a48", bordercolor=trough,
-                         lightcolor="#3a3a48", darkcolor="#3a3a48", arrowsize=9, gripcount=0, relief="flat")
-            st.map(name, background=[("active", "#4a4a5a")])
+            st.configure(name, troughcolor=trough, background=SCROLL, bordercolor=trough,
+                         lightcolor=SCROLL, darkcolor=SCROLL, arrowsize=9, gripcount=0, relief="flat")
+            st.map(name, background=[("active", SCROLL_HI)])
         # dark dropdowns everywhere (Settings, dialogs)
         st.configure("TCombobox", fieldbackground=PANEL2, background=HOVER, foreground=TEXT, arrowcolor=TEXT,
                      bordercolor=BORDER, lightcolor=PANEL2, darkcolor=PANEL2, selectbackground=PANEL2,
@@ -916,15 +913,17 @@ class NovaWindow:
         self._build_rail(r)
 
         # ---- sidebar
-        sb = self.sidebar = tk.Frame(r, bg=PANEL, width=max(248, round(214 * UI_SCALE)))
+        sb = self.sidebar = tk.Frame(r, bg=PANEL, width=self._sidebar_width())
         sb.grid(row=0, column=1, sticky="nsw")
         sb.grid_propagate(False)
         sb.pack_propagate(False)
         top = tk.Frame(sb, bg=PANEL)
-        top.pack(fill="x", padx=16, pady=(14, 12))
+        top.pack(fill="x", padx=SP["lg"], pady=(SP["lg"], SP["md"]))
         tk.Label(top, text="KaiYou", bg=PANEL, fg=TEXT, font=f["logo"]).pack(anchor="w")
-        FlatButton(top, "＋  New chat", self.new_chat, "accent", font=f["ui_b"], padx=12, pady=7,
-                   anchor="w").pack(fill="x", pady=(12, 0))
+        new_chat = FlatButton(top, "＋  New chat", self.new_chat, "accent", font=f["ui_b"], padx=12, pady=7,
+                              anchor="w")
+        new_chat.pack(fill="x", pady=(12, 0))
+        self._button_tip(new_chat, "New chat", key="n")
         tabs = tk.Frame(sb, bg=PANEL)
         tabs.pack(fill="x", padx=14)
         self.tab_btns = {}
@@ -933,9 +932,9 @@ class NovaWindow:
             b.grid(row=n // 3, column=n % 3, sticky="ew", padx=2, pady=2)
             tabs.grid_columnconfigure(n % 3, weight=1, uniform="tabs")
             self.tab_btns[key] = b
-        tk.Frame(sb, bg=BORDER, height=1).pack(fill="x", padx=16, pady=(10, 8))
+        tk.Frame(sb, bg=BORDER, height=1).pack(fill="x", padx=SP["lg"], pady=(10, SP["sm"]))
         self.sidebar_title = tk.Label(sb, bg=PANEL, fg=MUTED, font=f["small_b"], anchor="w")
-        self.sidebar_title.pack(fill="x", padx=17, pady=(0, 7))
+        self.sidebar_title.pack(fill="x", padx=SP["lg"], pady=(0, SP["sm"]))
 
         self.chat_panel = tk.Frame(sb, bg=PANEL)
         self.conv_list, cwrap = self._listbox(self.chat_panel)
@@ -945,10 +944,10 @@ class NovaWindow:
         self.conv_list.bind("<Delete>", lambda e: self._conv_delete(self._sel(self.conv_list)))
         ip = self.item_panel = tk.Frame(sb, bg=PANEL)
         self.search = PEntry(ip, "Search…", font=f["ui"], bg=PANEL2)
-        self.search.pack(fill="x", padx=8, pady=(0, 6), ipady=3)
+        self.search.pack(fill="x", padx=(14, 8), pady=(0, 6), ipady=3)
         self.search.bind("<KeyRelease>", lambda e: self._debounce("search", 250, self.reload_items))
         self.item_list, iwrap = self._listbox(ip)
-        iwrap.pack(fill="both", expand=True, padx=(8, 4))
+        iwrap.pack(fill="both", expand=True, padx=(14, 8))
         il = self.item_list
         il.bind("<Double-Button-1>", lambda e: self.edit_item())
         il.bind("<Return>", lambda e: self.edit_item())
@@ -957,11 +956,11 @@ class NovaWindow:
         il.bind("<Button-1>", self._item_click, add="+")
         il.bind("<Button-3>", self._item_menu)
         self.add_entry = PEntry(ip, "+ Add…", font=f["ui"], bg=PANEL2)
-        self.add_entry.pack(fill="x", padx=8, pady=(6, 2), ipady=3)
+        self.add_entry.pack(fill="x", padx=(14, 8), pady=(6, 2), ipady=3)
         self.add_entry.bind("<Return>", lambda e: self.add_item())
         self.item_hint = tk.Label(ip, text="", bg=PANEL, fg=MUTED, font=f["small"], justify="left", anchor="w",
                                   wraplength=236)
-        self.item_hint.pack(fill="x", padx=10, pady=(2, 8))
+        self.item_hint.pack(fill="x", padx=SP["lg"], pady=(2, SP["sm"]))
 
         ap = self.act_panel = tk.Frame(sb, bg=PANEL)
         self.act_text = tk.Text(ap, bg=PANEL, fg=SOFT, bd=0, highlightthickness=0, wrap="word", font=f["small"],
@@ -974,6 +973,8 @@ class NovaWindow:
         asb.pack(side="right", fill="y", pady=(0, 8))
         self._act_job = None
 
+        self._build_splitter(sb)
+
         # ---- main column
         main = self.main = tk.Frame(r, bg=BG)
         main.grid(row=0, column=2, sticky="nsew")
@@ -982,7 +983,7 @@ class NovaWindow:
         head = tk.Frame(main, bg=BG)
         head.grid(row=0, column=0, columnspan=2, sticky="ew")
         header_content = tk.Frame(head, bg=BG)
-        header_content.pack(fill="x", padx=15, pady=10)
+        header_content.pack(fill="x", padx=SP["lg"], pady=10)
         self.sidebar_button = FlatButton(header_content, "Sidebar", self.toggle_sidebar, "bare",
                                          font=f["small_b"], padx=8, pady=5, icon="workspace-sidebar")
         self.sidebar_button.pack(side="left")
@@ -1002,7 +1003,7 @@ class NovaWindow:
         self.tr.sb.grid(row=1, column=1, sticky="ns")
 
         quick = self.quick = tk.Frame(main, bg=BG)
-        quick.grid(row=2, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, 7))
+        quick.grid(row=2, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, SP["sm"]))
         self.quick_buttons = []
         self.quick_columns = 0
         for c in QUICK:
@@ -1017,8 +1018,8 @@ class NovaWindow:
         self.attach_button = FlatButton(box, "Analyze file", self.analyze_file, "ghost", font=f["small_b"],
                                         padx=6, pady=4, icon="workspace-attach")
         self.attach_button.grid(row=0, column=0, sticky="s", padx=(8, 0), pady=8)
-        for button in (*self.header_actions, self.attach_button):
-            self._button_tip(button, button.cget("text").strip(), compact_only=True)
+        for button, key in zip((*self.header_actions, self.attach_button), ("b", "comma", "d", "e", None)):
+            self._button_tip(button, button.cget("text").strip(), compact_only=True, key=key)
         self.inp = tk.Text(box, height=1, wrap="word", bg=PANEL, fg=TEXT, insertbackground=ACCENT, relief="flat",
                            font=f["body"], bd=0, highlightthickness=0, padx=8, pady=12, undo=True, maxundo=50,
                            selectbackground=ACCENT_BG, selectforeground=TEXT)
@@ -1027,14 +1028,17 @@ class NovaWindow:
         self.input_hint.bind("<Button-1>", lambda e: self._focus_input())
         self.inp.bind("<FocusIn>", lambda e: (box.configure(highlightbackground=ACCENT), self._autogrow()), add="+")
         self.inp.bind("<FocusOut>", lambda e: (box.configure(highlightbackground=BORDER), self._autogrow()), add="+")
-        FlatButton(box, "Commands", self.open_palette_button, "ghost", font=f["small_b"], padx=8, pady=6).grid(
-            row=0, column=2, sticky="s", pady=8)
+        commands_button = FlatButton(box, "Commands", self.open_palette_button, "ghost", font=f["small_b"], padx=8,
+                                     pady=6)
+        commands_button.grid(row=0, column=2, sticky="s", pady=8)
+        self._button_tip(commands_button, "Command palette", key="p", shift=True)
         self.send_btn = FlatButton(box, "Send", self._send_or_stop, "accent", font=f["ui_b"],
                                    padx=12, pady=4, icon="workspace-send")
         self.send_btn.grid(row=0, column=3, sticky="s", padx=(3, 8), pady=8)
+        self._button_tip(self.send_btn, lambda: "Stop" if self.streaming else "Send (Enter)", compact_only=True)
         self.composer_help = tk.Label(main, text="Enter to send · Shift+Enter for a new line", bg=BG, fg=MUTED,
                                       font=f["small"], anchor="w")
-        self.composer_help.grid(row=4, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, 9))
+        self.composer_help.grid(row=4, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, SP["sm"]))
         main.bind("<Configure>", self._layout_composer)
 
         # slash-command palette (overlay frame above the input)
@@ -1050,9 +1054,9 @@ class NovaWindow:
         bar.grid(row=1, column=0, columnspan=3, sticky="ew")
         self.st_dot = tk.Label(bar, text="●", bg=PANEL2, fg=MUTED, font=f["small"])
         self.st_dot.pack(side="left", padx=(10, 3), pady=3)
-        self.st_model = tk.Label(bar, text="connecting…", bg=PANEL2, fg=SOFT, font=f["small"])
+        self.st_model = tk.Label(bar, text="Connecting to Ollama…", bg=PANEL2, fg=SOFT, font=f["small"])
         self.st_model.pack(side="left")
-        self.st_lite = tk.Label(bar, text=" LITE ", bg=ACCENT, fg="#1a1006", font=f["small_b"])
+        self.st_lite = tk.Label(bar, text=" LITE ", bg=ACCENT, fg=LITE_FG, font=f["small_b"])
         self.st_alerts = FlatButton(bar, "", self.show_alerts, "accent", font=f["small_b"], padx=5, pady=0)
         self.st_counts = tk.Label(bar, text="", bg=PANEL2, fg=MUTED, font=f["small"])
         self.st_counts.pack(side="left", padx=10)
@@ -1061,6 +1065,9 @@ class NovaWindow:
         for w in (self.st_dot, self.st_model, self.st_lite, self.st_counts):
             w.configure(cursor="hand2")
             w.bind("<Button-1>", lambda e: self.open_settings())
+        for w in (self.st_model, self.st_counts):  # hover: text brightens, so it reads as clickable
+            w.bind("<Enter>", lambda e, w=w: (setattr(w, "_fg0", w.cget("fg")), w.configure(fg=TEXT)))
+            w.bind("<Leave>", lambda e, w=w: w.configure(fg=getattr(w, "_fg0", None) or w.cget("fg")))
         self.st_toast = tk.Label(bar, text="", bg=PANEL2, fg=ACCENT_HI, font=f["small_b"], cursor="hand2")
         self.st_toast.pack(side="right", padx=10)
         self.st_toast.bind("<Button-1>", self._toast_click)
@@ -1072,14 +1079,78 @@ class NovaWindow:
             self.sidebar.grid_remove()
         self._input_binds()
         r.bind("<Configure>", self._on_root_resize, add="+")
+        self.splitter.lift()
         self._autogrow()
+
+    def _sidebar_default(self):
+        return max(248, round(214 * UI_SCALE))
+
+    def _sidebar_width(self, window_w=None):
+        return winplace.clamp_pane_width(self.sidebar_w, window_w, UI_SCALE, int(self.rail.cget("width")),
+                                         default=self._sidebar_default())
+
+    def _build_splitter(self, sb):
+        """Thin draggable edge on the right of the sidebar. Invisible until hovered or focused; arrow keys resize,
+        double-click or Home restores the default width."""
+        grip = self.splitter = tk.Frame(sb, width=5, bg=PANEL, cursor="sb_h_double_arrow", takefocus=1,
+                                        highlightthickness=0)
+        grip.place(relx=1.0, rely=0, relheight=1.0, anchor="ne")
+        self._grip_on = False
+
+        def paint(color=None):
+            grip.configure(bg=color or (ACCENT if grip.focus_get() is grip else PANEL))
+
+        def drag(e):
+            self._set_sidebar_width(e.x_root - sb.winfo_rootx())
+
+        def press(_e):
+            self._grip_on = True
+            paint(ACCENT)
+            grip.focus_set()
+
+        def release(_e):
+            self._grip_on = False
+            paint(BORDER)
+
+        def step(delta):
+            self._set_sidebar_width(sb.winfo_width() + delta)
+            return "break"
+
+        def reset(_e=None):
+            self.sidebar_w = None
+            self._apply_sidebar_width()
+            return "break"
+        grip.bind("<Enter>", lambda e: paint(BORDER))
+        grip.bind("<Leave>", lambda e: None if self._grip_on else paint())
+        grip.bind("<FocusIn>", lambda e: paint(ACCENT))
+        grip.bind("<FocusOut>", lambda e: paint(PANEL))
+        grip.bind("<ButtonPress-1>", press)
+        grip.bind("<B1-Motion>", drag)
+        grip.bind("<ButtonRelease-1>", release)
+        grip.bind("<Double-Button-1>", reset)
+        grip.bind("<Left>", lambda e: step(-16))
+        grip.bind("<Right>", lambda e: step(16))
+        grip.bind("<Home>", reset)
+        sb.bind("<Configure>", lambda e: self.item_hint.configure(wraplength=max(120, e.width - 12)), add="+")
+
+    def _set_sidebar_width(self, width):
+        ww = self.root.winfo_width()
+        self.sidebar_w = winplace.clamp_pane_width(width, ww if ww > 1 else None, UI_SCALE,
+                                                   int(self.rail.cget("width")))
+        self._apply_sidebar_width()
+
+    def _apply_sidebar_width(self):
+        want = self._sidebar_width(self.root.winfo_width() if self.root.winfo_width() > 1 else None)
+        if int(self.sidebar.cget("width")) != want:
+            self.sidebar.configure(width=want)
 
     def _layout_composer(self, event):
         compact = event.width < 570
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
-            for button in (*self.header_actions, self.attach_button):
+            for button in (*self.header_actions, self.attach_button, self.send_btn):
                 button.configure(compound="none" if compact else "left")
+            self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
         margin = max(16, (event.width - Transcript.MAXW) // 2)
         for widget in (self.quick, self.input_wrap, self.composer_help):
             widget.grid_configure(padx=margin)
@@ -1099,7 +1170,8 @@ class NovaWindow:
     def _listbox(self, master):
         wrap = tk.Frame(master, bg=PANEL)
         lb = tk.Listbox(wrap, bg=PANEL, fg=SOFT, selectbackground=ACCENT_BG, selectforeground=TEXT, bd=0,
-                        highlightthickness=0, activestyle="none", font=self.fonts["ui"], exportselection=False)
+                        highlightthickness=1, highlightbackground=PANEL, highlightcolor=ACCENT,  # ring shows focus
+                        activestyle="none", font=self.fonts["ui"], exportselection=False)
         sc = ttk.Scrollbar(wrap, orient="vertical", command=lb.yview, style="Side.Vertical.TScrollbar")
         lb.configure(yscrollcommand=sc.set)
         lb.pack(side="left", fill="both", expand=True)
@@ -1109,17 +1181,15 @@ class NovaWindow:
     def _bind_keys(self):
         # widget-level bindings (with "break") beat Tk's emacs-style class bindings (Ctrl+K/N/B in Text/Entry)
         for w in (self.root, self.inp, self.search, self.add_entry, self.conv_list, self.item_list, self.tr.t):
-            w.bind("<Control-k>", lambda e: self._focus_input())
-            w.bind("<Control-K>", lambda e: self._focus_input())
-            w.bind("<Control-n>", lambda e: (self.new_chat(), "break")[1])
-            w.bind("<Control-N>", lambda e: (self.new_chat(), "break")[1])
-            w.bind("<Control-b>", lambda e: (self.toggle_sidebar(), "break")[1])
-            w.bind("<Control-B>", lambda e: (self.toggle_sidebar(), "break")[1])
-            w.bind("<Control-comma>", lambda e: (self.open_settings(), "break")[1])
+            uikit.accel(w, "k", lambda e: self._focus_input())
+            uikit.accel(w, "n", lambda e: (self.new_chat(), "break")[1])
+            uikit.accel(w, "b", lambda e: (self.toggle_sidebar(), "break")[1])
+            uikit.accel(w, "comma", lambda e: (self.open_settings(), "break")[1])
+            uikit.accel(w, "p", lambda e: (self.open_palette_button(), "break")[1], shift=True)
         for widget in ((self.root, self.inp) if self.hosted else (self.root,)):
             widget.bind("<Escape>", lambda e: self._escape(), add="+")
-            widget.bind("<Control-d>", lambda e: (self.open_dashboard(), "break")[1], add="+")
-            widget.bind("<Control-e>", lambda e: (self.open_editor(None), "break")[1], add="+")
+            uikit.accel(widget, "d", lambda e: (self.open_dashboard(), "break")[1], add="+")
+            uikit.accel(widget, "e", lambda e: (self.open_editor(None), "break")[1], add="+")
 
     def _input_binds(self):
         i = self.inp
@@ -1543,8 +1613,11 @@ class NovaWindow:
                     self._normal_geo = self.root.geometry()
             except tk.TclError:
                 return
-        if (e.width < 700) != getattr(self, "_narrow", None):
+        if self.sidebar_w is not None:
+            self._apply_sidebar_width()
+        if (e.width < 700) != getattr(self, "_narrow", None) or e.width // 60 != getattr(self, "_wbucket", None):
             self._narrow = e.width < 700
+            self._wbucket = e.width // 60
             self._apply_status(self.status_data)
         if e.width < 640 and self.sidebar_on and not self._auto_hidden:
             self.sidebar.grid_remove()
@@ -1576,12 +1649,21 @@ class NovaWindow:
                                             "todo": "a todo"}[kind] + " (Enter)"
             self.search.clear()
             self.add_entry.clear()
-            self.item_hint.configure(text="Double-click to edit · Del deletes"
-                                     + (" · Space or click the box to tick" if kind == "todo" else ""))
+            self.item_hint.configure(text=self._item_hint_text(kind))
             self.reload_items()
 
     def refresh_convs(self):
-        self.bg(self.svc.conversations, then=self._fill_convs)
+        if not self.convs and self.conv_list.size() == 0:
+            self._list_note(self.conv_list, "Loading chats…")
+        self.bg(self.svc.conversations, then=self._fill_convs,
+                err=lambda e: self._list_note(self.conv_list, "Couldn't load chats. Try again in a moment."))
+
+    @staticmethod
+    def _list_note(lb, text):
+        """One muted line in a list: loading, empty or error text."""
+        lb.delete(0, "end")
+        lb.insert("end", "  " + text)
+        lb.itemconfigure(0, fg=MUTED)
 
     def _fill_convs(self, convs):
         self.convs = list(convs or [])
@@ -1597,8 +1679,7 @@ class NovaWindow:
             lb.selection_set(sel)
             lb.see(sel)
         if not self.convs:
-            lb.insert("end", "  No chats yet")
-            lb.itemconfigure(0, fg=MUTED)
+            self._list_note(lb, "No chats yet. Type below to start one.")
 
     def _sel(self, lb):
         s = lb.curselection()
@@ -1649,7 +1730,15 @@ class NovaWindow:
         if self.kind is None:
             return
         kind = self.kind
-        self.bg(self.svc.items, kind, self.search.value().strip(), then=lambda r, k=kind: self._fill_items(k, r))
+        if self.item_list.size() == 0:
+            self._list_note(self.item_list, "Loading…")
+        self.bg(self.svc.items, kind, self.search.value().strip(), then=lambda r, k=kind: self._fill_items(k, r),
+                err=lambda e, k=kind: self._items_failed(k))
+
+    def _items_failed(self, kind):
+        if kind == self.kind:
+            self._list_note(self.item_list, "Couldn't load this list.")
+            self.item_hint.configure(text="Couldn't load this list. Check the status bar, then switch tabs to try again.")
 
     def _fill_items(self, kind, items):
         if kind != self.kind:
@@ -1664,10 +1753,21 @@ class NovaWindow:
             lb.insert("end", txt[:200])
             if kind == "todo" and it.get("done"):
                 lb.itemconfigure("end", fg=MUTED)
+        hint = self._item_hint_text(kind)
         if not self.items:
-            lb.insert("end", "  No matches" if self.search.value() else "  Nothing here yet")
-            lb.itemconfigure(0, fg=MUTED)
+            if self.search.value():
+                self._list_note(lb, "No matches")
+                hint = "Nothing matches your search. Clear the search box to see everything."
+            else:
+                self._list_note(lb, "Nothing here yet")
+                hint = "Nothing here yet. Type in the box below and press Enter to add one."
+        self.item_hint.configure(text=hint)
         lb.yview_moveto(y)
+
+    @staticmethod
+    def _item_hint_text(kind):
+        return ("Double-click to edit · Del deletes"
+                + (" · Space or click the box to tick" if kind == "todo" else ""))
 
     def _cur_item(self, idx=None):
         i = self._sel(self.item_list) if idx is None else idx
@@ -1762,7 +1862,8 @@ class NovaWindow:
         on = bool(s.get("ollama"))
         self.st_dot.configure(fg=GOOD if on else BAD)
         model = s.get("model") or "?"
-        self.st_model.configure(text=(f"Ollama online · {model}" if on else f"Ollama offline · {model}")
+        self.st_model.configure(text=(f"Ollama online · {model}" if on else
+                                      f"Ollama offline · {model}" + ("" if getattr(self, "_narrow", False) else " · start Ollama to chat"))
                                 + ("  · learning…" if s.get("learning") else ""))
         if s.get("lite"):
             if not self.st_lite.winfo_ismapped():
@@ -1780,8 +1881,10 @@ class NovaWindow:
         else:
             self.st_alerts.pack_forget()
         wo = s.get("working_on")
-        if wo:
-            self.st_work.configure(text=f"● {wo}"[:90])
+        # the right-hand text only gets what room is left; in a very narrow window it is left out, not half cut off
+        room = min(90, (self.root.winfo_width() - 360) // 7) if self.root.winfo_width() > 1 else 90
+        if wo and room >= 14:
+            self.st_work.configure(text=f"● {wo}"[:room])
         else:
             self.st_work.configure(text="")
         c = s.get("counts") or {}
@@ -1804,11 +1907,21 @@ class NovaWindow:
             return
         fn = getattr(self.svc, "activity", None)
         if callable(fn):
-            self.bg(fn, 100, then=self._fill_activity)
+            if not self.act_text.get("1.0", "end-1c").strip():
+                self._act_note("Loading activity…")
+            self.bg(fn, 100, then=self._fill_activity,
+                    err=lambda e: self._act_note("Couldn't load activity. It retries while this tab is open."))
         else:
             self._fill_activity([])
         if self.sidebar_on:
             self._act_job = self.root.after(3000, self.refresh_activity)
+
+    def _act_note(self, text):
+        t = self.act_text
+        t.configure(state="normal")
+        t.delete("1.0", "end")
+        t.insert("end", text, "time")
+        t.configure(state="disabled")
 
     def _fill_activity(self, rows):
         t = self.act_text
@@ -1932,10 +2045,10 @@ class NovaWindow:
 
         # ---- About you: optional, used to tailor answers (first-run setup fills it; any user, any interests)
         tk.Label(top, text="About you (optional)", bg=PANEL, fg=ACCENT, font=f["h3"], anchor="w").grid(
-            row=17, column=0, columnspan=2, sticky="w", pady=(14, 2))
-        entry(18, "user_name", "Your name", s.get("user_name", ""), "what KaiYou calls you")
-        entry(19, "user_interests", "Your interests", s.get("user_interests", ""), "e.g. photography, Python, music")
-        entry(20, "tone", "Answer style", s.get("tone", ""), "e.g. short and direct")
+            row=18, column=0, columnspan=2, sticky="w", pady=(14, 2))
+        entry(19, "user_name", "Your name", s.get("user_name", ""), "what KaiYou calls you")
+        entry(20, "user_interests", "Your interests", s.get("user_interests", ""), "e.g. photography, Python, music")
+        entry(21, "tone", "Answer style", s.get("tone", ""), "e.g. short and direct")
 
         # ---- Appearance: readable at any size, any accent
         gcfg = dict(self.settings.get("gui") or {})
@@ -1957,27 +2070,39 @@ class NovaWindow:
             for n, sw in swatches.items():
                 sw.configure(highlightbackground=TEXT if n == name else PANEL)
         for name, (col, _hi, _bg) in ACCENTS.items():
-            sw = tk.Frame(acc_row, bg=col, width=22, height=22, highlightthickness=2, cursor="hand2")
+            sw = tk.Frame(acc_row, bg=col, width=22, height=22, highlightthickness=2, highlightcolor=LINK,
+                          cursor="hand2", takefocus=1)
             sw.pack(side="left", padx=(0, 6))
             sw.bind("<ButtonRelease-1>", lambda e, n=name: pick_accent(n))
+            for key in ("<Return>", "<space>"):  # reachable and choosable from the keyboard
+                sw.bind(key, lambda e, n=name: (pick_accent(n), "break")[1])
+            self._button_tip(sw, name)
             swatches[name] = sw
         pick_accent(accent_var.get())
-        tk.Label(top, text="Text size changes right away; a new accent color shows after KaiYou restarts.",
-                 bg=PANEL, fg=MUTED, font=f["small"], anchor="w").grid(row=13, column=1, sticky="w")
-        rows["_appearance"] = (scale_var, accent_var)
+        label(13, "Theme")
+        theme_names = [n for n, _v in theme.THEMES]
+        cur_theme = str(gcfg.get("theme") or "dark").lower()
+        theme_var = tk.StringVar(value=next((n for n, v in theme.THEMES if v == cur_theme), "Dark"))
+        ttk.Combobox(top, textvariable=theme_var, values=theme_names, state="readonly", width=22,
+                     font=f["ui"]).grid(row=13, column=1, sticky="w", pady=4)
+        tk.Label(top, text="Text size changes right away; the theme and a new accent color show after KaiYou "
+                 "restarts. System follows your operating system's light or dark setting.",
+                 bg=PANEL, fg=MUTED, font=f["small"], anchor="w", justify="left", wraplength=420).grid(
+            row=14, column=1, sticky="w")
+        rows["_appearance"] = (scale_var, accent_var, theme_var)
 
         # ---- Hardware: works with NVIDIA, AMD, Intel or no GPU; re-checked every start, so upgrades just work
         tk.Label(top, text="Hardware", bg=PANEL, fg=ACCENT, font=f["h3"], anchor="w").grid(
-            row=14, column=0, columnspan=2, sticky="w", pady=(14, 2))
-        label(15, "Video encoder")
+            row=15, column=0, columnspan=2, sticky="w", pady=(14, 2))
+        label(16, "Video encoder")
         enc_names = {"auto": "Auto (best GPU found)", "nvidia": "NVIDIA NVENC", "amd": "AMD AMF",
                      "intel": "Intel Quick Sync", "cpu": "CPU only (most compatible)"}
         enc_var = tk.StringVar(value=enc_names.get(str(s.get("video_encoder") or "auto"), enc_names["auto"]))
         ttk.Combobox(top, textvariable=enc_var, values=list(enc_names.values()), state="readonly", width=26,
-                     font=f["ui"]).grid(row=15, column=1, sticky="w", pady=4)
+                     font=f["ui"]).grid(row=16, column=1, sticky="w", pady=4)
         hw_lbl = tk.Label(top, text="Checking which GPU encoders work on this PC...", bg=PANEL, fg=MUTED,
                           font=f["small"], anchor="w", justify="left", wraplength=420)
-        hw_lbl.grid(row=16, column=1, sticky="w")
+        hw_lbl.grid(row=17, column=1, sticky="w")
         rows["_encoder"] = (enc_var, {v: k for k, v in enc_names.items()})
 
         def hw_report():
@@ -2013,14 +2138,15 @@ class NovaWindow:
             part["lite"] = bool(lite.get())
             part["watch_folders"] = [ln.strip() for ln in rows["watch_folders"].get("1.0", "end-1c").splitlines()
                                      if ln.strip()]
-            sv, av = rows["_appearance"]
+            sv, av, tv = rows["_appearance"]
             new_scale = dict(UI_SCALES).get(sv.get(), 1.0)
             g = dict(self.settings.get("gui") or {})
-            g.update(self.gui_state(), ui_scale=new_scale, accent=av.get())
+            g.update(self.gui_state(), ui_scale=new_scale, accent=av.get(),
+                     theme=dict(theme.THEMES).get(tv.get(), "dark"))
             part["gui"] = g
             try:
                 from nova import learn
-                learn.note("ui", "settings", True, scale=new_scale, accent=av.get())
+                learn.note("ui", "settings", True, scale=new_scale, accent=av.get(), theme=tv.get())
             except Exception:
                 pass
             self.settings["gui"] = g
@@ -2039,10 +2165,10 @@ class NovaWindow:
 
         btns = tk.Frame(top, bg=PANEL)
         btns.grid(row=22, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        FlatButton(btns, "Cancel", top.destroy, "ghost", font=f["ui"]).pack(side="right", padx=(6, 0))
-        FlatButton(btns, "Save", save, "accent", font=f["ui_b"]).pack(side="right")
+        uikit.pack_buttons(FlatButton(btns, "Save", save, "accent", font=f["ui_b"]),
+                           FlatButton(btns, "Cancel", top.destroy, "ghost", font=f["ui"]))
         top.bind("<Escape>", lambda e: top.destroy())
-        top.bind("<Control-Return>", save)
+        uikit.accel(top, "Return", save)
         top._save = save  # used by tests
         top._rows = rows
         _center(top, self.root)
@@ -2108,19 +2234,42 @@ class NovaWindow:
         self._rail_tip = None
         px = icons.size(24)
 
+        keys = {"chat": "k", "dashboard": "d", "editor": "e", "settings": "comma"}
+
         def make(icon, tip, action, side="top"):
             button = FlatButton(rail, tip, lambda: (self._hide_tip(), self._rail_action(action)), "rail",
                                 font=self.fonts["small_b"], icon=icon, icon_px=px, compound="none", padx=4, pady=4)
             button.pack(side=side, pady=1, padx=4, fill="x")
-            self._button_tip(button, tip)
-        for icon, tip, action in self.RAIL:
-            make(icon, tip, action)
-        make("settings", "Settings", "settings", side="bottom")
+            self._button_tip(button, tip, key=keys.get(action))
+            return button
+        self._rail_bottom = make("settings", "Settings", "settings", side="bottom")  # first, so it keeps its place in a short window
+        self._rail_top = [make(icon, tip, action) for icon, tip, action in self.RAIL]
+        self._rail_shown = len(self._rail_top)
+        rail.bind("<Configure>", self._fit_rail)
 
-    def _button_tip(self, button, text, compact_only=False):
+    def _fit_rail(self, event):
+        """In a short window show as many rail buttons as fit (the rest stay reachable from the command palette)
+        instead of letting the bottom ones be cut off."""
+        room = event.height - (self._rail_bottom.winfo_reqheight() + 2) - 4
+        fit = 0
+        for button in self._rail_top:
+            room -= button.winfo_reqheight() + 2
+            if room < 0:
+                break
+            fit += 1
+        if fit != self._rail_shown:
+            self._rail_shown = fit
+            for i, button in enumerate(self._rail_top):
+                button.pack_forget()
+            for button in self._rail_top[:fit]:
+                button.pack(side="top", pady=1, padx=4, fill="x")
+
+    def _button_tip(self, button, text, compact_only=False, key=None, shift=False):
+        """Hover/focus tooltip with the action and its shortcut. With compact_only the tip shows only while the
+        button has no visible label, unless it has a shortcut worth showing."""
         def show(_event):
-            if not compact_only or button.cget("compound") == "none":
-                self._show_tip(button, text)
+            if not compact_only or key or button.cget("compound") == "none":
+                self._show_tip(button, uikit.tip(text() if callable(text) else text, key, shift))
 
         for event in ("<Enter>", "<FocusIn>"):
             button.bind(event, show, add="+")
@@ -2155,7 +2304,12 @@ class NovaWindow:
         tip.wm_overrideredirect(True)
         tip.configure(bg=BORDER)
         tk.Label(tip, text=text, bg=PANEL, fg=TEXT, font=self.fonts["small"], padx=8, pady=4).pack(padx=1, pady=1)
-        tip.geometry(f"+{widget.winfo_rootx() + widget.winfo_width() + 6}+{widget.winfo_rooty() + 6}")
+        tip.update_idletasks()
+        x, y = widget.winfo_rootx() + widget.winfo_width() + 6, widget.winfo_rooty() + 6
+        if x + tip.winfo_reqwidth() > widget.winfo_screenwidth():  # no room on the right: show below, kept on screen
+            x = max(0, min(widget.winfo_rootx(), widget.winfo_screenwidth() - tip.winfo_reqwidth()))
+            y = widget.winfo_rooty() + widget.winfo_height() + 4
+        tip.geometry(f"+{x}+{y}")
 
     def _hide_tip(self):
         if self._rail_tip is not None:
@@ -2328,14 +2482,20 @@ class NovaWindow:
         if self.hosted:
             state = dict(self.settings.get("gui") or {})
             state["sidebar"] = bool(self.sidebar_on or self._auto_hidden)
+            if self.sidebar_w is not None:
+                state["sidebar_w"] = int(self.sidebar_w)
+            else:
+                state.pop("sidebar_w", None)
             return state
         try:
             zoomed = self.root.state() == "zoomed"
         except tk.TclError:
             zoomed = False
         geo = self._normal_geo if zoomed and self._normal_geo else self.root.geometry()
-        state = {k: v for k, v in (self.settings.get("gui") or {}).items() if k in ("accent", "ui_scale")}
+        state = {k: v for k, v in (self.settings.get("gui") or {}).items() if k in ("accent", "ui_scale", "theme")}
         state.update(geometry=geo, zoomed=zoomed, sidebar=bool(self.sidebar_on or self._auto_hidden))
+        if self.sidebar_w is not None:
+            state["sidebar_w"] = int(self.sidebar_w)
         return state
 
     def close(self):
@@ -2383,7 +2543,7 @@ class NovaWindow:
     def _win_extras(self):
         try:
             from nova import winstyle
-            winstyle.apply(self.root, BG, BORDER, TEXT)  # dark, color-matched Windows 11 title bar
+            winstyle.apply(self.root, BG, BORDER, TEXT, dark=THEME_MODE == "dark")  # color-matched Windows 11 title bar
         except Exception:
             pass
         self._start_hotkey()
