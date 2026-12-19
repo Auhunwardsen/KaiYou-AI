@@ -11,7 +11,7 @@
 
 | Layer | Main files | Responsibility |
 | --- | --- | --- |
-| Launch | KaiYou Hub.bat, nova-ai/nova/profiles.py, live_center.py | Choose a profile and start the native shell |
+| Launch | KaiYou Hub.bat, kaiyou-app/kaiyou/profiles.py, live_center.py | Choose a profile and start the native shell |
 | Shell | hub.py, hub_icons.py, dashboard.py | Navigation, settings, worker reports and learning controls |
 | Chat | gui.py, service.py, commands.py, brain.py | Route commands and prompts, retrieve context and stream replies |
 | Agent runtime | agent_runtime/ | Structure-only role, task, shared-model, capability, and supervisor contracts; no orchestration is wired in |
@@ -19,10 +19,10 @@
 | Network | webmind.py, bandwidth.py, polite.py | Approved sources, daily allowance, activity checks and speed control |
 | Creative | editor.py, create.py, skins.py, skinstudio.py, valve_models.py | Media editor, local generation, Workshop geometry and textures |
 | Music | fl-companion/companion.pyw | Separate embedded companion process, scoped exports and playback tools |
-| Progress | project-board/board.py, progress.json, STATUS.md, nova-ai/nova/project.py | Shared task state, generated editor preview and read-only local viewer |
+| Progress | project-board/board.py, progress.json, STATUS.md, kaiyou-app/kaiyou/project.py | Shared task state, generated editor preview and read-only local viewer |
 | Distribution | package.py, verify.py, SHA256SUMS.txt | Build and verify each release |
 
-Unqualified Python filenames in the table live under nova-ai/nova. The classic launcher uses its own defaults. The desktop hub is the main entry point. Avoid modifying the vendored Blackhole engine when extending the rate policy.
+Unqualified Python filenames in the table live under kaiyou-app/kaiyou. The classic launcher uses its own defaults. The desktop hub is the main entry point. Avoid modifying the vendored Blackhole engine when extending the rate policy.
 
 ## Data and learning
 
@@ -43,7 +43,7 @@ Use a unique task ID, change only the task you own, report checkpoints and recor
 
 ## Release checks
 
-Use a clean Windows development staging folder with Python 3.12, Pillow, NumPy, psutil and mido. The test environment also needs pytest. Run project-board/test_board.py and the nova-ai tests in disposable profiles. dev/check_hub.py creates sample captures, so run it from a test copy. Build the developer ZIP with python package.py. For the portable edition stage a clean runtime under ../test-runtime/python and run python package.py --portable. Extract to a new path and run Verify files.bat before modifying anything. Check the exact runtime, board, profile picker, saved preferences and embedded workspaces.
+Use a clean Windows development staging folder with Python 3.12, Pillow, NumPy, psutil and mido. The test environment also needs pytest. Run project-board/test_board.py and the kaiyou-app tests in disposable profiles. dev/check_hub.py creates sample captures, so run it from a test copy. Build the developer ZIP with python package.py. For the portable edition stage a clean runtime under ../test-runtime/python and run python package.py --portable. Extract to a new path and run Verify files.bat before modifying anything. Check the exact runtime, board, profile picker, saved preferences and embedded workspaces.
 
 Each archive contains its own file hashes. Confirm the separate ZIP checksum before sending a copy. Keep full GPU runtimes, open SQLite files, Valve downloads and private prompts outside both ZIPs.
 
@@ -53,24 +53,24 @@ Select a file or folder in Knowledge. The Markdown importer reads UTF-8 text in 
 
 The searchable index contains a copy of the text. Keep the profile private. Removing a source clears indexed passages but does not erase original files, earlier conversations, or backup copies. Automatic guide indexing, optional web reference downloads, and user imports are separate paths. The optional Blackhole reference store uses memory.hxm. The web learner uses monthly HexBin files and an inbox. Neither is a replacement for your original documents.
 
-See [Markdown](../nova-ai/docs/MARKDOWN.md) for the worked example and [extension guide](../nova-ai/docs/EXTENDING.md) for a tested plugin and cleanup workflow.
+See [Markdown](../kaiyou-app/docs/MARKDOWN.md) for the worked example and [extension guide](../kaiyou-app/docs/EXTENDING.md) for a tested plugin and cleanup workflow.
 
 ## Study workflow
 
-In Learning controls open Study Markdown. Import Samples/Research notes.md. Choose Books, enter a book number and open it. Select a numbered topic, then use Check and Review. Watch edits enables idle refresh for that file. Set Local learners in Hub settings, then use Run team and Shared notes. The two-pass local analysis creates a shared keyword index before connecting topics. Cached reports live in the profile database and are invalidated when the document changes. Each team uses up to 15 scheduled jobs and at most four concurrent workers. A separate guide queue handles bundled documentation. See [Markdown study](../nova-ai/docs/MARKDOWN.md).
+In Learning controls open Study Markdown. Import Samples/Research notes.md. Choose Books, enter a book number and open it. Select a numbered topic, then use Check and Review. Watch edits enables idle refresh for that file. Set Local learners in Hub settings, then use Run team and Shared notes. The two-pass local analysis creates a shared keyword index before connecting topics. Cached reports live in the profile database and are invalidated when the document changes. Each team uses up to 15 scheduled jobs and at most four concurrent workers. A separate guide queue handles bundled documentation. See [Markdown study](../kaiyou-app/docs/MARKDOWN.md).
 
 ## Storage integrity and capacity in 1.3
 
 Run the read-only check from the Windows Portable folder with the hub idle. It checks existing SQLite stores, verifies Blackhole block hashes and reconstructed files, and parses each existing monthly HexBin archive within the same limits used for downloads.
 
-    .\runtime\python.exe -I -B nova-ai\dev\check_storage.py
+    .\runtime\python.exe -I -B kaiyou-app\dev\check_storage.py
 
-This targets the Live profile by default. Set NOVA_HOME to the absolute path of a named profile to check it. Zero web archives is normal when web learning has never saved a page. The audit never downloads data. A failed check is a reason to preserve a copy before repair. Keep the complete profile backup, including blackhole/memory.hxm, blackhole/web-YYYYMM.hxb, data/nova.db, data/learn.sqlite, settings, inbox and locally added plugins.
+This targets the Live profile by default. Set KAIYOU_HOME to the absolute path of a named profile to check it. Zero web archives is normal when web learning has never saved a page. The audit never downloads data. A failed check is a reason to preserve a copy before repair. Keep the complete profile backup, including blackhole/memory.hxm, blackhole/web-YYYYMM.hxb, data/nova.db, data/learn.sqlite, settings, inbox and locally added plugins.
 
 Local learning and study share a batch gate within each hub. Each batch has at most 15 jobs and at most four simultaneous workers. A legacy setting above 15 is lowered on launch. The production board independently accepts 15 running reports and keeps queued tasks and history. Changing a display filter does not start more workers. The limit does not control unrelated processes or external model services.
 
 ## Live web learning path
 
-The Hub in nova-ai/nova/live_center.py registers watched study notes, webmind.on_idle with the active service, and web_index.refresh as separate idle steps. Dashboard Learn now and Start focus also run indexing. WebMind uses bandwidth.py and the vendored HexBin learner to save monthly web archives. The profile's blackhole/webmind.json tracks source checks, discovery and retry times. Only article extracts with source metadata go to blackhole/inbox/web. The web_index.py reader checks regular files, rejects links, and indexes changed text in data/nova.db for retrieval as untrusted reference. Search discovery is separate from article counts. Do not package these profile files.
+The Hub in kaiyou-app/kaiyou/live_center.py registers watched study notes, webmind.on_idle with the active service, and web_index.refresh as separate idle steps. Dashboard Learn now and Start focus also run indexing. WebMind uses bandwidth.py and the vendored HexBin learner to save monthly web archives. The profile's blackhole/webmind.json tracks source checks, discovery and retry times. Only article extracts with source metadata go to blackhole/inbox/web. The web_index.py reader checks regular files, rejects links, and indexes changed text in data/nova.db for retrieval as untrusted reference. Search discovery is separate from article counts. Do not package these profile files.
 
 For a regression check use the isolated tests in test_learning_transport.py, test_web_failures.py, test_budget_failure.py, test_learning_display.py and test_web_index.py. For an on-device check compare Activity with saved article counts, ask chat to cite a newly learned source and check the next idle pass. Avoid repeatedly pressing Learn now when a site requests a cooldown.

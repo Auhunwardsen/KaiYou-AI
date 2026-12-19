@@ -31,5 +31,5 @@ dev/LOCAL_WORK.md
 dev/LIVE_HANDOFF.md
 
 # written by the tests on every run
-nova-ai/tests/screens/
-nova-ai/tests/fixtures/
+kaiyou-app/tests/screens/
+kaiyou-app/tests/fixtures/

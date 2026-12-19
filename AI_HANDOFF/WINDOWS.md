@@ -12,18 +12,18 @@ See [On-device verification](ON_DEVICE.md), [GPU tests](GPU_VIDEO.md), [FL valid
 
 ## Running and maintaining the suite
 
-Use the root START HERE.md for launch instructions. This source handoff keeps version 1.2.0 so that local update checks still match the original release. The native dashboard lives in nova/dashboard.py and reads worker reports through nova/center.py. It refreshes while open and pauses polling when minimized. Workers publish independently through dev/report.py. No browser server is needed.
+Use the root START HERE.md for launch instructions. This source handoff keeps version 1.2.0 so that local update checks still match the original release. The native dashboard lives in kaiyou/dashboard.py and reads worker reports through kaiyou/center.py. It refreshes while open and pauses polling when minimized. Workers publish independently through dev/report.py. No browser server is needed.
 
-The startup GPU notice runs on the GUI service thread and posts its result to the main window. A first run saves a hardware fingerprint silently. Only a later change triggers the notice. FL Companion can run separately. Its export reporting requires the sibling nova-ai directory. Export preferences appear after three successful exports for that area.
+The startup GPU notice runs on the GUI service thread and posts its result to the main window. A first run saves a hardware fingerprint silently. Only a later change triggers the notice. FL Companion can run separately. Its export reporting requires the sibling kaiyou-app directory. Export preferences appear after three successful exports for that area.
 
 ## Reproducing the checks
 
-Use a disposable Python 3.12 environment with Tk on Windows. Run these PowerShell commands from nova-ai. The short temporary folder avoids Windows path length failures and file replacement errors seen with redirected temporary folders. Use a local writable location. Test in a clean copy because the analysis tests regenerate fixtures.
+Use a disposable Python 3.12 environment with Tk on Windows. Run these PowerShell commands from kaiyou-app. The short temporary folder avoids Windows path length failures and file replacement errors seen with redirected temporary folders. Use a local writable location. Test in a clean copy because the analysis tests regenerate fixtures.
 
     python -m pip install pytest pillow numpy requests mido psutil imageio-ffmpeg
     $env:TEMP = (New-Item -ItemType Directory -Force ..\..\test-temp).FullName
     $env:TMP = $env:TEMP
-    $env:NOVA_HOME = Join-Path $env:TEMP "isolated-home"
+    $env:KAIYOU_HOME = Join-Path $env:TEMP "isolated-home"
     python -B -m pytest -q tests/test_center.py
     python -B -m pytest -q tests/test_core.py tests/test_skins.py tests/test_gui.py
     python -B -m pytest -q -rs tests --ignore=tests/test_center.py --ignore=tests/test_core.py --ignore=tests/test_gui.py --ignore=tests/test_skins.py

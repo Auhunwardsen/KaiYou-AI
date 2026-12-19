@@ -150,16 +150,16 @@ def evaluate(service, home):
 
 
 def main():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nova-ai"))
-    from nova.service import NovaService
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "kaiyou-app"))
+    from kaiyou.service import KaiYouService
 
-    previous_home = os.environ.get("NOVA_HOME")
-    logger = logging.getLogger("nova")
+    previous_home = os.environ.get("KAIYOU_HOME")
+    logger = logging.getLogger("kaiyou")
     previous_handlers = set(logger.handlers)
     with tempfile.TemporaryDirectory(prefix="kaiyou-answer-eval-") as temp:
         service = None
         try:
-            service = NovaService(home=temp, start_workers=False)
+            service = KaiYouService(home=temp, start_workers=False)
             service.cfg.update({
                 "ollama_url": "http://127.0.0.1:11434",
                 "model": MODEL, "lite_model": MODEL, "embed_model": EMBED_MODEL,
@@ -173,9 +173,9 @@ def main():
                 logger.removeHandler(handler)
                 handler.close()
             if previous_home is None:
-                os.environ.pop("NOVA_HOME", None)
+                os.environ.pop("KAIYOU_HOME", None)
             else:
-                os.environ["NOVA_HOME"] = previous_home
+                os.environ["KAIYOU_HOME"] = previous_home
 
 
 if __name__ == "__main__":

@@ -29,7 +29,7 @@ gives one short second opinion per task.
 
 ## Single drafts without OpenCode
 
-    python dev/local_worker.py --task "..." --file nova/skins.py:1056 --tests tests/test_skins.py --check my_check.py
+    python dev/local_worker.py --task "..." --file kaiyou/skins.py:1056 --tests tests/test_skins.py --check my_check.py
 
 It works in a throwaway copy with an empty profile, stops for games and audio apps, and frees VRAM at the end.
 

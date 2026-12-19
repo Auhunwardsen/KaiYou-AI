@@ -1,0 +1,193 @@
+"""Main window layout and settings behaviour, driven with FakeService. The window is built invisible (alpha 0, no
+frame) so nothing appears or takes focus. Skipped in headless runs and when Tk is unavailable."""
+import os
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+
+
+def _make(gui_cfg=None, size="1100x750+40+40"):
+    import tkinter as tk
+    from fake_service import FakeService
+    from kaiyou import create, gui
+    create.startup_check = lambda: ""
+    svc = FakeService()
+    svc.settings_db["gui"] = dict(gui_cfg or {})
+    root = tk.Tk()
+    root.attributes("-alpha", 0)
+    root.overrideredirect(True)
+    win = gui.KaiYouWindow(svc, root)
+    root.geometry(size)
+    _pump(win, 0.5)
+    return win, svc
+
+
+def _pump(win, secs):
+    end = time.time() + secs
+    while time.time() < end:
+        win.root.update()
+        time.sleep(0.01)
+
+
+def _skip_unless_tk():
+    try:
+        import tkinter  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("tkinter not available in this Python")
+    if not os.environ.get("DISPLAY") and sys.platform != "win32":
+        import pytest
+        pytest.skip("no display")
+
+
+def test_sidebar_splitter_saves_and_restores():
+    """KaiYouWindow sidebar splitter: limits, saved width, restore."""
+    _skip_unless_tk()
+    os.environ["KAIYOU_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    win, svc = _make()
+    try:
+        default = win.sidebar.winfo_width()
+        assert win.sidebar_w is None and "sidebar_w" not in win.gui_state()
+        win._set_sidebar_width(330)
+        _pump(win, 0.2)
+        assert win.sidebar.winfo_width() == 330
+        win._set_sidebar_width(20)
+        _pump(win, 0.2)
+        assert win.sidebar.winfo_width() == 180
+        win._set_sidebar_width(9999)
+        _pump(win, 0.2)
+        assert win.sidebar.winfo_width() <= 520
+        win._set_sidebar_width(330)
+        state = win.gui_state()
+        assert state["sidebar_w"] == 330
+        # narrower window: the chat keeps its minimum, the saved preference is kept for later
+        win.root.geometry("700x600+40+40")
+        _pump(win, 0.4)
+        assert win.sidebar.winfo_width() == 700 - int(win.rail.cget("width")) - 360 and win.sidebar_w == 330
+        win.root.geometry("1100x750+40+40")
+        _pump(win, 0.4)
+        assert win.sidebar.winfo_width() == 330
+        assert not win.errors, win.errors
+    finally:
+        win.close()
+    win2, _ = _make({"sidebar_w": 300})
+    try:
+        assert win2.sidebar.winfo_width() == 300
+        win2.sidebar_w = None
+        win2._apply_sidebar_width()
+        _pump(win2, 0.2)
+        assert win2.sidebar.winfo_width() == default
+    finally:
+        win2.close()
+
+
+def test_saved_geometry_off_screen_is_pulled_back():
+    _skip_unless_tk()
+    os.environ["KAIYOU_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    import tkinter as tk
+    from fake_service import FakeService
+    from kaiyou import create, gui, winplace
+    create.startup_check = lambda: ""
+    svc = FakeService()
+    svc.settings_db["gui"] = {"geometry": "1100x750+-9000+-9000"}
+    root = tk.Tk()
+    root.attributes("-alpha", 0)
+    root.overrideredirect(True)
+    win = gui.KaiYouWindow(svc, root)
+    try:
+        _pump(win, 0.3)
+        mons = winplace.monitor_work_areas(root)
+        w, h, x, y = winplace.parse_geometry(root.geometry())
+        assert any(m[0] <= x <= m[0] + m[2] - 100 and m[1] <= y <= m[1] + m[3] - 32 for m in mons), (root.geometry(), mons)
+    finally:
+        win.close()
+
+
+def test_theme_choice_applies_and_saves():
+    """KaiYouWindow builds with the saved theme; Settings offers System/Dark/Light and saves the choice."""
+    _skip_unless_tk()
+    os.environ["KAIYOU_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    from kaiyou import gui, theme
+    try:
+        win, svc = _make({"theme": "light"})
+        try:
+            assert gui.THEME_MODE == "light" and gui.BG == theme.LIGHT["BG"]
+            assert win.root.cget("bg") == theme.LIGHT["BG"]
+            top = win.open_settings()
+            _pump(win, 0.3)
+            var = top._rows["_appearance"][2]
+            assert var.get() == "Light"
+            var.set("System")
+            top._save()
+            _pump(win, 0.3)
+            assert win.settings["gui"]["theme"] == "system"
+            assert not win.errors, win.errors
+        finally:
+            win.close()
+        assert svc.settings_db["gui"]["theme"] == "system"  # kept in the saved window state too
+        win, svc = _make({})
+        try:
+            assert gui.THEME_MODE == "dark" and gui.BG == theme.DARK["BG"] and gui.ACCENT == "#ff994d"
+        finally:
+            win.close()
+    finally:
+        gui.apply_theme({})
+
+
+def _until(win, cond, secs=3.0):
+    end = time.time() + secs
+    while time.time() < end:
+        win.root.update()
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_polish_states_focus_and_small_window():
+    """KaiYouWindow polish: empty/error texts, visible focus rings, short window keeps Settings, compact composer."""
+    _skip_unless_tk()
+    os.environ["KAIYOU_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    from kaiyou import gui
+    win, svc = _make()
+    try:
+        # visible keyboard focus: lists and the splitter draw a ring in the accent color when focused
+        for lb in (win.conv_list, win.item_list):
+            assert int(lb.cget("highlightthickness")) >= 1 and lb.cget("highlightcolor") == gui.ACCENT
+        assert win.splitter.cget("takefocus") in ("1", 1)
+        # empty list says what to do next
+        win.show_tab("memory")
+        win.search.set_value("zzzz-no-such-text")
+        win.reload_items()
+        assert _until(win, lambda: win.item_list.get(0).strip() == "No matches"), win.item_list.get(0)
+        assert "Clear the search" in win.item_hint.cget("text")
+        win.search.clear()
+        win.reload_items()
+        assert _until(win, lambda: "Produces trap" in win.item_list.get(0))
+        assert "Double-click to edit" in win.item_hint.cget("text")
+        # error text when the service fails
+        def boom(*a, **k):
+            raise RuntimeError("down")
+        svc.conversations = boom
+        win.show_tab(None)
+        assert _until(win, lambda: "Couldn't load chats" in win.conv_list.get(0)), win.conv_list.get(0)
+        # short and narrow window: Settings stays reachable, composer goes compact, nothing crashes
+        win.root.geometry("420x400+40+40")
+        _pump(win, 0.6)
+        assert win.rail.winfo_height() > 1
+        bottom = win._rail_bottom
+        assert bottom.winfo_ismapped() and bottom.winfo_y() + bottom.winfo_height() <= win.rail.winfo_height()
+        assert 0 < win._rail_shown < len(win._rail_top)
+        for b in win._rail_top[:win._rail_shown]:
+            assert b.winfo_y() + b.winfo_height() <= bottom.winfo_y() + 1
+        assert win.send_btn.cget("compound") == "none" and win.input_hint.cget("text") == "Message…"
+        win.root.geometry("1100x750+40+40")
+        _pump(win, 0.6)
+        assert win._rail_shown == len(win._rail_top) and win.send_btn.cget("compound") == "left"
+        assert not win.errors, win.errors
+    finally:
+        win.close()

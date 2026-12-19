@@ -25,7 +25,7 @@ Keep this guide short. Write down the symptom, the change and the repeatable che
 
 ## Repeat before release
 
-Use nova-ai/dev/check_hub.py in an isolated test environment. Confirm that the knowledge query returns passages, the project chat opens, the board reflects changes and the compact layout remains dark after switching pages. Run the profile, scheduler and learning tests. Run project-board/test_board.py and verify the final ZIP with package.py.
+Use kaiyou-app/dev/check_hub.py in an isolated test environment. Confirm that the knowledge query returns passages, the project chat opens, the board reflects changes and the compact layout remains dark after switching pages. Run the profile, scheduler and learning tests. Run project-board/test_board.py and verify the final ZIP with package.py.
 
 ## Future checks
 

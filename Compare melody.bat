@@ -10,8 +10,8 @@ if not defined FILE (
   exit /b 1
 )
 if exist runtime\python.exe (
-  runtime\python.exe -I -B nova-ai\dev\compare_melody.py "%FILE%"
+  runtime\python.exe -I -B kaiyou-app\dev\compare_melody.py "%FILE%"
 ) else (
-  %KAIYOU_PY% -B nova-ai\dev\compare_melody.py "%FILE%"
+  %KAIYOU_PY% -B kaiyou-app\dev\compare_melody.py "%FILE%"
 )
 pause

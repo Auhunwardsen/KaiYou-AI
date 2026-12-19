@@ -11,10 +11,10 @@ a hobby, a vendor or a GPU size. The user profile (name, interests, tone) is set
 
 Two apps, built by Claude with many sub-agents:
 
-1. **KaiYou** (folder `nova-ai/`, Python package `nova`). The main platform. A native desktop app (tkinter, no web GUI) with a local, self-learning AI that needs no cloud credits. It talks to a local Ollama model for chat and has one place for: coding help, video/photo/audio editor, research, price checker, Chrome fixer, Windows debloat and optimization, file organizing, backups, a decompiler, git plugins with a risk scan, generation (images, video, 3D), a CS2 skin maker (Skin Studio), a learning dashboard, and self-update/repair.
+1. **KaiYou** (folder `kaiyou-app/`, Python package `kaiyou`). The main platform. A native desktop app (tkinter, no web GUI) with a local, self-learning AI that needs no cloud credits. It talks to a local Ollama model for chat and has one place for: coding help, video/photo/audio editor, research, price checker, Chrome fixer, Windows debloat and optimization, file organizing, backups, a decompiler, git plugins with a risk scan, generation (images, video, 3D), a CS2 skin maker (Skin Studio), a learning dashboard, and self-update/repair.
 2. **FL Companion** (folder `fl-companion/`, file `companion.pyw`). An optional small helper that opens automatically when FL Studio starts: sounds, ideas, FL help, slash commands (/beat etc.).
 
-Add-ons: patches for the user's open-source "Craft" apps (FilmCraft, PhotoCraft; folder `Craft Patches/`), a native Live Command Center (/center), and the user's own Blackhole/HexBin learning engine, vendored unmodified at `nova-ai/nova/engines/blackhole`.
+Add-ons: patches for the user's open-source "Craft" apps (FilmCraft, PhotoCraft; folder `Craft Patches/`), a native Live Command Center (/center), and the user's own Blackhole/HexBin learning engine, vendored unmodified at `kaiyou-app/kaiyou/engines/blackhole`.
 
 ## The five rules that beat everything else
 1. Optimization and cleanup are always a main concept.
@@ -40,10 +40,10 @@ Full list with reasons: `03_RULES_AND_DECISIONS.md`.
 | `diagrams/*.svg` | The same diagrams as pictures |
 
 ## Folder map of the zip
-- `nova-ai/` KaiYou source, tests, docs, installers
+- `kaiyou-app/` KaiYou source, tests, docs, installers
 - `fl-companion/` FL Companion source
 - `Craft Patches/` git patches for FilmCraft and PhotoCraft (UI patches not compiled)
-- `nova-ai/nova/center.py` worker reports for the native dashboard
-- `nova-ai/dev/` helper scripts and screenshot capture. Root package.py builds the ZIP.
+- `kaiyou-app/kaiyou/center.py` worker reports for the native dashboard
+- `kaiyou-app/dev/` helper scripts and screenshot capture. Root package.py builds the ZIP.
 - `Screenshots/` screenshots of the apps
 - `AI_HANDOFF/` this folder

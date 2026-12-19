@@ -1,6 +1,6 @@
 # Module map and duplicates (T-02)
 
-Made on 2026-12-19 from `development`. Refresh with `python dev/module_map.py`. It covers nova-ai, fl-companion,
+Made on 2026-12-19 from `development`. Refresh with `python dev/module_map.py`. It covers kaiyou-app, fl-companion,
 project-board and dev; it leaves out tests and the owner's Blackhole engine. It reads imports, so calls made
 through strings are not seen.
 
@@ -20,7 +20,7 @@ through strings are not seen.
 |---|---|
 | `_run` in `hwprofile` and `vramwatch` | **Done 2026-12-19**: `vramwatch` uses the one in `hwprofile` |
 | `creations_dir` in `model3d` and `videogen` | **Done 2026-12-19**: `model3d` uses the one in `videogen` |
-| Four functions in `icons.py` and two in `winstyle.py`, in both nova and fl-companion | Keep for now: FL Companion runs on its own. Share them if T-07 adds a common package |
+| Four functions in `icons.py` and two in `winstyle.py`, in both kaiyou and fl-companion | Keep for now: FL Companion runs on its own. Share them if T-07 adds a common package |
 
 ## Same job, written separately
 

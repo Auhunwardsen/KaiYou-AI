@@ -6,7 +6,7 @@ This is a source and board review. Earlier completion records describe earlier b
 
 The release lead owns the candidate and the final decision. The desktop lead integrates the native UI. Learning, media and FL owners verify their modules through that UI. The board owner checks that every client sees the same results. The packaging owner builds after integration and reports extraction results to the release lead.
 
-Paths below are relative to nova-ai/nova unless marked as suite paths.
+Paths below are relative to kaiyou-app/kaiyou unless marked as suite paths.
 
 ## P0 before distribution
 

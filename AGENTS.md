@@ -6,7 +6,7 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 ## Rules that always apply
 
 1. No web GUIs. Native tkinter only. No emojis anywhere.
-2. Never edit `nova-ai/nova/engines/` (the owner's Blackhole/HexBin code). Self-learning stays intact.
+2. Never edit `kaiyou-app/kaiyou/engines/` (the owner's Blackhole/HexBin code). Self-learning stays intact.
 3. Works on any PC: Windows, macOS, Linux; AMD, Intel, NVIDIA, Apple or CPU only. Never assume the owner's hardware.
 4. Gaming first: background work stops for games, fullscreen and audio apps, and frees graphics memory.
 5. Every change to the user's PC is journaled and can be undone. Nothing destructive without a typed "yes".
@@ -21,11 +21,11 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 
 ## Where things are
 
-- `nova-ai/nova/` the app. `commands.py` loads the command modules by name; a command is `fn(args, ctx)` with `args`
+- `kaiyou-app/kaiyou/` the app. `commands.py` loads the command modules by name; a command is `fn(args, ctx)` with `args`
   as one string. `gui.py` main window, `brain.py` chat and idle work, `llm.py` Ollama, `store.py` database,
   `polite.py` game and load checks, `journal.py` undo, `safe_archive.py` ZIPs and downloads, `skins.py` and
   `skinstudio.py` Skin Studio.
-- `nova-ai/tests/` tests. `fl-companion/` separate FL Studio helper. `dev/` development tools, not part of the app.
+- `kaiyou-app/tests/` tests. `fl-companion/` separate FL Studio helper. `dev/` development tools, not part of the app.
 - Map of all modules: `dev/MODULE_MAP.md`. UI rules: `AI_HANDOFF/UI_RULES.md`. All rules with reasons:
   `AI_HANDOFF/03_RULES_AND_DECISIONS.md`.
 
@@ -33,7 +33,7 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 
 Keep automated tests quiet. Use temporary profiles and headless mode for routine background runs. Use Xvfb on Linux for GUI tests. Mock desktop launches, playback, global hotkeys and timer alerts in test fixtures. Never use the owner's Live profile for test output. Check the exact GitHub Actions run for the commit before a release.
 
-Run from `nova-ai/`, headless so no windows open. Use targeted tests while working and the full suite once at the end.
+Run from `kaiyou-app/`, headless so no windows open. Use targeted tests while working and the full suite once at the end.
 
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests/test_skins.py
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests ../project-board ../dev

@@ -3,12 +3,12 @@ import re
 import sys
 from pathlib import Path
 
-_suite = Path(__file__).resolve().parents[1] / "nova-ai"
-if (_suite / "nova" / "uikit.py").is_file() and (_suite / "nova" / "winplace.py").is_file():
+_suite = Path(__file__).resolve().parents[1] / "kaiyou-app"
+if (_suite / "kaiyou" / "uikit.py").is_file() and (_suite / "kaiyou" / "winplace.py").is_file():
     if str(_suite) not in sys.path:
         sys.path.append(str(_suite))
-    from nova.uikit import accel, bind_context, label, pack_buttons
-    from nova.winplace import clamp_geometry, dpi_aware, monitor_work_areas, parse_geometry, ui_scale
+    from kaiyou.uikit import accel, bind_context, label, pack_buttons
+    from kaiyou.winplace import clamp_geometry, dpi_aware, monitor_work_areas, parse_geometry, ui_scale
 else:
     # The FL Companion folder can also be installed on its own.
     def accel(widget, key, command):

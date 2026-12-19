@@ -13,7 +13,7 @@
 | --- | --- |
 | Platform | Linux x86_64 |
 | Python | 3.12 |
-| Command | `cd nova-ai && python -m pytest -q` |
+| Command | `cd kaiyou-app && python -m pytest -q` |
 | Result | 644 passed, 11 skipped |
 | Duration | 92.21 seconds |
 | Warnings | 2 Pillow `Image.getdata()` deprecation warnings in `tests/test_skins.py` |
@@ -22,8 +22,8 @@ Tests ran in a disposable virtual environment with pytest and the desktop runtim
 
 ## Windows headless run (2026-12-19)
 
-- Windows 11, bundled Python, `KAIYOU_HEADLESS_TESTS=1`, `nova-ai/tests` plus `project-board`.
-- `development` at 8a813ad: 1 failed, 651 passed, 17 skipped. The failure was a real Windows bug in `nova/learn.py` (damaged database not replaced).
+- Windows 11, bundled Python, `KAIYOU_HEADLESS_TESTS=1`, `kaiyou-app/tests` plus `project-board`.
+- `development` at 8a813ad: 1 failed, 651 passed, 17 skipped. The failure was a real Windows bug in `kaiyou/learn.py` (damaged database not replaced).
 - After the fix: 652 passed, 17 skipped. Window tests are skipped in headless mode, so the GUI was not checked in this run.
 
 ## Agent-runtime scaffold check

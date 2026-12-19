@@ -1,4 +1,4 @@
-# Self-repair and self-build (nova/selfrepair.py, added 2026-12-18)
+# Self-repair and self-build (kaiyou/selfrepair.py, added 2026-12-18)
 
 KaiYou fixes and improves its own code continuously, always in a **testing version** first.
 Changes reach the main application only after the user types "yes".
@@ -7,21 +7,21 @@ Changes reach the main application only after the user types "yes".
 
 1. **Find work** (`next_work`), in this order:
    - queued goals from `/selfbuild <goal>`;
-   - new error signatures in `data/nova.log` raised inside KaiYou's own code (dedupe list `seen`);
+   - new error signatures in `data/kaiyou.log` raised inside KaiYou's own code (dedupe list `seen`);
    - one improvement for the command with the most failures or the slowest average
      (`evolve` usage stats, `self_build_ideas` setting).
-2. **Testing version**: `make_stage` copies `nova/`, `tests/` and `dev/` to `data/selfbuild/<id>/suite/nova-ai`.
+2. **Testing version**: `make_stage` copies `kaiyou/`, `tests/` and `dev/` to `data/selfbuild/<id>/suite/kaiyou-app`.
    It also copies the read-only siblings `Samples/` and `fl-companion/`, so the layout matches the real suite.
    Caches, the output the tests write again (`tests/screens`, `tests/fixtures`) and example media are skipped,
    so a copy stays a few MB.
 3. **Change**: the local model returns JSON search/replace edits (`ask_patch`). Lessons from earlier
-   attempts are included in the prompt. `apply_edits` only accepts `.py` files under `nova/` or `tests/`.
+   attempts are included in the prompt. `apply_edits` only accepts `.py` files under `kaiyou/` or `tests/`.
    Each `old` snippet must occur exactly once, and the result must parse. The plugin safety scan must
    not report more risky calls than before. These are **protected** and can never be edited:
-   `nova/engines/` (Blackhole/HexBin, the user's code), `selfrepair.py`, `journal.py`, `plugins.py`
+   `kaiyou/engines/` (Blackhole/HexBin, the user's code), `selfrepair.py`, `journal.py`, `plugins.py`
    and `polite.py`.
 4. **Test**: `run_tests` runs pytest in a separate process at below-normal priority with a temporary
-   NOVA_HOME and `KAIYOU_HEADLESS_TESTS=1`. In that mode conftest skips every test that opens a Tk window,
+   KAIYOU_HOME and `KAIYOU_HEADLESS_TESTS=1`. In that mode conftest skips every test that opens a Tk window,
    so background testing never steals focus from the user. GUI code is therefore less covered by
    self-repair, so review GUI diffs by eye. If pytest is missing it runs an import check instead. `baseline()` caches the result of
    the unchanged app per source hash.

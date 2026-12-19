@@ -16,7 +16,7 @@ def event(tool, status="completed", **args):
 
 
 def test_step_words():
-    assert r.step_words(event("read", path="nova-ai/nova/skins.py")) == ("Reading skins.py", False)
+    assert r.step_words(event("read", path="kaiyou-app/kaiyou/skins.py")) == ("Reading skins.py", False)
     assert r.step_words(event("edit", "error", path="a/b.py")) == ("Editing b.py", True)
     assert r.step_words(event("mystery")) is None
     assert r.step_words({"type": "text"}) is None
@@ -29,7 +29,7 @@ def test_assignments_are_well_formed():
     for t in tasks:
         assert t["prompt"] and t["tests"] and t["check"]
         for name in t["files"]:
-            assert re.match(r"nova-ai/(nova|tests)/\w+\.py$", name), name
+            assert re.match(r"kaiyou-app/(kaiyou|tests)/\w+\.py$", name), name
         compile("\n".join(t["check"]), t["id"], "exec")
 
 
@@ -53,18 +53,18 @@ def test_only_the_lead_starts_helpers():
 
 
 def test_removed_test_lines():
-    app = "diff --git a/nova-ai/nova/a.py b/nova-ai/nova/a.py\n--- a/x\n+++ b/x\n-old\n+new\n"
-    test = "diff --git a/nova-ai/tests/t.py b/nova-ai/tests/t.py\n--- a/x\n+++ b/x\n-    assert 1\n-\n+    pass\n"
+    app = "diff --git a/kaiyou-app/kaiyou/a.py b/kaiyou-app/kaiyou/a.py\n--- a/x\n+++ b/x\n-old\n+new\n"
+    test = "diff --git a/kaiyou-app/tests/t.py b/kaiyou-app/tests/t.py\n--- a/x\n+++ b/x\n-    assert 1\n-\n+    pass\n"
     assert r.removed_test_lines(app) == []
     assert r.removed_test_lines(app + test) == ["    assert 1"]
 
 
 def test_may_change():
-    assert r.may_change({"files": ["nova-ai/nova/a.py"]}, "nova-ai/nova/a.py")
-    assert not r.may_change({"files": ["nova-ai/nova/a.py"]}, "nova-ai/nova/b.py")
+    assert r.may_change({"files": ["kaiyou-app/kaiyou/a.py"]}, "kaiyou-app/kaiyou/a.py")
+    assert not r.may_change({"files": ["kaiyou-app/kaiyou/a.py"]}, "kaiyou-app/kaiyou/b.py")
     free = {"files": []}
-    assert r.may_change(free, "nova-ai/nova/b.py") and r.may_change(free, "nova-ai/tests/test_b.py")
-    for name in ("nova-ai/nova/engines/hexbin.py", "package.py", "nova-ai/tests/conftest.txt", "AGENTS.md"):
+    assert r.may_change(free, "kaiyou-app/kaiyou/b.py") and r.may_change(free, "kaiyou-app/tests/test_b.py")
+    for name in ("kaiyou-app/kaiyou/engines/hexbin.py", "package.py", "kaiyou-app/tests/conftest.txt", "AGENTS.md"):
         assert not r.may_change(free, name)
 
 
@@ -82,8 +82,8 @@ def test_manager_picks_only_listed_items(tmp_path, monkeypatch):
 def tree(tmp_path, monkeypatch):
     """A small repository on the right branch; agents, records and the handoff are stubbed."""
     folder = tmp_path / "tree"
-    (folder / "nova-ai" / "nova").mkdir(parents=True)
-    (folder / "nova-ai" / "nova" / "a.py").write_text("x = 1\n")
+    (folder / "kaiyou-app" / "kaiyou").mkdir(parents=True)
+    (folder / "kaiyou-app" / "kaiyou" / "a.py").write_text("x = 1\n")
     for args in (["init", "-q", "-b", "local-model"], ["config", "user.email", "t@example.invalid"],
                  ["config", "user.name", "T"], ["add", "-A"], ["commit", "-q", "-m", "start"]):
         subprocess.run(["git", "-C", str(folder), *args], check=True, capture_output=True)
@@ -99,7 +99,7 @@ def tree(tmp_path, monkeypatch):
 
 def outcome(tree, monkeypatch, state, after=None):
     def work(folder, task, run, where):
-        (tree / "nova-ai" / "nova" / "a.py").write_text(f"x = '{task['id']}'\n")
+        (tree / "kaiyou-app" / "kaiyou" / "a.py").write_text(f"x = '{task['id']}'\n")
         if after:
             after(task)
         return state, "result", ""
@@ -111,9 +111,9 @@ def outcome(tree, monkeypatch, state, after=None):
 def test_pass_is_committed_and_failure_is_undone_but_kept(tree, monkeypatch):
     done = outcome(tree, monkeypatch, "ready")
     assert [done[i]["state"] for i in ("one", "two")] == ["ready", "ready"] and done["one"]["commit"]
-    assert "two" in (tree / "nova-ai" / "nova" / "a.py").read_text() and done["two"]["opinion"] == "review"
+    assert "two" in (tree / "kaiyou-app" / "kaiyou" / "a.py").read_text() and done["two"]["opinion"] == "review"
     r.worker_status.write("assignments.json", {})
-    done = outcome(tree, monkeypatch, "failed", lambda t: (tree / "nova-ai" / "mine.txt").write_text("owner"))
+    done = outcome(tree, monkeypatch, "failed", lambda t: (tree / "kaiyou-app" / "mine.txt").write_text("owner"))
     assert r.changed(str(tree)) == [] and done["one"]["note"] == "describe"
     with open(os.path.join(r.worker_status.FOLDER, done["one"]["diff"]), encoding="utf-8") as f:
         assert "owner" in f.read()

@@ -7,7 +7,7 @@ Read ON_DEVICE.md, GPU_VIDEO.md, FL_VALIDATION.md and REGRESSION.md before the h
 ## Original automated results
 
 See [Windows verification](WINDOWS.md) for the updated build.
-- 290 pytest tests pass, 2 skipped (`python3 -m pytest -q tests/` in `nova-ai/`).
+- 290 pytest tests pass, 2 skipped (`python3 -m pytest -q tests/` in `kaiyou-app/`).
 - GUI tests pass under a virtual display (needs tkinter; see file 05).
 - Fuzz run: 99 commands x 10 hostile inputs, 0 crashes (about 15 risky commands skipped: timer, update, clean, optimize, doctor, install, revert).
 - `evolve.validate_install()` reports 116 commands loading.
@@ -32,7 +32,7 @@ See [Windows verification](WINDOWS.md) for the updated build.
 - There is no Blender-like Craft app. TextureCraft (3D texture painting) is registered in `craft.py`, but its Windows release asset was never confirmed. Blender itself is driven by `/model3d`.
 
 ## Live handoff changes
-- The native /center view shows service activity and optional worker reports. Use nova-ai/dev/report.py to publish status. The original HTML file was absent from both supplied archives.
+- The native /center view shows service activity and optional worker reports. Use kaiyou-app/dev/report.py to publish status. The original HTML file was absent from both supplied archives.
 - The What I learned tab refreshes alongside the activity feed. Skin Studio and FL Companion now contribute export events.
 - The GUI queues create.startup_check() on its service worker. The existing idle fallback remains.
 - Removed the unused model3d variable. Use /video for editing and /makevideo for generation.

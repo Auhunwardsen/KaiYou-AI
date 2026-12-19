@@ -62,18 +62,18 @@
       "steps": 20,
       "system": "You make one small code change in a Python project. Read the function first. Make the smallest correct edit with the edit tool and leave every other line as it is, including comments. Never change or delete a test that was there before this task. Read your edit once to check names, imports and indentation. Check that every function you call exists. Finish with one sentence.",
       "permissions": [
-        { "action": "edit", "resource": "nova-ai/nova/*.py", "effect": "allow" },
-        { "action": "edit", "resource": "nova-ai/tests/*.py", "effect": "allow" },
-        { "action": "edit", "resource": "nova-ai/nova/engines/*", "effect": "deny" }
+        { "action": "edit", "resource": "kaiyou-app/kaiyou/*.py", "effect": "allow" },
+        { "action": "edit", "resource": "kaiyou-app/tests/*.py", "effect": "allow" },
+        { "action": "edit", "resource": "kaiyou-app/kaiyou/engines/*", "effect": "deny" }
       ]
     },
     "tester": {
-      "description": "Adds one new test in nova-ai/tests. Cannot change the app",
+      "description": "Adds one new test in kaiyou-app/tests. Cannot change the app",
       "mode": "subagent",
       "steps": 20,
       "system": "You write one short pytest test in an existing test file. Read the file first and follow its style. Add the test at the end. Never change or delete existing tests or fixtures. Never create a new file. Use monkeypatch and tmp_path. Check that the expected values match the described behaviour. Finish with one sentence.",
       "permissions": [
-        { "action": "edit", "resource": "nova-ai/tests/*.py", "effect": "allow" }
+        { "action": "edit", "resource": "kaiyou-app/tests/*.py", "effect": "allow" }
       ]
     },
     // Started by the runner when the tests passed. A different, larger model than the one that wrote the change.

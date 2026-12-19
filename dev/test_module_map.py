@@ -7,9 +7,9 @@ import module_map as mm  # noqa: E402
 
 
 def test_imports_and_load_time():
-    known = {"nova.a", "nova.b", "nova.c", "nova"}
+    known = {"kaiyou.a", "kaiyou.b", "kaiyou.c", "kaiyou"}
     tree = ast.parse("from . import b\nimport os\ndef f():\n    from .c import x\n")
-    assert mm.imports(tree, "nova.a", False, known) == {"nova.b": True, "nova.c": False}
+    assert mm.imports(tree, "kaiyou.a", False, known) == {"kaiyou.b": True, "kaiyou.c": False}
     side = ast.parse("import b")
     assert mm.imports(side, "fl-companion.a", False, {"fl-companion.b"}) == {"fl-companion.b": True}
 

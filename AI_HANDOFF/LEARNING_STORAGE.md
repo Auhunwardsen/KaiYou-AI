@@ -39,7 +39,7 @@ relevant rows into every prompt. The whole loop, in order:
 
 ## Data layout
 
-Everything lives under the KaiYou home folder (`NOVA_HOME`, default `~/KaiYou`):
+Everything lives under the KaiYou home folder (`KAIYOU_HOME`, default `~/KaiYou`):
 
 | Path | What |
 |---|---|
@@ -58,7 +58,7 @@ the KaiYou service, not the file.
 ### Versions and migrations
 The `schema_version` table holds the layout version (now 2). Version 1 is the layout shipped before versioning;
 version 2 adds `items.confidence`, `items.norm` (normalised text for duplicate checks) and partial indexes that find
-rows still needing a vector. Future layouts are added to `MIGRATIONS` in `nova/store.py`; a migration only adds.
+rows still needing a vector. Future layouts are added to `MIGRATIONS` in `kaiyou/store.py`; a migration only adds.
 Before the first migration of an existing database a copy is written next to it. The keyword indexes
 (`items_fts`, `chunks_fts`, SQLite FTS5) are derived from the rows and rebuilt whenever they are missing; if this
 Python has no FTS5, search uses a slower LIKE scan and everything else is unchanged.

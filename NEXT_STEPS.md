@@ -4,7 +4,7 @@
 
 The working branch is development. Check Git status and CI before promotion. The original branch layout and test counts below are historical. No cleanup of old branches is required.
 
-T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel. T-09 is in progress. See [remaining work](AI_HANDOFF/REMAINING.md) for integration and hardware checks. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See nova-ai/CHANGELOG.md for paired scores and remaining failures.
+T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel. T-09 is in progress. See [remaining work](AI_HANDOFF/REMAINING.md) for integration and hardware checks. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See kaiyou-app/CHANGELOG.md for paired scores and remaining failures.
 
 Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now. Part 2 is the development plan and the rules to remember.
 
@@ -32,13 +32,13 @@ Technology notes below come from web checks on that date. Re-check them before r
 #### Project rules (from the owner, unchanged)
 - Optimization and cleanup are always a main concept.
 - Every change is easy to revert (journal plus `/revert`). Nothing destructive without the user typing "yes". Quarantine, never delete.
-- Always work with Blackhole / HexBin (the owner's own code; vendored unmodified in `nova/engines/blackhole`).
+- Always work with Blackhole / HexBin (the owner's own code; vendored unmodified in `kaiyou/engines/blackhole`).
 - No web GUIs. No emojis. Custom icons and easy names.
 - The self-learning AI stays intact and learning applies everywhere in the app.
 - KaiYou is not tied to the owner's name or hardware. No default assumes a person, FL Studio or one GPU.
 - Reasonable, organized, lightweight. Background work is polite and never interferes with using the PC.
 - Use sub-agents. Idle agents help the higher-quality ones. Agent reports are claims; the test suite and a real check are the proof.
-- KaiYou's own AI always remembers its concepts, features and rules. When something moves from planned to built, update `nova-ai/docs/KAIYOU_SELF.md`.
+- KaiYou's own AI always remembers its concepts, features and rules. When something moves from planned to built, update `kaiyou-app/docs/KAIYOU_SELF.md`.
 - Say what is built, untested or only planned. Never claim a thing is verified when it only ran against mocks.
 
 #### Safety rules (the app's own)

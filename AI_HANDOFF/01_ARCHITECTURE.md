@@ -3,20 +3,20 @@
 ## 1. The big picture
 ```mermaid
 flowchart LR
-  U[User] --> GUI[KaiYou window<br/>nova/gui.py]
+  U[User] --> GUI[KaiYou window<br/>kaiyou/gui.py]
   U --> FLC[FL Companion<br/>companion.pyw]
-  FLC -- localhost JSON API --> API[nova/server.py]
-  GUI --> SVC[NovaService<br/>nova/service.py]
+  FLC -- localhost JSON API --> API[kaiyou/server.py]
+  GUI --> SVC[KaiYouService<br/>kaiyou/service.py]
   API --> SVC
-  SVC --> BRAIN[Brain: chat + memory<br/>nova/brain.py]
-  SVC --> CMD[Command dispatcher<br/>nova/commands.py]
-  BRAIN --> LLM[Ollama local model<br/>nova/llm.py]
-  BRAIN --> STORE[(SQLite + vector index<br/>nova/store.py)]
+  SVC --> BRAIN[Brain: chat + memory<br/>kaiyou/brain.py]
+  SVC --> CMD[Command dispatcher<br/>kaiyou/commands.py]
+  BRAIN --> LLM[Ollama local model<br/>kaiyou/llm.py]
+  BRAIN --> STORE[(SQLite + vector index<br/>kaiyou/store.py)]
   CMD --> MODS[Command modules<br/>pctools, optimize, powertools,<br/>create, model3d, videogen,<br/>skins, craft, learn, ...]
-  MODS --> JOURNAL[(Change journal<br/>nova/journal.py)]
-  MODS --> LEARN[(Learn layer<br/>nova/learn.py)]
+  MODS --> JOURNAL[(Change journal<br/>kaiyou/journal.py)]
+  MODS --> LEARN[(Learn layer<br/>kaiyou/learn.py)]
   IDLE[Idle loop, polite-gated<br/>evolve, absorb, webmind] --> BRAIN
-  IDLE --> BH[Blackhole engine<br/>nova/engines/blackhole]
+  IDLE --> BH[Blackhole engine<br/>kaiyou/engines/blackhole]
 ```
 
 ## 2. What happens when the user types a command
@@ -39,7 +39,7 @@ sequenceDiagram
 ```
 
 ## 3. Command-module contract
-A module exposes `COMMANDS = {name: {usage, desc, group}}` and `run(name, args)` returning a dict `{"text", "needs_confirm", "confirm_cmd", optional "llm_followup"}` or a generator for streaming. An optional `on_idle(ctx)` runs when the PC is free. Register the module in `BUILTIN_MODULES` and `_DEFAULT_GROUPS` in `nova/commands.py`. The core `REGISTRY` wins over a module command with the same name (this once hid `/export` presets and `/video`).
+A module exposes `COMMANDS = {name: {usage, desc, group}}` and `run(name, args)` returning a dict `{"text", "needs_confirm", "confirm_cmd", optional "llm_followup"}` or a generator for streaming. An optional `on_idle(ctx)` runs when the PC is free. Register the module in `BUILTIN_MODULES` and `_DEFAULT_GROUPS` in `kaiyou/commands.py`. The core `REGISTRY` wins over a module command with the same name (this once hid `/export` presets and `/video`).
 
 ## 4. The self-learning loop
 ```mermaid
@@ -77,13 +77,13 @@ flowchart TD
 ```
 The user's RTX 3080 10 GB with 32 GB RAM maps to the mid profile.
 
-## 6. Image generation: "Draft then Refine" (nova/create.py)
+## 6. Image generation: "Draft then Refine" (kaiyou/create.py)
 Not a new model. It combines published techniques to cut GPU load:
 1. Make several tiny drafts (384-512 px, 1-2 steps) with a few-step model (SD-Turbo / SDXL-Turbo).
 2. Decode with TAESD (tiny decoder), score cheaply, pick the best draft (or let the user pick with `/image pick n`).
 3. Upscale and refine only the winner with img2img.
 4. Reuse prompt embeddings and weights, unload after idle, pause for games or DAWs.
-Sources and licenses: `nova-ai/docs/CREATE.md`. No speedup has been measured on real hardware.
+Sources and licenses: `kaiyou-app/docs/CREATE.md`. No speedup has been measured on real hardware.
 
 ## 7. Safety design
 ```mermaid

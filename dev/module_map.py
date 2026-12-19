@@ -1,4 +1,4 @@
-"""Map imports and find duplicated functions across nova-ai, fl-companion, project-board and dev. Reads only.
+"""Map imports and find duplicated functions across kaiyou-app, fl-companion, project-board and dev. Reads only.
 
     python dev/module_map.py            print the report
     python dev/module_map.py --json     the same data as JSON
@@ -10,7 +10,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FOLDERS = ("nova-ai/nova", "fl-companion", "project-board", "dev")
+FOLDERS = ("kaiyou-app/kaiyou", "fl-companion", "project-board", "dev")
 MIN_NODES = 40  # smaller functions are alike by accident
 
 
@@ -25,8 +25,8 @@ def sources():
 
 def module_name(rel):
     name = rel.rsplit(".", 1)[0]
-    if name.startswith("nova-ai/"):
-        name = name[len("nova-ai/"):]
+    if name.startswith("kaiyou-app/"):
+        name = name[len("kaiyou-app/"):]
     return name.replace("/", ".").removesuffix(".__init__")
 
 
@@ -48,7 +48,7 @@ def imports(tree, name, is_package, known):
                 names = [f"{base}.{a.name}" if f"{base}.{a.name}" in known else base for a in child.names]
             folder = name.split(".")[0]
             for n in names:
-                if f"{folder}.{n.split('.')[0]}" in known and not name.startswith("nova"):
+                if f"{folder}.{n.split('.')[0]}" in known and not name.startswith("kaiyou"):
                     n = f"{folder}.{n}"  # scripts import the files next to them by bare name
                 while n and n not in known:
                     n = n.rpartition(".")[0]

@@ -12,8 +12,8 @@ See [Windows verification](WINDOWS.md) for the current grouped test commands and
 - Fuzz idea: call every registered command with hostile arguments and require no exception.
 
 ## Add a feature
-1. Create `nova/yourmodule.py` with `COMMANDS` and `run()` (see file 01).
-2. Add it to `BUILTIN_MODULES` and `_DEFAULT_GROUPS` in `nova/commands.py`.
+1. Create `kaiyou/yourmodule.py` with `COMMANDS` and `run()` (see file 01).
+2. Add it to `BUILTIN_MODULES` and `_DEFAULT_GROUPS` in `kaiyou/commands.py`.
 3. Anything that changes the PC: write to the journal, require `needs_confirm`.
 4. Report outcomes with `learn.note(area, event, ok, seconds, **safe_keys)`.
 5. Respect `polite` gating in any `on_idle`.

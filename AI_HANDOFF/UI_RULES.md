@@ -3,7 +3,7 @@
 Supplied by the owner on 2026-12-19. They apply to every window in KaiYou and FL Companion. Where they meet an
 older standing rule in `03_RULES_AND_DECISIONS.md`, the standing rule wins (see "Framework" below).
 
-Status was checked by reading `nova-ai/nova/gui.py` on `development`, 2026-12-19. It has not been checked by
+Status was checked by reading `kaiyou-app/kaiyou/gui.py` on `development`, 2026-12-19. It has not been checked by
 running the app on macOS or Linux. "Missing" means no code for it was found.
 
 ## 1. Workspace and windows
@@ -49,7 +49,7 @@ running the app on macOS or Linux. "Missing" means no code for it was found.
 2. Every action reachable by mouse, keyboard and the command palette.
 3. Nothing blocks the window: slow work runs in a worker, with progress and Stop.
 4. Empty, loading and error states say what to do next, in plain words.
-5. No emojis. Use the icon set in `nova/icons.py`.
+5. No emojis. Use the icon set in `kaiyou/icons.py`.
 6. Check at 100%, 125% and 150% scaling and at the smallest allowed window size.
 
 ## 6. Build order

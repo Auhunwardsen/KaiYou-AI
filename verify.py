@@ -61,7 +61,7 @@ def main():
     if missing:
         print("Files are intact, but desktop Python libraries are unavailable:")
         print(*missing, sep="\n")
-        print("Run nova-ai/setup_kaiyou.bat on Windows or install the missing Python packages.")
+        print("Run kaiyou-app/setup_kaiyou.bat on Windows or install the missing Python packages.")
         return 2
     print("Core libraries loaded. Open KaiYou Hub.bat next.")
     return 0

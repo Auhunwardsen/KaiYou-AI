@@ -1,6 +1,6 @@
 # Windows regression verification
 
-The regression run used portable Python 3.12.16 on Windows and a disposable copy of the source and fixtures. The test copy placed `nova-ai` and `fl-companion` side by side. `TEMP`, `TMP`, `NOVA_HOME`, and the profile and app-data paths pointed inside the disposable test workspace. The media run used the existing FFmpeg 9.0.2 executable from the portable runtime on `PATH`. No dependencies were installed. Tk windows were opened only by the automated GUI tests.
+The regression run used portable Python 3.12.16 on Windows and a disposable copy of the source and fixtures. The test copy placed `kaiyou-app` and `fl-companion` side by side. `TEMP`, `TMP`, `KAIYOU_HOME`, and the profile and app-data paths pointed inside the disposable test workspace. The media run used the existing FFmpeg 9.0.2 executable from the portable runtime on `PATH`. No dependencies were installed. Tk windows were opened only by the automated GUI tests.
 
 ## Results
 
@@ -8,7 +8,7 @@ The regression run used portable Python 3.12.16 on Windows and a disposable copy
 | --- | --- |
 | Center and FL export event integration | 3 passed |
 | Core, Skin Studio, and GUI | 34 passed in the group, plus the Git plugin test on a targeted rerun |
-| Other Nova tests with FFmpeg available | 256 passed, 2 skipped |
+| Other KaiYou tests with FFmpeg available | 256 passed, 2 skipped |
 
 The Git plugin test initially hit a Windows sandbox restriction when Git for Windows tried starting its shell. The targeted rerun with a disposable profile, local repository, and loopback mock service passed outside that restriction.
 
@@ -36,7 +36,7 @@ The formerly skipped test_media_inside_zip_is_analyzed passed with FFmpeg and ch
 
 ## KaiYou 1.3 Windows release
 
-The extracted 1.3 source candidate ran the complete nova-ai/tests suite against disposable user and application data. It recorded 352 passes in 144.74 seconds. The only skip was a platform-specific check in test_powertools.py on Windows. The later test for a cap change within an open stream passed with a simulated clock and game signal. It exercised 9%, 3%, 1% and recovery to 9% without reopening the response. All five board tests passed including Markdown publication and concurrent writes.
+The extracted 1.3 source candidate ran the complete kaiyou-app/tests suite against disposable user and application data. It recorded 352 passes in 144.74 seconds. The only skip was a platform-specific check in test_powertools.py on Windows. The later test for a cap change within an open stream passed with a simulated clock and game signal. It exercised 9%, 3%, 1% and recovery to 9% without reopening the response. All five board tests passed including Markdown publication and concurrent writes.
 
 Cold-start UI testing exposed a brittle 1.2-second wait. The integration check now waits for the first successful render with a 12-second deadline. The bundled Python and UI passed a fresh extraction test covering search, remembered settings, embedded FL Companion, local indexing and restart. The project board was rendered in a temporary Chrome profile and displayed live counts, search, owner filters and Copy handoff controls. Browser captures show task counts at capture time.
 

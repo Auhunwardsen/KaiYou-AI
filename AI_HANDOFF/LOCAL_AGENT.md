@@ -5,7 +5,7 @@ inner prompt that both the user and KaiYou can update, and tool calling.
 
 ## 1. Model plan (`/model setup`)
 
-`nova/model_setup.py` picks a tool-calling model from the detected GPU (any vendor):
+`kaiyou/model_setup.py` picks a tool-calling model from the detected GPU (any vendor):
 
 | VRAM | Model | Context | Lite |
 |---|---|---|---|
@@ -42,7 +42,7 @@ unloads the model and puts the work back for later. `/unload` still works.
 
 ## 2. Inner prompt (`/prompt`)
 
-`nova/inner_prompt.py` maintains `data/inner_prompt.md` in each profile. It is added to every
+`kaiyou/inner_prompt.py` maintains `data/inner_prompt.md` in each profile. It is added to every
 system prompt.
 
 - **Core** is written by the user (`/prompt edit` opens it in the editor; `/prompt add`, `/prompt set`).
@@ -59,7 +59,7 @@ system prompt.
 - KaiYou learns what to say. It still does not rewrite its own program code. Program
   updates remain manual (`/update`, `evolve.py`).
 
-## 3. Tool calling (`nova/agent_tools.py`)
+## 3. Tool calling (`kaiyou/agent_tools.py`)
 
 With `agent_tools` on (default), `brain.respond()` offers Ollama tool schemas and runs at most
 4 tool rounds before a final plain answer. The tools are read-only: `search_memory`,
@@ -81,12 +81,12 @@ Each call is logged to the activity feed.
   block, and the DirectML device placement bug is fixed.
 - config.py: the save is retried on Windows PermissionError when another process holds
   config.json.
-- brain.py: NOVA_LEARN_DELAY and NOVA_IDLE_AFTER are read per instance (this fixed an
+- brain.py: KAIYOU_LEARN_DELAY and KAIYOU_IDLE_AFTER are read per instance (this fixed an
   order-dependent test).
 
 ## Verification (this machine, 2026-12-18)
 
-- Full suite: 407 passed, 4 skipped (`nova-ai/tests`). Board tests: 6 passed.
+- Full suite: 407 passed, 4 skipped (`kaiyou-app/tests`). Board tests: 6 passed.
 - `model_setup.recommend()` on the real RTX 3080 returned qwen3.5:9b, a 32K context and the
   qwen3.5-9b-agent variant.
 - Live on this PC (later the same day): Ollama 0.40.23 was installed with winget, and `/model setup yes` ran on the Live
@@ -100,7 +100,7 @@ Each call is logged to the activity feed.
 
 ## 5. First run and chat failures (universal use)
 
-First run (`nova/firstrun.py`, `/setup`): if `setup_done` is false, the window sends `/setup` once. It is a chat
+First run (`kaiyou/firstrun.py`, `/setup`): if `setup_done` is false, the window sends `/setup` once. It is a chat
 flow: optional name, interests, tone (saved as `user_name`, `user_interests`, `tone`; `Config.get("personality")`
 adds them as one sentence), then a hardware check, the recommended model with its download size, and a yes/no.
 Nothing downloads without `yes`. Any normal question typed mid-setup ends the setup and is answered. Existing

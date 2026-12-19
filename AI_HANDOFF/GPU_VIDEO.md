@@ -14,7 +14,7 @@ These timings describe individual runs on one synthetic clip. The FFmpeg command
 
 ## Reproduce the FFmpeg check
 
-Run from `nova-ai` in PowerShell with the isolated runtime layout used for verification.
+Run from `kaiyou-app` in PowerShell with the isolated runtime layout used for verification.
 
 ```powershell
 $ff = (Resolve-Path ..\..\test-runtime\python\ffmpeg.exe).Path
@@ -30,7 +30,7 @@ nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv
 & $ff -hide_banner -xerror -i $outputVideo -map '0:v:0' -f null NUL
 ```
 
-The KaiYou check used the same input with `nova.powertools.run("video", 'compress "<input path>"')`, the isolated runtime first on the process PATH, and a temporary `NOVA_HOME`. Read the command output to confirm its NVIDIA selection and decode the resulting `input_small.mp4` with the same verification command.
+The KaiYou check used the same input with `kaiyou.powertools.run("video", 'compress "<input path>"')`, the isolated runtime first on the process PATH, and a temporary `KAIYOU_HOME`. Read the command output to confirm its NVIDIA selection and decode the resulting `input_small.mp4` with the same verification command.
 
 ## KaiYou image generation on CUDA
 
