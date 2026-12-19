@@ -1,6 +1,6 @@
 # Shared suite contracts
 
-The standard-library module [kaiyou.shared_contracts](../kaiyou-app/kaiyou/shared_contracts.py) validates JSON objects exchanged by local desktop applications. The v1 wire objects have these fields.
+The standard-library module [kaiyou.shared_contracts](../../kaiyou-app/kaiyou/shared_contracts.py) validates JSON objects exchanged by local desktop applications. The v1 wire objects have these fields.
 
 | Object | Fields |
 | --- | --- |

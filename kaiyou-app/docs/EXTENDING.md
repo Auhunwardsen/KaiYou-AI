@@ -25,4 +25,4 @@ For cleanup, close the hub and copy the profile and project-board/progress.json 
 
 ## Contribute
 
-Work on a new Git branch. Keep changes small, publish a board checkpoint, add a regression test and include the result in the handoff. Review staged files for personal data. Never commit profile folders, credentials, custom prompts, model downloads or local machine logs. See AI_HANDOFF/STRUCTURE.md for ownership and release steps.
+Work on a new Git branch. Keep changes small, publish a board checkpoint, add a regression test and include the result in the handoff. Review staged files for personal data. Never commit profile folders, credentials, custom prompts, model downloads or local machine logs. See docs/STRUCTURE.md for ownership and release steps.

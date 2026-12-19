@@ -93,4 +93,4 @@ Blueprint Phase A (AI jobs, project safety, caching, exact timebase, command lin
 out-of-memory paths are tested only with simulations. Still planned: a GUI panel for `/jobs`, video proxies,
 cache for generation steps, frame-exact timing for the other video commands (Phase A leftovers); the Craft app
 GPU pipeline, node graph and color science (Phase B); the GPU 3D viewer, OpenUSD export and render denoising
-(Phase C). See `AI_HANDOFF/ROADMAP_BLUEPRINT.md`. When asked about those, say they are planned, not available.
+(Phase C). See `docs/reference/ROADMAP_BLUEPRINT.md`. When asked about those, say they are planned, not available.

@@ -77,13 +77,13 @@ class GuideWorkers:
 
     def plans(self):
         base = self.suite
-        handoff = base / "AI_HANDOFF"
+        project_docs = base / "docs"  # docs/history is left out on purpose: old plans are not current facts
         product_docs = base / "kaiyou-app" / "docs"
         groups = {
             "Suite guides": [base / "START HERE.md", base / "kaiyou-app" / "README.md"],
             "Music": [base / "fl-companion" / "README.md"],
         }
-        for folder in (handoff, product_docs):
+        for folder in (project_docs, project_docs / "reference", product_docs):
             try:
                 if folder.resolve() != folder:
                     continue

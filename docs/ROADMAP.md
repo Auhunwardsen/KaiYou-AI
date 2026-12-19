@@ -1,0 +1,51 @@
+# Roadmap
+
+Order, not dates. One stage is finished before the next becomes the focus. Status per feature: [FEATURES.md](FEATURES.md).
+
+## Now: 1.6, organized and trustworthy
+
+1. KaiYou name everywhere, one docs folder, save-first Git rule.
+2. Finish T-09: fault tests for Skin Studio and Editor previews (worker death, timeout, out of memory, closing
+   mid-render).
+3. Undo gaps: record the Chrome cache clear and `/clean`.
+4. Battery saver stops embedding work.
+5. Tests for the menu bar, tray and icon rail.
+6. Review the saved branches below, keep what is better, delete the rest.
+
+## Next: 1.7, a brain you can trust
+
+1. Source and trust level on every fact; web text never outranks the user.
+2. "Why did you say that" on top of `/sources`.
+3. Snapshot and undo for learning.
+4. "I am not sure" when nothing relevant was found.
+5. Larger answer evaluation, run before each release.
+
+## Then: 1.8, studios
+
+1. Exact frame timing everywhere, then proxies, then a simple multi-clip timeline.
+2. CS2: seed preview, smoother surfaces, knives and gloves.
+3. Music and sound from a description, through the same worker, queue and memory checks as pictures.
+4. Coding help that reads a project folder and proposes changes as a diff.
+5. Collapsible right-hand panel.
+
+## Later: 2.0, Game Studio
+
+Find Unreal, create and open projects, exchange assets, build and test. It starts after the shared project format is
+used by two real apps. Full checklists: [master plan](reference/MASTER_PLAN.md).
+
+## Needs real hardware or the owner
+
+Real text-to-video, a real GPU crash, AMD and Intel encoders, installers on a clean PC, compiling the Craft patches,
+and the decisions listed in [IDEAS.md](IDEAS.md).
+
+## Saved branches to review
+
+Unfinished, untested and older than `development`, from before the rename to KaiYou.
+
+| Branch | Contains |
+| --- | --- |
+| `work-menu` | A menu bar module built from the registry, with tests |
+| `work-system` | File drop and desktop modules, smaller `gui.py` |
+| `work-hub` | Dashboard changes |
+| `work-tools` | Editor changes |
+| `work-fl` | FL Companion layout and shared UI helpers |

@@ -64,7 +64,7 @@ python3 -m kaiyou.app. Windows-only tools say so instead of failing.
    If the port is busy, use the existing board. The server reads its own
    extracted copy. Use project-board\monitor.cmd for terminal monitoring.
    Select Copy handoff for another agent. Read project-board\STATUS.md in
-   Codex and AI_HANDOFF\STRUCTURE.md for data paths and update commands.
+   Codex and docs\reference\OPERATIONS.md for data paths and update commands.
 
 9. For optional generation run /create setup and review GPU requirements.
    Model weights, Ollama, Blender, FFmpeg, Tesseract and FL Studio are separate.

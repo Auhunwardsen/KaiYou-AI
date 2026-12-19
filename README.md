@@ -1,6 +1,6 @@
 # KaiYou AI 1.5.1
 
-[![CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=development)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml) · [Release checks and next steps](NEXT_STEPS.md)
+[![CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=development)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml) · [Release checks and next steps](docs/ROADMAP.md)
 
 Open **View > Generation jobs** or **Project progress > Generation jobs** for the same generation queue as `/jobs`. Select a job to check progress, pause, resume or cancel at a checkpoint. For a finished or interrupted job, **Copy to chat** fills a draft. Check the command and send it to run again. Agent reviews have their own `/team status` command.
 
@@ -12,7 +12,7 @@ Plans start on request. Up to 15 unfinished tasks share four worker slots and on
 
 KaiYou is a private desktop assistant for anyone: a local chat model (Ollama), knowledge search, PC tools, media editing and optional music tools and a CS2 finish designer, in one native app. It runs on any hardware (NVIDIA, AMD, Intel, Apple or CPU only). Windows has the most features; macOS and Linux run the core app.
 
-[Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](AI_HANDOFF/STRUCTURE.md) · [Runtime-agent scaffold](kaiyou-app/docs/AGENT_RUNTIME.md) · [Development plan](DEVELOPMENT_PLAN.md) · [Development handoff](dev/HANDOFF.md) · [Latest reported status](project-board/STATUS.md)
+[Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](docs/STRUCTURE.md) · [Runtime-agent scaffold](kaiyou-app/docs/AGENT_RUNTIME.md) · [Development plan](docs/reference/MASTER_PLAN.md) · [Development handoff](docs/history/DEV_HANDOFF_1_5.md) · [Latest reported status](project-board/STATUS.md)
 
 ![KaiYou command center](Screenshots/KaiYou%20-%20Hub.png)
 
@@ -37,7 +37,7 @@ Open **Project Monitor.bat** for a lightweight, read-only native monitor that re
 
 ## Media and storage
 
-The suite includes original sample music, a controller model and five preview meshes. For the 35 tested Valve models use Download Workshop models inside Skin Studio. Personal profiles and model downloads belong outside Git. Read the [GPU](AI_HANDOFF/GPU_VIDEO.md), [FL Studio](AI_HANDOFF/FL_VALIDATION.md) and [test](AI_HANDOFF/REGRESSION.md) reports for hardware coverage and limitations. Test fixtures in kaiyou-app/tests/fixtures are analysis inputs. Do not run them.
+The suite includes original sample music, a controller model and five preview meshes. For the 35 tested Valve models use Download Workshop models inside Skin Studio. Personal profiles and model downloads belong outside Git. Read the [GPU](docs/reference/GPU_VIDEO.md), [FL Studio](docs/reference/FL_VALIDATION.md) and [test](docs/history/REGRESSION.md) reports for hardware coverage and limitations. Test fixtures in kaiyou-app/tests/fixtures are analysis inputs. Do not run them.
 
 The repository license applies to original project code. Bundled runtime components retain their own license notices. Third-party applications and their model packs are obtained separately.
 

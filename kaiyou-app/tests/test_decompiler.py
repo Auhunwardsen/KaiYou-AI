@@ -575,18 +575,18 @@ def test_java_class_and_jar():
     r, out = run(c)
     assert r["type"].startswith("Java class file (Java 8)"), r["type"]
     rep = r["report"]
-    for s in ("public class com.nova.Hello", "private static String greeting;", "public long count;",
+    for s in ("public class com.kaiyou.Hello", "private static String greeting;", "public long count;",
               "public static void main(String[] arg0);", "String mix(int arg0, double[][] arg1, java.util.List arg2)",
               "java.net.Socket", "https://example.com/kaiyou"):
         assert s in rep, s
     j = fx("hello.jar")
     with zipfile.ZipFile(j, "w") as z:
-        z.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nMain-Class: com.nova.Hello\n")
+        z.writestr("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\nMain-Class: com.kaiyou.Hello\n")
         z.writestr("com/kaiyou/Hello.class", build_class())
         z.writestr("config.properties", "server=https://jar.example.com\n")
     r, out = run(j)
     assert r["type"] == "Java JAR (runnable)", r["type"]
-    assert "Main-Class: com.nova.Hello" in r["report"] and "com.nova: 1" in r["report"]
+    assert "Main-Class: com.kaiyou.Hello" in r["report"] and "com.kaiyou: 1" in r["report"]
     assert os.path.isfile(os.path.join(out, "class_skeletons.java.txt"))
     assert os.path.isfile(os.path.join(out, "extracted", "config.properties"))
 
@@ -614,15 +614,15 @@ def test_javac_real_class():
 
 
 def test_apk_manifest_and_dex():
-    xml = axml([("ns",), ("start", "manifest", [(False, "package", "com.nova.beats"), (True, "versionName", "2.1")]),
+    xml = axml([("ns",), ("start", "manifest", [(False, "package", "com.kaiyou.beats"), (True, "versionName", "2.1")]),
                 ("start", "uses-permission", [(True, "name", "android.permission.INTERNET")]), ("end", "uses-permission"),
                 ("start", "uses-permission", [(True, "name", "android.permission.RECORD_AUDIO")]),
                 ("end", "uses-permission"),
                 ("start", "application", [(True, "label", "Beats")]),
-                ("start", "activity", [(True, "name", "com.nova.MainActivity")]), ("end", "activity"),
+                ("start", "activity", [(True, "name", "com.kaiyou.MainActivity")]), ("end", "activity"),
                 ("end", "application"), ("end", "manifest")])
     text = D.parse_axml(xml)
-    assert 'package="com.nova.beats"' in text and 'android:name="android.permission.INTERNET"' in text
+    assert 'package="com.kaiyou.beats"' in text and 'android:name="android.permission.INTERNET"' in text
     p = fx("beats.apk")
     with zipfile.ZipFile(p, "w") as z:
         z.writestr("AndroidManifest.xml", xml)
@@ -632,11 +632,11 @@ def test_apk_manifest_and_dex():
     r, out = run(p)
     assert r["type"] == "Android app (.apk)", r["type"]
     rep = r["report"]
-    for s in ("com.nova.beats", "android.permission.INTERNET", "RECORD_AUDIO", "com.nova.MainActivity", "arm64-v8a",
+    for s in ("com.kaiyou.beats", "android.permission.INTERNET", "RECORD_AUDIO", "com.kaiyou.MainActivity", "arm64-v8a",
               "**network**", "camera/microphone"):
         assert s in rep, s
     assert os.path.isfile(os.path.join(out, "AndroidManifest.xml"))
-    assert "com.nova.MainActivity" in open(os.path.join(out, "dex_classes.txt")).read()
+    assert "com.kaiyou.MainActivity" in open(os.path.join(out, "dex_classes.txt")).read()
 
 
 def test_zip_with_zipslip_and_nested():

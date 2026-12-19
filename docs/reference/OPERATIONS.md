@@ -3,9 +3,9 @@
 ## First five minutes
 
 1. Read QUICK START.txt. Use the Windows Portable edition to run the hub without a separate Python install. Verify files.bat checks the original archive contents. The editable board will change after first use.
-2. Read [project status](../project-board/STATUS.md). Confirm the current task in [progress.json](../project-board/progress.json). Report changes through board.py. A shared copy of the project folder is essential. Extracting a second ZIP makes a separate board.
+2. Read [project status](../../project-board/STATUS.md). Confirm the current task in [progress.json](../../project-board/progress.json). Report changes through board.py. A shared copy of the project folder is essential. Extracting a second ZIP makes a separate board.
 3. Use a new profile for experiments and back up any profile before upgrading. Keep profile data, model files, proprietary installers and temporary output out of release archives.
-4. Review the [release checklist](RELEASE_1_3.md) and evidence in [GPU_VIDEO.md](GPU_VIDEO.md), [FL_VALIDATION.md](FL_VALIDATION.md) and [REGRESSION.md](REGRESSION.md). The numbered handoff documents record the earlier 1.2 series.
+4. Review the [release checklist](../history/RELEASE_1_3.md) and evidence in [GPU_VIDEO.md](GPU_VIDEO.md), [FL_VALIDATION.md](FL_VALIDATION.md) and [REGRESSION.md](../history/REGRESSION.md). The numbered handoff documents record the earlier 1.2 series.
 
 ## Structure and ownership
 
@@ -53,11 +53,11 @@ Select a file or folder in Knowledge. The Markdown importer reads UTF-8 text in 
 
 The searchable index contains a copy of the text. Keep the profile private. Removing a source clears indexed passages but does not erase original files, earlier conversations, or backup copies. Automatic guide indexing, optional web reference downloads, and user imports are separate paths. The optional Blackhole reference store uses memory.hxm. The web learner uses monthly HexBin files and an inbox. Neither is a replacement for your original documents.
 
-See [Markdown](../kaiyou-app/docs/MARKDOWN.md) for the worked example and [extension guide](../kaiyou-app/docs/EXTENDING.md) for a tested plugin and cleanup workflow.
+See [Markdown](../../kaiyou-app/docs/MARKDOWN.md) for the worked example and [extension guide](../../kaiyou-app/docs/EXTENDING.md) for a tested plugin and cleanup workflow.
 
 ## Study workflow
 
-In Learning controls open Study Markdown. Import Samples/Research notes.md. Choose Books, enter a book number and open it. Select a numbered topic, then use Check and Review. Watch edits enables idle refresh for that file. Set Local learners in Hub settings, then use Run team and Shared notes. The two-pass local analysis creates a shared keyword index before connecting topics. Cached reports live in the profile database and are invalidated when the document changes. Each team uses up to 15 scheduled jobs and at most four concurrent workers. A separate guide queue handles bundled documentation. See [Markdown study](../kaiyou-app/docs/MARKDOWN.md).
+In Learning controls open Study Markdown. Import Samples/Research notes.md. Choose Books, enter a book number and open it. Select a numbered topic, then use Check and Review. Watch edits enables idle refresh for that file. Set Local learners in Hub settings, then use Run team and Shared notes. The two-pass local analysis creates a shared keyword index before connecting topics. Cached reports live in the profile database and are invalidated when the document changes. Each team uses up to 15 scheduled jobs and at most four concurrent workers. A separate guide queue handles bundled documentation. See [Markdown study](../../kaiyou-app/docs/MARKDOWN.md).
 
 ## Storage integrity and capacity in 1.3
 

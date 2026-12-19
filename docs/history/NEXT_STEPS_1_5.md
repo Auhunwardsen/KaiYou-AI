@@ -4,7 +4,7 @@
 
 The working branch is development. Check Git status and CI before promotion. The original branch layout and test counts below are historical. No cleanup of old branches is required.
 
-T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel. T-09 is in progress. See [remaining work](AI_HANDOFF/REMAINING.md) for integration and hardware checks. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See kaiyou-app/CHANGELOG.md for paired scores and remaining failures.
+T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel. T-09 is in progress. See [remaining work](REMAINING.md) for integration and hardware checks. Keep cross-app adoption separate from the shared format tests. The local model evaluation is reproducible with `python dev/answer_eval.py`. See kaiyou-app/CHANGELOG.md for paired scores and remaining failures.
 
 Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now. Part 2 is the development plan and the rules to remember.
 

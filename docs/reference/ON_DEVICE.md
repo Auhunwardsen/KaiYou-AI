@@ -6,7 +6,7 @@ Measured on one test PC, not a target spec: a Windows PC with an i7-13700K, 32 G
 
 The portable Blender 4.5.3 LTS ZIP was checked against the official SHA-256 manifest. Cycles selected only the RTX 3080 using OptiX. It rendered the original controller at 960 by 720, 16 samples in 6.41 seconds including image saving. KaiYou independently ran the validated source through its model3d path, generated the Workbench preview, and exported GLB and OBJ. This tests a hand-written model script. Prompt-to-script generation still needs an Ollama model.
 
-![OptiX controller render](../Screenshots/KaiYou%20-%20Cycles.png)
+![OptiX controller render](../../Screenshots/KaiYou%20-%20Cycles.png)
 
 With Blender on PATH, run the following from kaiyou-app to repeat the benchmark. The sample is created entirely by dev/pad_controller.py. The Cycles benchmark requires an NVIDIA GPU and exits if neither OptiX nor CUDA is available.
 

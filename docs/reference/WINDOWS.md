@@ -4,7 +4,7 @@ All results here were measured on one Windows test PC. KaiYou also imports and s
 
 ## Latest device run
 
-See [On-device verification](ON_DEVICE.md), [GPU tests](GPU_VIDEO.md), [FL validation](FL_VALIDATION.md) and [regression results](REGRESSION.md). The updated run reached 295 distinct passes with two skips. The sections below preserve the earlier baseline.
+See [On-device verification](ON_DEVICE.md), [GPU tests](GPU_VIDEO.md), [FL validation](FL_VALIDATION.md) and [regression results](../history/REGRESSION.md). The updated run reached 295 distinct passes with two skips. The sections below preserve the earlier baseline.
 
 ## Original Windows results
 

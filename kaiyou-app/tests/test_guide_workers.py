@@ -17,7 +17,7 @@ def guides(tmp_path, monkeypatch):
     suite = tmp_path / "suite"
     (suite / "kaiyou-app" / "docs").mkdir(parents=True)
     (suite / "fl-companion").mkdir()
-    (suite / "AI_HANDOFF").mkdir()
+    (suite / "docs" / "reference").mkdir(parents=True)
     db_path = tmp_path / "guide-test.db"
     svc = SimpleNamespace(store=Store(str(db_path)), brain=SimpleNamespace(log_activity=lambda *_: None))
     updates = []
@@ -31,7 +31,7 @@ def guides(tmp_path, monkeypatch):
 
 def test_indexes_only_changed_guides_and_keeps_index_after_restart(guides, monkeypatch):
     suite, svc, updates = guides
-    paths = [suite / "START HERE.md", suite / "kaiyou-app" / "docs" / "MODEL3D.md", suite / "AI_HANDOFF" / "FL_GUIDE.md"]
+    paths = [suite / "START HERE.md", suite / "kaiyou-app" / "docs" / "MODEL3D.md", suite / "docs" / "reference" / "FL_GUIDE.md"]
     for path in paths:
         path.write_text("KaiYou guide needles", encoding="utf-8")
     (suite / "personal.md").write_text("private scope marker", encoding="utf-8")
@@ -79,7 +79,7 @@ def test_pause_waits_for_changed_work_and_respects_polite_policy(guides, monkeyp
 def test_jobs_are_real_and_thread_count_is_bounded(guides, monkeypatch):
     suite, svc, updates = guides
     for i in range(MAX_JOBS + 3):
-        (suite / "AI_HANDOFF" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
+        (suite / "docs" / "reference" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
     lock = threading.Lock()
     workers = set()
 
@@ -158,7 +158,7 @@ def test_pause_during_read_does_not_commit_and_resume_picks_up(guides, monkeypat
 def test_admitted_jobs_follow_the_slot_setting(guides, monkeypatch, slots):
     suite, svc, updates = guides
     for i in range(MAX_JOBS + 1):
-        (suite / "AI_HANDOFF" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
+        (suite / "docs" / "reference" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
     worker = GuideWorkers(suite, svc)
     worker.limit = slots
     started, finish = threading.Event(), threading.Event()

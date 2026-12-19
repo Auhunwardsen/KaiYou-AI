@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- The app is called KaiYou everywhere. The folder `nova-ai` is now `kaiyou-app`, the package `nova` is now `kaiyou`, and
+  settings variables start with `KAIYOU_`. Plugins that import `nova`, `NOVA_*` variables, saved settings, backups and
+  undo entries from older versions keep working. The database keeps its file name, `nova.db`, so a rollback can open it.
+  Update shortcuts that point into `nova-ai`.
+- One `docs` folder replaces `AI_HANDOFF`, `NEXT_STEPS.md` and `DEVELOPMENT_PLAN.md`. Old reports are in `docs/history`,
+  which KaiYou no longer indexes as facts about itself.
+
 - Added /sources for the previous answer. A real local model returned the synthetic reference code and the command reported its file name without exposing the path. Malformed tool calls are refused. The agent executor validates a batch before invoking any tool.
 - Skin Studio isolates 2D and 3D previews with startup fallback. On one 512 px synthetic document, a first frame took 12.06 ms locally and 276.05 ms in an isolated process. Median of six warm frames was 1.93 ms locally and 4.09 ms isolated. Pixels matched. This adds crash containment at a startup cost. Set NOVA_GEN_WORKER=inprocess to select local rendering.
 - Editor retries failed FFmpeg frame output once with one thread and preserves the previous result. A silent 320x180 FFmpeg frame survived a missing-input check.

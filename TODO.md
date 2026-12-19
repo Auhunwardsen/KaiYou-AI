@@ -10,7 +10,7 @@ Last checked against the code: 2026-12-19.
 
 - [x] Add on-demand /team review plans, a generation jobs panel and /sources for chat context.
 - [x] Keep timer and cover tests quiet. Check command inputs, package integrity, Windows behavior and Linux GUI tests in CI.
-- [ ] Complete T-09 preview isolation and fault testing. See [remaining work](AI_HANDOFF/REMAINING.md).
+- [ ] Complete T-09 preview isolation and fault testing. See [remaining work](docs/ROADMAP.md).
 
 ## Skin Studio
 
@@ -68,7 +68,7 @@ Measured hot spots first, then smaller ones.
 
 ## Desktop UI and polish
 
-Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
+Rules, current status and build order: `docs/reference/UI_RULES.md`.
 
 - [x] Shared shortcut helper (Cmd on macOS, Ctrl elsewhere), shortcuts in tooltips, platform dialog button order.
 - [x] Draggable splitters, saved pane widths, and pull a window back when its monitor is gone.

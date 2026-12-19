@@ -75,7 +75,7 @@
       "status": "in_progress",
       "owner": null,
       "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
-      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See AI_HANDOFF/REMAINING.md."
+      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md."
     }
   ],
   "roadmap": [

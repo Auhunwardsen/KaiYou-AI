@@ -6,7 +6,7 @@ Read ON_DEVICE.md, GPU_VIDEO.md, FL_VALIDATION.md and REGRESSION.md before the h
 
 ## Original automated results
 
-See [Windows verification](WINDOWS.md) for the updated build.
+See [Windows verification](../reference/WINDOWS.md) for the updated build.
 - 290 pytest tests pass, 2 skipped (`python3 -m pytest -q tests/` in `kaiyou-app/`).
 - GUI tests pass under a virtual display (needs tkinter; see file 05).
 - Fuzz run: 99 commands x 10 hostile inputs, 0 crashes (about 15 risky commands skipped: timer, update, clean, optimize, doctor, install, revert).

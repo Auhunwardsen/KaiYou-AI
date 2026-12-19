@@ -10,7 +10,7 @@ driven by easy slash commands. Runs locally via **Ollama** (no credits, no cloud
   Other packages (pypdf, python-docx, psutil) are optional and must degrade gracefully when missing.
 - Windows-first, but every module must import and run on macOS and Linux too (tests run on Linux, Python 3.13). Guard Windows-only calls (winreg, ctypes.windll, creationflags, powershell, .bat paths) and say politely when a feature is Windows-only.
 - No personal assumptions in code or defaults: the user profile (name, interests, tone) comes from first-run setup (`/setup`). Music and FL Studio features are optional.
-- Chat must never show a traceback or hang: every model failure gives a short message (see AI_HANDOFF/LOCAL_AGENT.md).
+- Chat must never show a traceback or hang: every model failure gives a short message (see docs/reference/LOCAL_AGENT.md).
 - Server binds **127.0.0.1:8765** only (privacy). Everything stays on the PC.
 - Idle footprint target: < 60 MB RAM, ~0% CPU. No polling loops faster than needed. Background work must be debounced/batched.
 - Never block the HTTP thread on slow work longer than necessary; use threads.

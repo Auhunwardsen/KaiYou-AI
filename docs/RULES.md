@@ -59,7 +59,8 @@ Set by the owner. They apply to the app, to KaiYou's own AI and to anyone workin
 
 - Work lands on `development`. `main` moves only when the owner says so, by fast-forward. Never force-push.
 - One branch per piece of work, merged and deleted when done. Unfinished work is committed and pushed, marked WIP.
-- **Save often:** commit and push after every finished step, so a session that ends early loses nothing.
+- **Save first:** commit and push after every finished step, even unfinished work on a `work-*` branch. The full rule
+  for every AI and helper is in [AGENTS.md](../AGENTS.md).
 - Use the repository's no-reply identity.
 
 Before merging to `main`: the full test suite and GUI tests pass, `python verify.py` passes after

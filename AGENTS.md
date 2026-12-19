@@ -26,8 +26,8 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
   `polite.py` game and load checks, `journal.py` undo, `safe_archive.py` ZIPs and downloads, `skins.py` and
   `skinstudio.py` Skin Studio.
 - `kaiyou-app/tests/` tests. `fl-companion/` separate FL Studio helper. `dev/` development tools, not part of the app.
-- Map of all modules: `dev/MODULE_MAP.md`. UI rules: `AI_HANDOFF/UI_RULES.md`. All rules with reasons:
-  `AI_HANDOFF/03_RULES_AND_DECISIONS.md`.
+- Map of all modules: `dev/MODULE_MAP.md`. UI rules: `docs/reference/UI_RULES.md`. All rules with reasons:
+  `docs/RULES.md`.
 
 ## Tests
 
@@ -40,19 +40,30 @@ Run from `kaiyou-app/`, headless so no windows open. Use targeted tests while wo
 
 On the owner's PC `python` is `../../test-runtime/python/python.exe`. New behaviour needs a test.
 
-## Git
+## Git: save first, always
 
-- Work on `development`. `main` only when the owner asks. Never force-push. Push only when asked.
-- Use the repo's configured no-reply identity; never put another email in a commit.
-- After changing files listed in `SHA256SUMS.txt`, update their hashes; `python verify.py` must pass.
+For every AI model, helper and person. Work that is not on GitHub does not count as saved.
+
+1. **Start:** `git fetch`, then `git pull --ff-only`. If you find uncommitted work, commit it to a `work-*` branch and
+   push it before anything else. Never discard it.
+2. **During:** commit and push after every finished step and before every long one. Do not wait until tokens or time
+   run low: a session can end without warning.
+3. **Unfinished work is fine.** Push it to your own `work-*` branch. Start the message with `WIP:` and say what is
+   done, what is broken and what is next. It does not need to pass tests.
+4. `development` only gets work that passes its tests. `main` only moves when the owner asks.
+5. Never force-push. Never commit passwords, tokens, personal data or model files: the repository is public.
+6. **Stop:** commit, push, and confirm with `git status -sb` that nothing is ahead or uncommitted.
+
+Use the repo's configured no-reply identity. Run `python dev/update_manifest.py` before a commit that goes to
+`development`; `python verify.py` must pass.
 
 ## Handoff between AIs
 
 Any AI can run out of tokens without warning, so keep this in sync. On the owner's PC:
 
-1. Start by running `python dev/handoff.py` and reading `dev/LIVE_HANDOFF.md`: who is doing what, the state of both
+1. Start by running `python dev/handoff.py` and reading `dev/LIVE_HANDOFF.md` (this PC only, not in Git): who is doing what, the state of both
    working copies, what is next and the latest notes.
-2. Before a long step and when you stop, run `python dev/handoff.py --note "<you>: done ..., not finished ..., next ..."`.
+2. Put what the next AI needs in the pushed commit message too, so it works from any PC. When you stop, run `python dev/handoff.py --note "<you>: done ..., not finished ..., next ..."`.
 3. Never discard uncommitted work you find. It belongs to whoever was interrupted.
 
 ## Local team
@@ -63,5 +74,5 @@ working copy (not in Git) for what they did. Lines marked "Manager" or "Second o
 
 ## What is next
 
-`dev/task_ledger.json` has the task order and current resume_task, `TODO.md` the backlog,
-`NEXT_STEPS.md` the plan. Update them when a task is done, with evidence.
+`docs/README.md` says where everything is. `docs/ROADMAP.md` has the order, `docs/FEATURES.md` what was asked for and its
+status, `TODO.md` small items and `dev/task_ledger.json` task state. Update them when a task is done, with evidence.

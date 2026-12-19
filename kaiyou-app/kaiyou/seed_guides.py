@@ -6,8 +6,8 @@ from kaiyou import absorb
 def main():
     suite = Path(__file__).resolve().parents[2]
     docs = [suite / "START HERE.md", suite / "kaiyou-app" / "README.md",
-            suite / "fl-companion" / "README.md", suite / "AI_HANDOFF" / "GPU_VIDEO.md",
-            suite / "AI_HANDOFF" / "ON_DEVICE.md"]
+            suite / "fl-companion" / "README.md", suite / "docs" / "reference" / "GPU_VIDEO.md",
+            suite / "docs" / "reference" / "ON_DEVICE.md"]
     docs.extend(sorted((suite / "kaiyou-app" / "docs").glob("*.md")))
     Path(absorb.root()).mkdir(parents=True, exist_ok=True)
     memory = absorb._memory()

@@ -10,7 +10,7 @@
 
 ## Verified baseline
 
-The full test suite passed on Linux with Python 3.12 in an isolated environment: **644 passed, 11 skipped**. The extracted source manifest verified 296 files, and the core runtime dependencies imported successfully. See [BASELINE.md](BASELINE.md) for the exact command and limitations.
+The full test suite passed on Linux with Python 3.12 in an isolated environment: **644 passed, 11 skipped**. The extracted source manifest verified 296 files, and the core runtime dependencies imported successfully. See [BASELINE.md](BASELINE_1_5.md) for the exact command and limitations.
 
 This is a source/test baseline, not a Windows portable release or real-device validation. GPU pipelines, Ollama inference, FL Studio, and Windows installers/watchers still require their documented platform-specific checks.
 
@@ -18,6 +18,6 @@ This is a source/test baseline, not a Windows portable release or real-device va
 
 The structure-only runtime-agent scaffold is in `kaiyou-app/kaiyou/agent_runtime/`, with its scope and intended implementation order in `kaiyou-app/docs/AGENT_RUNTIME.md`. A task plan can record user-added roles and requested resource ceilings, but this adds no task execution, model pooling, dynamic workers, or autonomy. Its three focused contract tests pass. `T-04` is in progress for architecture and contract work; the functional supervisor and delegation (`T-05`) remain queued. Preserve response time by treating requested parallelism as an upper bound and prioritizing foreground responsiveness.
 
-`T-02` is done: see [MODULE_MAP.md](MODULE_MAP.md). Continue with `T-06`, the capability registry. Checkpoint 1 is the development-branch source-baseline commit. The capability registry and shared application infrastructure (`T-06` and `T-07`) remain queued.
+`T-02` is done: see [MODULE_MAP.md](../../dev/MODULE_MAP.md). Continue with `T-06`, the capability registry. Checkpoint 1 is the development-branch source-baseline commit. The capability registry and shared application infrastructure (`T-06` and `T-07`) remain queued.
 
-Use the [task ledger](task_ledger.json) as the current status record and the [master plan](../DEVELOPMENT_PLAN.md) as the roadmap. The 1.5.2 statements and agent assignments in the original handoff are historical, user-reported context only.
+Use the [task ledger](../../dev/task_ledger.json) as the current status record and the [master plan](../reference/MASTER_PLAN.md) as the roadmap. The 1.5.2 statements and agent assignments in the original handoff are historical, user-reported context only.
