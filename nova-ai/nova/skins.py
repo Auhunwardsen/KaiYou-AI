@@ -34,6 +34,7 @@ import threading
 import time
 
 from nova import config
+from nova.replies import reply as _r
 
 try:
     from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps
@@ -117,12 +118,6 @@ GUIDE = """How to get it into CS2
 8. Preview every wear level and seed in Workshop Tools (the wear view here is only approximate), then submit
    through the Workshop from the item editor.
 Valve requires that you own the rights to your art: use original designs only - no copyrighted logos, brands or characters."""
-
-
-def _r(t, **kw):
-    d = {"text": t, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
-    return d
 
 
 def _need_pil():

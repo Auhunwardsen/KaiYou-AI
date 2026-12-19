@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 
 IS_WIN = sys.platform == "win32"
 from nova import config
+from nova.replies import reply as _r
 
 
 def _data():
@@ -31,12 +32,6 @@ COMMANDS = {
 DEFAULT_SETS = {
     "studio": ["fl", os.path.join(os.path.expanduser("~"), "Documents", "FL Companion", "Exports")],
 }
-
-
-def _r(t, **kw):
-    d = {"text": t, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
-    return d
 
 
 def _jload(name, default):

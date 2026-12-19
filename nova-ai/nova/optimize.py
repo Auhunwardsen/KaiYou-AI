@@ -17,6 +17,8 @@ import shutil
 import subprocess
 import sys
 
+from nova.replies import reply as _r
+
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 
@@ -593,10 +595,6 @@ def chrome_check(args, confirm):
         return _r(f"Cleared about {freed / 1e9:.2f} GB of browser cache.")
     lines.append("Clear caches with `/optimize chrome clear` (browser must be closed).")
     return _r("\n".join(lines))
-
-
-def _r(text):
-    return {"text": text, "needs_confirm": False, "confirm_cmd": None}
 
 
 # --------------------------------------------------------------- maintenance watchdog (runs when idle)

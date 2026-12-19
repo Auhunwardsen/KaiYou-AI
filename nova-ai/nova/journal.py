@@ -17,6 +17,8 @@ import sys
 import threading
 import time
 
+from nova.replies import reply as _r
+
 _LOCK = threading.Lock()
 IS_WIN = sys.platform == "win32"
 
@@ -184,7 +186,3 @@ def run(name, args=""):
     except Exception as e:
         return _r(f"Journal error: {e}")
     return _r(f"Unknown command /{name}")
-
-
-def _r(t):
-    return {"text": t, "needs_confirm": False, "confirm_cmd": None}
