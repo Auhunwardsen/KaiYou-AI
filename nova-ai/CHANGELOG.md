@@ -1,6 +1,9 @@
 # KaiYou changelog
 
 ## 1.3.1 candidate (Dec 18, 2026)
+**Self-repair and self-build**
+- KaiYou fixes errors it hits, builds goals you queue with `/selfbuild <goal>` and improves its weakest command. All of this happens in a testing version, a private copy of the app. The test suite must pass before anything is offered. `/selfrepair show`, `try` and `apply <id> yes` let you review, try and apply it. Applying is backed up, checked at start, rolled back automatically on failure and undone with `/revert`. Every attempt is saved as a lesson.
+
 **Local agent, inner prompt, tools**
 - `/model setup`: picks a tool-calling model for your GPU (qwen3.5:9b with a 32K context on 10 GB cards) and saves one shared `-agent` variant for KaiYou, OpenCode and AnythingLLM. `/model keepalive yes` and `/model opencode yes` are revertible. New-install defaults are qwen3.5:9b and qwen3.5:4b.
 - `/prompt`: your Core rules plus KaiYou's own Self notes, which update once a day from what it learns. Every version is kept, and `/prompt revert` undoes changes.

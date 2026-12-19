@@ -40,6 +40,8 @@ In Chat type `/teach response style = concise with examples`. Repeat the same na
 
 Your standing instructions live in the inner prompt. `/prompt` shows them, `/prompt edit` opens the file and `/prompt add <rule>` appends a rule. KaiYou keeps its own Self notes there as it learns, and `/prompt revert` undoes any change. To set up the local model, type `/model setup` (preview) and then `/model setup yes`. See [local agent setup](AI_HANDOFF/LOCAL_AGENT.md) for OpenCode and AnythingLLM.
 
+KaiYou also improves its own code. `/selfbuild <goal>` asks it to add or change something in itself, and while the PC is idle it fixes errors it has hit. Every change is built and tested in a separate testing version first. `/selfrepair` lists candidates, `/selfrepair try <id>` opens the testing version and `/selfrepair apply <id> yes` applies it to the main app. `/revert` undoes it. See [self-repair](AI_HANDOFF/SELF_REPAIR.md).
+
 ![Project monitor](Screenshots/KaiYou%20-%20Hub%20projects.png)
 
 ![Weapon studio](Screenshots/KaiYou%20-%20Weapon%20Studio.png)

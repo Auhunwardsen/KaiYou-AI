@@ -44,6 +44,8 @@ DEFAULTS = {
     "agent_tools": True,         # let tool-capable models call KaiYou's read-only tools while answering (agent_tools.py)
     "inner_prompt_self": True,   # KaiYou keeps the "Self notes" part of data/inner_prompt.md up to date (inner_prompt.py)
     "polite_unload": True,       # free the chat model's VRAM when a game or FL Studio runs while KaiYou is idle
+    "self_repair": True,         # when idle, fix/improve KaiYou's own code in a testing version (applied only on "yes")
+    "self_build_ideas": True,    # also try one improvement for the command that fails or is slowest most often
 }
 
 # Types used to validate partial updates coming from the GUI / API.
@@ -55,6 +57,7 @@ _TYPES = {
     "web_share_percent": float, "link_mbps": float, "web_topics": list, "web_sources": list,
     "gui": dict, "create": dict, "video_encoder": str,
     "agent_tools": bool, "inner_prompt_self": bool, "polite_unload": bool,
+    "self_repair": bool, "self_build_ideas": bool,
 }
 
 SUBDIRS = ("data", "uploads", "decompiled", "exports", "plugins")

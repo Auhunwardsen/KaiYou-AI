@@ -95,6 +95,21 @@ def _revert_one(e):
         flags = 0x08000000 if IS_WIN else 0
         subprocess.run(u["cmd"], capture_output=True, timeout=30, creationflags=flags)
         return "restored"
+    if t == "restore_files":  # self-repair: put the backed-up files back, set aside files it created
+        back = 0
+        for backup, target in u.get("pairs", []):
+            if os.path.exists(backup):
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                shutil.copy2(backup, target)
+                back += 1
+        moved = 0
+        for target in u.get("created", []):
+            if os.path.exists(target):
+                dest = os.path.join(u.get("quarantine") or os.path.dirname(target), os.path.basename(target))
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.move(target, dest)
+                moved += 1
+        return f"restored {back} file(s)" + (f", set aside {moved} new file(s)" if moved else "") + "; restart KaiYou"
     if t == "appx":
         return "reinstall from the Microsoft Store: " + ", ".join(u.get("names", []))
     return "nothing to undo"

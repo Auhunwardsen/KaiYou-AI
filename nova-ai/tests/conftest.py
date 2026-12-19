@@ -23,3 +23,40 @@ def _isolate_env():
     if _polite is not None:
         _polite._cache.clear()
         _polite._cache.update(cache)
+
+
+_GUI_MARKERS = ("tkinter", "Tk(", "NovaWindow", "live_center", "embedded_tool", "from nova import hub", "nova.hub",
+                "nova.gui", "from nova import gui")
+
+
+def _opens_windows(item, cache):
+    """True when the test function (or a module whose every test is GUI, like test_gui.py) opens windows."""
+    import inspect
+    path = str(item.fspath)
+    if path not in cache:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                cache[path] = f.read()
+        except OSError:
+            cache[path] = ""
+    name = _os.path.basename(path)
+    if name in ("test_gui.py", "test_center.py", "test_hub.py"):
+        return any(m in cache[path] for m in _GUI_MARKERS)
+    fn = getattr(item, "function", None)
+    try:
+        src = inspect.getsource(fn) if fn is not None else ""
+    except (OSError, TypeError):
+        src = ""
+    return any(m in src for m in _GUI_MARKERS)
+
+
+def pytest_collection_modifyitems(config, items):
+    """KAIYOU_HEADLESS_TESTS=1 (used by self-repair background runs): skip tests that open windows,
+    so testing never steals focus from whatever the user is doing."""
+    if _os.environ.get("KAIYOU_HEADLESS_TESTS") != "1":
+        return
+    cache = {}
+    skip = _pytest.mark.skip(reason="headless run: test opens windows")
+    for item in items:
+        if _opens_windows(item, cache):
+            item.add_marker(skip)

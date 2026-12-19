@@ -1,0 +1,162 @@
+import json
+import os
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+from nova import commands, journal, selfrepair
+
+BUGGY = "def half(x):\n    return x * 2\n"
+TEST = "from nova.mathx import half\n\n\ndef test_half():\n    assert half(8) == 4\n"
+
+
+class Cfg(dict):
+    def get(self, key, default=None):
+        return super().get(key, default)
+
+    def update(self, part):
+        dict.update(self, part)
+
+
+class FakeLLM:
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.prompts = []
+
+    def chat(self, messages, **kw):
+        self.prompts.append(messages[-1]["content"])
+        return json.dumps(self.replies.pop(0) if self.replies else {"summary": "", "edits": []})
+
+    def is_up(self, max_age=0):
+        return True
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    home, root = tmp_path / "home", tmp_path / "app"
+    (home / "data").mkdir(parents=True)
+    (root / "nova").mkdir(parents=True)
+    (root / "tests").mkdir()
+    (root / "nova" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "nova" / "mathx.py").write_text(BUGGY, encoding="utf-8")
+    (root / "tests" / "test_mathx.py").write_text(TEST, encoding="utf-8")
+    monkeypatch.setenv("NOVA_HOME", str(home))
+    monkeypatch.setattr(selfrepair, "APP_ROOT", str(root))
+    log = (f"2026-12-18 10:00:00,000 ERROR MainThread: command failed\nTraceback (most recent call last):\n"
+           f'  File "{root / "nova" / "mathx.py"}", line 2, in half\nAssertionError: half(8) gave 16\n')
+    (home / "data" / "nova.log").write_text(log, encoding="utf-8")
+    return root
+
+
+def ctx_with(llm):
+    return SimpleNamespace(llm=llm, brain=Mock(), store=Mock(), cfg=Cfg(self_repair=True))
+
+
+FIX = {"summary": "half divides by two", "edits": [{"file": "nova/mathx.py", "old": "return x * 2", "new": "return x / 2"}]}
+
+
+def test_collect_errors_dedupes_and_skips_protected(app):
+    errs = selfrepair.collect_errors()
+    assert len(errs) == 1 and errs[0]["signature"] == "AssertionError at nova/mathx.py:half"
+    assert selfrepair._rel("C:/x/nova/engines/blackhole/core.py") is None
+    assert selfrepair._rel("C:/x/nova/journal.py") is None
+    data = selfrepair.load_index()
+    data["seen"].append(errs[0]["signature"])
+    selfrepair.save_index(data)
+    assert selfrepair.collect_errors() == []
+
+
+def test_apply_edits_guards(app, tmp_path):
+    stage = selfrepair.make_stage("t1")
+    changed, problems = selfrepair.apply_edits(stage, [
+        {"file": "nova/journal.py", "old": "", "new": "x = 1"},
+        {"file": "../evil.py", "old": "", "new": "x = 1"},
+        {"file": "nova/mathx.py", "old": "missing", "new": "x"},
+        {"file": "nova/mathx.py", "old": "return x * 2", "new": "return ("},
+        {"file": "nova/mathx.py", "old": "return x * 2", "new": "import subprocess\n    subprocess.run('x')\n    return x"},
+    ])
+    assert changed == [] and len(problems) == 5
+    assert (app / "nova" / "mathx.py").read_text(encoding="utf-8") == BUGGY  # main app untouched
+
+
+def test_repair_cycle_tests_in_testing_version_then_apply_and_revert(app):
+    ctx = ctx_with(FakeLLM([FIX]))
+    out = selfrepair.run_cycle(ctx)
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "ready", (out, rec)
+    assert rec["kind"] == "repair" and rec["files"] == ["nova/mathx.py"]
+    assert (app / "nova" / "mathx.py").read_text(encoding="utf-8") == BUGGY  # still untouched before approval
+    assert "x / 2" in selfrepair.diff(rec["id"])
+    assert "mathx.py:half" in ctx.brain.add_item.call_args.args[1]  # lesson saved either way
+    ctx.store.add_alert.assert_called_once()
+
+    ok, msg = selfrepair.apply(rec["id"], validate=lambda: (True, "ok"))
+    assert ok, msg
+    assert "x / 2" in (app / "nova" / "mathx.py").read_text(encoding="utf-8")
+    assert selfrepair.get(rec["id"])["state"] == "applied"
+    journal.revert("last")
+    assert (app / "nova" / "mathx.py").read_text(encoding="utf-8") == BUGGY
+
+
+def test_bad_candidate_fails_and_failed_start_rolls_back(app):
+    wrong = {"summary": "wrong", "edits": [{"file": "nova/mathx.py", "old": "return x * 2", "new": "return x * 3"}]}
+    ctx = ctx_with(FakeLLM([wrong]))
+    selfrepair.run_cycle(ctx)
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "failed"
+    ok, _ = selfrepair.apply(rec["id"])
+    assert not ok
+
+    selfrepair.queue_goal("make half correct")
+    ctx2 = ctx_with(FakeLLM([FIX]))
+    selfrepair.run_cycle(ctx2)
+    rec2 = selfrepair.load_index()["attempts"][-1]
+    assert rec2["kind"] == "build" and rec2["state"] == "ready"
+    ok, msg = selfrepair.apply(rec2["id"], validate=lambda: (False, "import error"))
+    assert not ok and "rolled it back" in msg
+    assert (app / "nova" / "mathx.py").read_text(encoding="utf-8") == BUGGY
+
+
+def test_conflict_when_main_changed(app):
+    ctx = ctx_with(FakeLLM([FIX]))
+    selfrepair.run_cycle(ctx)
+    rec = selfrepair.load_index()["attempts"][-1]
+    (app / "nova" / "mathx.py").write_text(BUGGY + "# edited by hand\n", encoding="utf-8")
+    ok, msg = selfrepair.apply(rec["id"], validate=lambda: (True, ""))
+    assert not ok and "changed in the main app" in msg
+
+
+def test_judge():
+    assert selfrepair.judge({"ok": True, "failed": []}, {"ok": True, "failed": []})[0]
+    assert not selfrepair.judge({"ok": True, "failed": []}, {"ok": False, "failed": ["t::a"], "summary": ""})[0]
+    assert not selfrepair.judge({"ok": False, "failed": ["t::a"]}, {"ok": False, "failed": ["t::a"], "summary": ""})[0]
+    assert selfrepair.judge({"ok": False, "failed": ["t::a", "t::b"]}, {"ok": False, "failed": ["t::b"], "summary": ""})[0]
+    assert not selfrepair.judge({"ok": False, "failed": ["t::a"]}, {"ok": False, "failed": ["t::a", "t::b"], "summary": ""})[0]
+
+
+def test_try_version_uses_own_port_and_no_self_repair(app, monkeypatch):
+    ctx = ctx_with(FakeLLM([FIX]))
+    selfrepair.run_cycle(ctx)
+    rec = selfrepair.load_index()["attempts"][-1]
+    popen = Mock()
+    monkeypatch.setattr(selfrepair.subprocess, "Popen", popen)
+    home = selfrepair.try_version(rec["id"])
+    cfg = json.load(open(os.path.join(home, "data", "config.json"), encoding="utf-8"))
+    assert cfg["port"] == 8775 and cfg["self_repair"] is False
+    assert popen.call_args.kwargs["env"]["NOVA_HOME"] == home
+
+
+def test_commands_registered():
+    assert "selfrepair" in commands.REGISTRY and "selfbuild" in commands.REGISTRY
+
+
+def test_retry_sees_test_failure_and_corrects_itself(app):
+    wrong = {"summary": "first try", "edits": [{"file": "nova/mathx.py", "old": "return x * 2", "new": "return x * 3"}]}
+    right = {"summary": "divide instead", "edits": [{"file": "nova/mathx.py", "old": "return x * 3", "new": "return x / 2"}]}
+    llm = FakeLLM([wrong, right])
+    selfrepair.run_cycle(ctx_with(llm))
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "ready" and rec["retries"] == 1
+    assert "test_half" in llm.prompts[1] and "return x * 3" in llm.prompts[1]
+    assert "x / 2" in selfrepair.diff(rec["id"])

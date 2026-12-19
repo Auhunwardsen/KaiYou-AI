@@ -29,12 +29,12 @@ log = logging.getLogger("nova")
 START_TIME = time.time()
 
 BUILTIN_MODULES = ["nova.pctools", "nova.optimize", "nova.journal", "nova.powertools", "nova.music", "nova.daily",
-                   "nova.labs", "nova.export_presets", "nova.skins", "nova.create", "nova.model3d", "nova.videogen", "nova.learn", "nova.craft", "nova.absorb", "nova.webmind", "nova.evolve"]
+                   "nova.labs", "nova.export_presets", "nova.skins", "nova.create", "nova.model3d", "nova.videogen", "nova.learn", "nova.craft", "nova.absorb", "nova.webmind", "nova.evolve", "nova.selfrepair"]
 RAW_FOLLOWUP = {"research", "web", "price", "learnweb"}  # modules that send a complete, source-grounded prompt
 ALWAYS_ON = {"nova.optimize", "nova.journal", "nova.evolve"}  # safety + maintenance can't be switched off
 _DEFAULT_GROUPS = {"nova.pctools": "PC", "nova.optimize": "PC", "nova.journal": "PC", "nova.powertools": "Power tools",
                    "nova.music": "Music", "nova.daily": "Daily", "nova.labs": "Labs",
-                   "nova.webmind": "Self", "nova.evolve": "Self", "nova.absorb": "Self", "nova.craft": "Media", "nova.export_presets": "Media", "nova.skins": "Media", "nova.create": "Create", "nova.model3d": "Media", "nova.videogen": "Media", "nova.learn": "Self"}
+                   "nova.webmind": "Self", "nova.evolve": "Self", "nova.absorb": "Self", "nova.craft": "Media", "nova.export_presets": "Media", "nova.skins": "Media", "nova.create": "Create", "nova.model3d": "Media", "nova.videogen": "Media", "nova.learn": "Self", "nova.selfrepair": "Self"}
 
 
 class Ctx(PluginContext):
@@ -1260,3 +1260,8 @@ try:
     _evolve.register(command)
 except Exception:  # never let an optional module break the core
     log.exception("evolve commands failed to register")
+try:
+    from . import selfrepair as _selfrepair
+    _selfrepair.register(command)
+except Exception:
+    log.exception("self-repair commands failed to register")

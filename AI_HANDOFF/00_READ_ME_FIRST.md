@@ -24,6 +24,7 @@ Full list with reasons: `03_RULES_AND_DECISIONS.md`.
 ## Files in this handoff
 | File | What it covers |
 |---|---|
+| `SELF_REPAIR.md` | Self-repair and self-build loop: testing version, judge rules, apply and revert |
 | `LOCAL_AGENT.md` | Model setup (qwen3.5, 32K context), inner prompt, tool calling, latest performance pass |
 | `01_ARCHITECTURE.md` | Layers, how a command runs, module map, with diagrams |
 | `02_STATUS_AND_TODO.md` | Done, untested, not done, and ideas |
