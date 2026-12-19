@@ -8,6 +8,9 @@
   Update shortcuts that point into `nova-ai`.
 - Closing KaiYou now stops the Ollama server if KaiYou started it and no other program has a model loaded. Before, that
   server kept running. Generation workers, encoders, decompilers and self-test runs are stopped too (`owned.py`).
+- If KaiYou crashes or is ended by force, its helper processes end too. An Ollama server it had started is recognized at
+  the next start and stopped on the next normal close.
+- Fixed the tray icon being removed twice when the Hub closes.
 - Answers mark what they use as you, file, learned or web, in that order of trust, and web pages no longer take the place
   of your own files. `/sources` shows the level. When you ask about your own information and nothing is saved, KaiYou is
   told to say so instead of guessing.

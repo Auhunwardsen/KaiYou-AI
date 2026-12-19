@@ -8,15 +8,15 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 
 | Feature | Status | What is left |
 | --- | --- | --- |
-| One app for everything, with icons that open each tool | Built | Test the icon actions |
+| One app for everything, with icons that open each tool | Built | |
 | Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
 | Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
 | Light and dark theme, text size, accent colors | Built | |
-| Menu bar built from the command registry | Partial | Works in the Hub; needs tests. Alternative on `work-menu` |
-| Tray icon | Partial | Works on Windows; needs tests |
+| Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |
+| Tray icon | Partial | Tested, Windows only |
 | Collapsible right-hand panel | Missing | |
-| Closing stops everything KaiYou started | Built | Cleanup after a crash or forced end |
+| Closing, or crashing, stops everything KaiYou started | Built | Tried with stand-in processes, not a real Ollama. Not tried on macOS |
 | Works on any GPU or none | Built | Real AMD and Intel checks |
 
 ## Brain

@@ -136,7 +136,6 @@ def test_closing_the_hub_removes_the_icon_and_stops_polling(window_hooks, tray_c
     window_hooks.assert_called_once_with(env.windows)
 
 
-@pytest.mark.xfail(strict=True, reason="hub_desktop.py Windows.close() keeps the closed icon in self.icon")
 def test_close_clears_the_icon_reference(window_hooks, tray_class):
     tray_class.return_value = Mock(name="icon")
     env = make_windows()

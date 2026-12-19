@@ -68,6 +68,7 @@ class Windows:
         self.root.after_cancel(self.job)
         if self.icon:
             self.icon.close()
+            self.icon = None
         KaiYouWindow._win_cleanup(self)
 
 

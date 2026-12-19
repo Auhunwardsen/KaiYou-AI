@@ -16,7 +16,8 @@ PARENT = [sys.executable, "-c", "import subprocess, sys, time\n"
 
 
 @pytest.fixture(autouse=True)
-def clean(monkeypatch):
+def clean(monkeypatch, tmp_path):
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))  # start_ollama writes a small file there
     monkeypatch.setattr(owned, "_procs", [])
     monkeypatch.setattr(owned, "_ollama", [])
     yield
