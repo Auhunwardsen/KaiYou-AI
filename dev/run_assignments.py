@@ -46,6 +46,9 @@ def opencode():
     exe = os.path.join(os.path.dirname(found), "node_modules", "@opencode", "cli", "bin", "opencode.exe")
     return exe if os.path.isfile(exe) else found
 
+TRY_LIMIT = 6  # helpers in one try: a lead that needs more is going in circles
+ENOUGH = ("took too long", "used too many helpers")  # ends a try, not the run: what was written is still tested
+
 
 def limit_text():
     return f"reached the limit of {GUARD.limit} helpers" + (f" ({GUARD.why})" if GUARD.why else "")
@@ -98,7 +101,7 @@ def ask(tree, prompt, run, where, minutes, agent="lead", said=None):
     lines = queue.Queue()
     reader = threading.Thread(target=lambda: [lines.put(x) for x in proc.stdout], daemon=True)
     reader.start()
-    end = time.time() + minutes * 60
+    end, before = time.time() + minutes * 60, run.helpers
     try:
         while reader.is_alive() or not lines.empty():
             limit = None
@@ -109,7 +112,7 @@ def ask(tree, prompt, run, where, minutes, agent="lead", said=None):
                     said.append(str((event.get("part") or {}).get("text") or ""))
                 if words and event["part"]["tool"] == "subagent" and not words[1]:
                     run.helpers += 1
-                    limit = limit_text() if run.helpers > GUARD.limit else None
+                    limit = limit_text() if run.helpers > GUARD.limit else ENOUGH[1] if run.helpers - before > TRY_LIMIT else None
                 if words:
                     run.data["steps"].append({"text": words[0], "state": "failed" if words[1] else "done",
                                               "started": time.time(), "ended": time.time()})
@@ -142,7 +145,7 @@ def work(tree, task, run, where):
         files = changed(tree)
         git(tree, "add", "-N", ".")
         text = git(tree, "diff")
-        if why and why != "took too long":
+        if why and why not in ENOUGH:
             return "stopped", why, text
         extra = [f for f in files if not may_change(task, f)]
         if extra:

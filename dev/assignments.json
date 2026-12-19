@@ -1,5 +1,5 @@
 {
- "about": "Small tasks for the local model, run by run_assignments.py. 'check' is never shown to the model.",
+ "about": "Small tasks for the local team, run by run_assignments.py. 'check' is never shown to the team; after review it becomes the permanent test.",
  "tasks": [
   {
    "id": "creations-dir",
@@ -39,14 +39,13 @@
    "id": "battery",
    "title": "Pause on battery on macOS and Linux too",
    "files": [
-    "nova-ai/nova/polite.py",
-    "nova-ai/tests/test_polite_game.py"
+    "nova-ai/nova/polite.py"
    ],
    "tests": [
     "tests/test_polite_game.py",
     "tests/test_polite_gpu.py"
    ],
-   "prompt": "In nova-ai/nova/polite.py the function on_battery() returns False on every system except Windows. Keep the Windows part exactly as it is. For other systems use psutil: import psutil inside a try block, call psutil.sensors_battery(), and return True only when the result is not None and its power_plugged is False. Return False when psutil is missing, the function does not exist, or anything raises. Add one test to nova-ai/tests/test_polite_game.py that sets polite.IS_WIN to False with monkeypatch and replaces psutil.sensors_battery (use raising=False) to check: plugged in, on battery, and None.",
+   "prompt": "In nova-ai/nova/polite.py the function on_battery() returns False on every system except Windows. Keep the Windows part exactly as it is. For other systems use psutil: import psutil inside a try block, call psutil.sensors_battery(), and return True only when the result is not None and its power_plugged is False. Return False when psutil is missing, the function does not exist, or anything raises. Do not write a test: the project has its own for this.",
    "check": [
     "import types, psutil",
     "from nova import polite",
@@ -96,13 +95,12 @@
    "id": "valve-list",
    "title": "Read the weapon list from the archive only when it changed",
    "files": [
-    "nova-ai/nova/valve_models.py",
-    "nova-ai/tests/test_valve_models.py"
+    "nova-ai/nova/valve_models.py"
    ],
    "tests": [
     "tests/test_valve_models.py"
    ],
-   "prompt": "In nova-ai/nova/valve_models.py the function _read_cache(path) opens and checks the ZIP on every call. Add a helper `@lru_cache(maxsize=2) def _labels(path_text, modified_ns, size)` that opens ZipFile(path_text) and returns the {slug: label} dictionary exactly as today, and make _read_cache call it with str(path), stat.st_mtime_ns and stat.st_size from one path.stat() call. _read_cache must return a new dict each time (dict(...)) so callers cannot change the cached one. Keep the size limit check and the except clause that returns {}. lru_cache is already imported. Add one test that calls _read_cache twice and checks that ZipFile was opened once.",
+   "prompt": "In nova-ai/nova/valve_models.py the function _read_cache(path) opens and checks the ZIP on every call. Add a helper `@lru_cache(maxsize=2) def _labels(path_text, modified_ns, size)` that opens ZipFile(path_text) and returns the {slug: label} dictionary exactly as today, and make _read_cache call it with str(path), stat.st_mtime_ns and stat.st_size from one path.stat() call. _read_cache must return a new dict each time (dict(...)) so callers cannot change the cached one. Keep the size limit check and the except clause that returns {}. lru_cache is already imported. Do not write a test: the project has its own for this.",
    "check": [
     "import zipfile",
     "from nova import valve_models as v",
@@ -124,13 +122,12 @@
    "id": "hash-cache",
    "title": "Self-repair: hash a source file again only when it changed",
    "files": [
-    "nova-ai/nova/selfrepair.py",
-    "nova-ai/tests/test_selfrepair.py"
+    "nova-ai/nova/selfrepair.py"
    ],
    "tests": [
     "tests/test_selfrepair.py"
    ],
-   "prompt": "In nova-ai/nova/selfrepair.py the function tree_hash(base) calls _sha(p) for every .py file each time. Add a module-level dictionary _SHA_CACHE = {} and a helper _cached_sha(path) that calls os.stat(path), uses (st_mtime_ns, st_size) as the stamp, returns the stored hash when the stamp for that path is unchanged, and otherwise calls _sha(path) and stores it. When os.stat raises OSError return None. Use _cached_sha only inside tree_hash; leave every other use of _sha as it is. Add one test that checks tree_hash changes after a file changes.",
+   "prompt": "In nova-ai/nova/selfrepair.py the function tree_hash(base) calls _sha(p) for every .py file each time. Add a module-level dictionary _SHA_CACHE = {} and a helper _cached_sha(path) that calls os.stat(path), uses (st_mtime_ns, st_size) as the stamp, returns the stored hash when the stamp for that path is unchanged, and otherwise calls _sha(path) and stores it. When os.stat raises OSError return None. Use _cached_sha only inside tree_hash; leave every other use of _sha as it is. Do not write a test: the project has its own for this.",
    "check": [
     "import os",
     "from nova import selfrepair as s",
@@ -146,13 +143,12 @@
    "id": "valve-build",
    "title": "Check the Workshop archive once per version in build()",
    "files": [
-    "nova-ai/nova/valve_models.py",
-    "nova-ai/tests/test_valve_models.py"
+    "nova-ai/nova/valve_models.py"
    ],
    "tests": [
     "tests/test_valve_models.py"
    ],
-   "prompt": "In nova-ai/nova/valve_models.py the function build(slug) opens the ZIP on every call only to check it with `_models(archive)[slug]`. Add this helper directly above build: `@lru_cache(maxsize=8)` on `def _check_member(path_text, modified_ns, changed_ns, size, slug)`. It opens ZipFile(path_text) and runs `_models(archive)[slug]` and returns nothing. In build replace the `with ZipFile(path) as archive:` block (two lines) with `_check_member(str(path), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, slug)`. Keep the size limit check, the comment above it, the call to _build_cached and the returned dictionary exactly as they are. A wrong slug must still raise KeyError. Add one test to nova-ai/tests/test_valve_models.py that builds twice and checks that ZipFile was not opened the second time.",
+   "prompt": "In nova-ai/nova/valve_models.py the function build(slug) opens the ZIP on every call only to check it with `_models(archive)[slug]`. Add this helper directly above build: `@lru_cache(maxsize=8)` on `def _check_member(path_text, modified_ns, changed_ns, size, slug)`. It opens ZipFile(path_text) and runs `_models(archive)[slug]` and returns nothing. In build replace the `with ZipFile(path) as archive:` block (two lines) with `_check_member(str(path), stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size, slug)`. Keep the size limit check, the comment above it, the call to _build_cached and the returned dictionary exactly as they are. A wrong slug must still raise KeyError. Do not write a test: the project has its own for this.",
    "check": [
     "import zipfile",
     "import pytest",
@@ -181,13 +177,12 @@
    "id": "islands-pts",
    "title": "Convert each UV point once in islands_mask",
    "files": [
-    "nova-ai/nova/skins.py",
-    "nova-ai/tests/test_skins.py"
+    "nova-ai/nova/skins.py"
    ],
    "tests": [
     "tests/test_skins.py"
    ],
-   "prompt": "In nova-ai/nova/skins.py the function islands_mask(mesh, w, h) calls _uvxy three times for every triangle. Replace the line `vt = mesh[\"vt\"]` with `pts = [_uvxy(p, w, h) for p in mesh[\"vt\"]]`. In the loop, change the d.polygon call to use `[pts[t[3]], pts[t[4]], pts[t[5]]]`. Keep the check that skips triangles with a negative t[3], t[4] or t[5]. The returned image must stay exactly the same. Add one method to class SkinEngineTests in nova-ai/tests/test_skins.py. It replaces S._uvxy with a counting wrapper, calls islands_mask, restores S._uvxy in a finally block, and checks that the number of calls is at most len(mesh[\"vt\"]).",
+   "prompt": "In nova-ai/nova/skins.py the function islands_mask(mesh, w, h) calls _uvxy three times for every triangle. Replace the line `vt = mesh[\"vt\"]` with `pts = [_uvxy(p, w, h) for p in mesh[\"vt\"]]`. In the loop, change the d.polygon call to use `[pts[t[3]], pts[t[4]], pts[t[5]]]`. Keep the check that skips triangles with a negative t[3], t[4] or t[5]. The returned image must stay exactly the same. Do not write a test: the project has its own for this.",
    "check": [
     "from PIL import Image, ImageDraw",
     "from nova import skins",
@@ -219,13 +214,12 @@
    "id": "uv-wire-pts",
    "title": "Convert each UV point once in uv_wire",
    "files": [
-    "nova-ai/nova/skins.py",
-    "nova-ai/tests/test_skins.py"
+    "nova-ai/nova/skins.py"
    ],
    "tests": [
     "tests/test_skins.py"
    ],
-   "prompt": "In nova-ai/nova/skins.py the function uv_wire(...) computes both end points again for every edge. Replace the line `vt = mesh[\"vt\"]` with `pts = [(x0 + u * sx, y0 + (1 - v) * sy) for u, v in mesh[\"vt\"]]`. In the loop over mesh[\"edges\"] remove the `ua, ub = ...` line and call `d.line([pts[a], pts[b]], fill=color)`. Keep the signature, the defaults, the new image and the return exactly as they are. The picture must stay the same. Add one method to class SkinEngineTests in nova-ai/tests/test_skins.py that calls uv_wire(mesh, 100, 100, x0=10.0, y0=-5.0, sx=200.0, sy=150.0) on the parsed test mesh and checks the size is (100, 100) and the alpha channel is not empty.",
+   "prompt": "In nova-ai/nova/skins.py the function uv_wire(...) computes both end points again for every edge. Replace the line `vt = mesh[\"vt\"]` with `pts = [(x0 + u * sx, y0 + (1 - v) * sy) for u, v in mesh[\"vt\"]]`. In the loop over mesh[\"edges\"] remove the `ua, ub = ...` line and call `d.line([pts[a], pts[b]], fill=color)`. Keep the signature, the defaults, the new image and the return exactly as they are. The picture must stay the same. Do not write a test: the project has its own for this.",
    "check": [
     "from PIL import Image, ImageDraw",
     "from nova import skins",
@@ -263,13 +257,12 @@
    "id": "drag-scale",
    "title": "Pure helper that picks the 3D drag frame size from the last frame time",
    "files": [
-    "nova-ai/nova/skins.py",
-    "nova-ai/tests/test_skins.py"
+    "nova-ai/nova/skins.py"
    ],
    "tests": [
     "tests/test_skins.py"
    ],
-   "prompt": "In nova-ai/nova/skins.py add a new function directly above `def render_3d`: `def drag_scale_after(scale, frame_ms):` with a one-line docstring. If frame_ms is None return scale. If frame_ms is greater than 60 return round(max(0.4, scale * 0.8), 3). If frame_ms is less than 30 return round(min(1.0, scale * 1.1), 3). Otherwise return scale. Do not change any other function and do not call the new function anywhere. Add one method to class SkinEngineTests in nova-ai/tests/test_skins.py that checks (1.0, 100) gives 0.8, (0.45, 100) gives 0.4, (0.5, 10) gives 0.55, (1.0, 10) gives 1.0, (0.7, 45) gives 0.7 and (0.7, None) gives 0.7.",
+   "prompt": "In nova-ai/nova/skins.py add a new function directly above `def render_3d`: `def drag_scale_after(scale, frame_ms):` with a one-line docstring. If frame_ms is None return scale. If frame_ms is greater than 60 return round(max(0.4, scale * 0.8), 3). If frame_ms is less than 30 return round(min(1.0, scale * 1.1), 3). Otherwise return scale. Do not change any other function and do not call the new function anywhere. Do not write a test: the project has its own for this.",
    "check": [
     "import pytest",
     "from nova import skins",
@@ -288,14 +281,13 @@
    "id": "x11-fullscreen",
    "title": "Read X11 fullscreen state from xprop text (parser only)",
    "files": [
-    "nova-ai/nova/polite.py",
-    "nova-ai/tests/test_polite_game.py"
+    "nova-ai/nova/polite.py"
    ],
    "tests": [
     "tests/test_polite_game.py",
     "tests/test_polite_gpu.py"
    ],
-   "prompt": "In nova-ai/nova/polite.py add a new function directly above `def user_busy`: `def x11_state_is_fullscreen(text):` with a one-line docstring. It gets the text printed by `xprop -id <window> _NET_WM_STATE`, for example `_NET_WM_STATE(ATOM) = _NET_WM_STATE_ABOVE, _NET_WM_STATE_FULLSCREEN`. Return False when text is not a str or has no `=`. Otherwise take everything after the first `=`, split it on commas, strip each part, and return True only when one part is exactly `_NET_WM_STATE_FULLSCREEN`. Do not run any program and do not call the function anywhere else. Add one test to nova-ai/tests/test_polite_game.py with one True case, one False case and one None case.",
+   "prompt": "In nova-ai/nova/polite.py add a new function directly above `def user_busy`: `def x11_state_is_fullscreen(text):` with a one-line docstring. It gets the text printed by `xprop -id <window> _NET_WM_STATE`, for example `_NET_WM_STATE(ATOM) = _NET_WM_STATE_ABOVE, _NET_WM_STATE_FULLSCREEN`. Return False when text is not a str or has no `=`. Otherwise take everything after the first `=`, split it on commas, strip each part, and return True only when one part is exactly `_NET_WM_STATE_FULLSCREEN`. Do not run any program and do not call the function anywhere else. Do not write a test: the project has its own for this.",
    "check": [
     "from nova import polite",
     "def test_x11():",
@@ -314,14 +306,13 @@
    "id": "cpu-recent",
    "title": "Reuse a recent CPU load value instead of sampling again",
    "files": [
-    "nova-ai/nova/polite.py",
-    "nova-ai/tests/test_polite_game.py"
+    "nova-ai/nova/polite.py"
    ],
    "tests": [
     "tests/test_polite_game.py",
     "tests/test_polite_gpu.py"
    ],
-   "prompt": "In nova-ai/nova/polite.py cpu_percent() blocks for 0.4 seconds on every call. Do not change it. Directly above `def on_battery` add a module-level dictionary `_cpu_cache = {\"t\": None, \"val\": 0.0}` and a function `cpu_percent_recent(max_age=5.0)` with a one-line docstring. It reads now = time.monotonic(). When _cpu_cache[\"t\"] is None or now - _cpu_cache[\"t\"] >= max_age, it sets _cpu_cache[\"val\"] = cpu_percent() (look the name up when called, so tests can replace it) and _cpu_cache[\"t\"] = now. It always returns _cpu_cache[\"val\"]. Do not call it from ok_to_work or anywhere else. Add one test to nova-ai/tests/test_polite_game.py that replaces polite.cpu_percent with a counting function, resets _cpu_cache with update(t=None, val=0.0), calls cpu_percent_recent twice, and checks one real call and the same value both times.",
+   "prompt": "In nova-ai/nova/polite.py cpu_percent() blocks for 0.4 seconds on every call. Do not change it. Directly above `def on_battery` add a module-level dictionary `_cpu_cache = {\"t\": None, \"val\": 0.0}` and a function `cpu_percent_recent(max_age=5.0)` with a one-line docstring. It reads now = time.monotonic(). When _cpu_cache[\"t\"] is None or now - _cpu_cache[\"t\"] >= max_age, it sets _cpu_cache[\"val\"] = cpu_percent() (look the name up when called, so tests can replace it) and _cpu_cache[\"t\"] = now. It always returns _cpu_cache[\"val\"]. Do not call it from ok_to_work or anywhere else. Do not write a test: the project has its own for this.",
    "check": [
     "import time, types",
     "from nova import polite",
@@ -346,13 +337,12 @@
    "id": "repair-tests-for",
    "title": "Pick the test files that import the changed modules (helper only)",
    "files": [
-    "nova-ai/nova/selfrepair.py",
-    "nova-ai/tests/test_selfrepair.py"
+    "nova-ai/nova/selfrepair.py"
    ],
    "tests": [
     "tests/test_selfrepair.py"
    ],
-   "prompt": "In nova-ai/nova/selfrepair.py add a new function directly above `def _excerpt`: `def tests_for_changed(changed, app_dir):` with a short docstring. `changed` is a list of paths like `nova/skins.py` (backslashes allowed; None counts as empty). Turn backslashes into slashes and split on `/`. A path with exactly two parts `nova` and `<name>.py` (not __init__.py) adds the module name. A path with exactly two parts `tests` and `test_<x>.py` adds that test file itself. Ignore every other path. List only the top level of app_dir/tests; return [] when it cannot be listed. Only files named test_*.py count. A test file is picked when it is one of the changed test files (and exists), or when its text matches the regex `\\bnova\\.<module>\\b` (use re.escape), or when a line that starts with `from nova import` (after lstrip) contains the module as a whole word. Read each file with encoding utf-8 and errors=\"ignore\"; skip files that raise OSError. Return a sorted list of strings like `tests/test_skins.py`. Do not call it anywhere else. Add one test to nova-ai/tests/test_selfrepair.py using tmp_path with two small test files, one that imports skins and one that imports brain, and check that changing nova/skins.py picks only the first and that an empty list gives [].",
+   "prompt": "In nova-ai/nova/selfrepair.py add a new function directly above `def _excerpt`: `def tests_for_changed(changed, app_dir):` with a short docstring. `changed` is a list of paths like `nova/skins.py` (backslashes allowed; None counts as empty). Turn backslashes into slashes and split on `/`. A path with exactly two parts `nova` and `<name>.py` (not __init__.py) adds the module name. A path with exactly two parts `tests` and `test_<x>.py` adds that test file itself. Ignore every other path. List only the top level of app_dir/tests; return [] when it cannot be listed. Only files named test_*.py count. A test file is picked when it is one of the changed test files (and exists), or when its text matches the regex `\\bnova\\.<module>\\b` (use re.escape), or when a line that starts with `from nova import` (after lstrip) contains the module as a whole word. Read each file with encoding utf-8 and errors=\"ignore\"; skip files that raise OSError. Return a sorted list of strings like `tests/test_skins.py`. Do not call it anywhere else. Do not write a test: the project has its own for this.",
    "check": [
     "from nova import selfrepair as s",
     "def test_pick(tmp_path):",
