@@ -56,7 +56,7 @@ Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now
 ### Going forward
 
 - Work on `development`. Merge into `main` only when tests and `verify.py` pass.
-- Next planned work is in `dev/task_ledger.json` (T-02 dependency map is next; T-04/T-05 agent runtime; T-06/T-07 registry).
+- Next planned work is in `dev/task_ledger.json` (T-02 is done, see `dev/MODULE_MAP.md`; T-06 is next; T-04/T-05 agent runtime; T-06/T-07 registry).
 - Optional: add a GitHub Actions workflow that runs the tests and `verify.py` on every push. There is no CI yet.
 - Never put tokens or passwords in the repo. If one leaks, revoke it.
 
@@ -106,7 +106,7 @@ Fast-forward `main` to `development` (see Part 1). Add a small GitHub Actions wo
 #### Step 1: finish the foundation (task ledger, P0)
 | Task | What | Status |
 |---|---|---|
-| T-02 | Dependency and module map; reconcile the original TODO against real 1.5.1 source; find duplication | queued |
+| T-02 | Dependency and module map; reconcile the original TODO against real 1.5.1 source; find duplication | done: `dev/MODULE_MAP.md` |
 | T-04 | Agent supervisor, logical roles, local model reuse (contracts exist, no execution yet) | in progress |
 | T-05 | Bounded delegation, dependencies, budgets, cancellation, loop prevention | queued |
 | T-06 | Capability registry and unified intent routing, keeping legacy commands working | queued |

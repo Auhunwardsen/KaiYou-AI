@@ -31,8 +31,7 @@ Measured hot spots first, then smaller ones.
 
 - [ ] `nova/skins.py` `render_3d`: per-triangle bounding-box rasterizing generates every pixel of each box
       (~80% of a frame). Options: scanline spans per triangle, int32 index arrays instead of int64, and skip
-      triangles under one pixel early. Replace `np.lexsort` + `np.unique` z-buffering with depth-sorted faces and
-      a single pass (O(F log F) on faces instead of O(P log P) on all fragments).
+      triangles under one pixel early. Part done: the `lexsort` + `unique` z-buffer is now one integer sort.
 - [ ] `nova/skins.py` `parse_obj`: ~280 ms for a 59k-triangle Valve model in pure Python. Parse with numpy
       (`np.loadtxt`-style on the v/vt/f lines) and cache the parsed mesh as `.npz` next to the workshop zip.
 - [ ] `nova/skins.py` `uv_wire` / `islands_mask`: one Python call per edge / triangle (110k edges ~70 ms).
@@ -44,7 +43,8 @@ Measured hot spots first, then smaller ones.
 - [x] `nova/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
       Build one 32 px tile and expand it with `Image.resize(..., NEAREST)` or numpy `tile` (O(1) Python calls).
 - [ ] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
-      validate it. Cache the member list keyed by the archive's size and mtime.
+      validate it. Cache the member list keyed by the archive's size and mtime. Part done: the last two parsed
+      models are kept in memory.
 - [x] `nova/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
       every query. Keep a per-tag numpy index (updated on insert) so tagged search stays a single vector op.
       Done: int32 tag codes next to the matrix; mask step 8.3 ms -> 0.02 ms at 200k rows.
@@ -68,6 +68,12 @@ Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
 - [ ] Light theme, and follow the system theme.
 - [ ] Collapsible right-hand panel, then a tray icon.
 
+## Shared code (from `dev/MODULE_MAP.md`)
+
+- [ ] One strict ZIP unpacker and one downloader for `craft`, `plugins` and `updater`. The updater has no limit on
+      unpacked size today.
+- [ ] One `creations_dir` and one `_run`, then the 11 copies of `_r` together with T-06.
+
 ## Lighter impact while gaming or making music
 
 - [ ] Self-repair test runs: run only the tests that import the changed modules first (fast fail), then the
@@ -75,6 +81,7 @@ Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
 - [ ] 3D preview: lower the drag-frame size automatically when a frame takes longer than ~60 ms, and pause
       rendering while the window is minimized or hidden.
 - [ ] Background learning: skip embedding work when on battery saver, not only on battery.
+- [ ] Battery check on macOS and Linux (`polite.on_battery` only works on Windows).
 - [ ] Borderless-fullscreen detection on Linux (X11 `_NET_WM_STATE_FULLSCREEN`) and macOS. Today only the
       GPU-load check covers games there.
 
