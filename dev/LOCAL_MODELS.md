@@ -36,7 +36,20 @@ good docstring with a vaguer one. Rejected.
 Four tasks are too few to rate the model. They do show that thinking off is far faster, so it is the default,
 and that review cannot be skipped.
 
-## Models to consider (nothing has been downloaded)
+## Measured: qwen3.6:35b-a3b (23 GB), same PC, thinking off, 2026-12-19
+
+Same three tasks on the original code (8a813ad), up to two tries each. `_field` also had a new check that counts callback calls.
+
+| Task | Time to write | Verdict |
+|---|---|---|
+| `composite` opacity lookup table | 81 s, including loading the model | Correct, same code as the 9B |
+| `_checker` tiles | 38 s and 14 s | Rejected: rebuilds the row image for every row, so it saves nothing |
+| `_field` numpy | 57 s and 33 s | Rejected: still fails a check after two tries |
+
+It left 3.5 GB of 32 GB RAM free and used 8.4 GB of graphics memory. It was slower than the 9B and no better on
+these tasks, so **stay with `qwen3.5-9b-agent`**. One run per task is a small sample.
+
+## Models considered
 
 Sizes are from ollama.com library pages on 2026-12-19. "Fits" is worked out from file size, not tested.
 
@@ -46,7 +59,7 @@ Sizes are from ollama.com library pages on 2026-12-19. "Fits" is worked out from
 | `gemma4:12b-it-qat` | 7.2 GB | Should fit the GPU with a smaller context |
 | `gemma4:26b-a4b-it-qat` | 16 GB | Mixture of experts (MoE), part in RAM |
 | `qwen3-coder:30b` | 19 GB | MoE, part in RAM |
-| `qwen3.6:35b-a3b` | 23 GB | MoE, part in RAM; suggested next trial, leaves little RAM for other apps |
+| `qwen3.6:35b-a3b` | 23 GB | MoE, part in RAM; tried, not worth it here (see above) |
 | `qwen3.8:27b` | 18 GB | Dense: about half would run on the CPU, so expect it to be slow. Better suited to 24 GB cards |
 | `muse-glimmer:30b` | 18 GB | Dense, same problem |
 
