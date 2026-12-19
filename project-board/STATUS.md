@@ -2,20 +2,16 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**62 of 63 completed** · 1 running · 0 blocked · 0 queued
+**64 of 64 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
-
-## Running
-
-| Task | Owner | Latest report | Updated UTC |
-| --- | --- | --- | --- |
-| Windows regression checks and handoff | Codex | Windows recovery test fixed. Running full suite and checking Git tree integrity before promotion. | 2026-12-19T22:55:49Z |
 
 ## Done
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Windows regression checks and handoff | Codex | Windows 939 passed, 6 skipped. New jobs panel and queue 28 passed. Installer validated, GitHub CI tracked on the development branch. | 2026-12-19T23:00:41Z |
+| Native generation jobs panel | Codex | View &gt; Generation jobs. 28 checks passed including native Windows controls and draft-only retry. | 2026-12-19T22:59:25Z |
 | Cross-platform CI | Sol 4 | CI workflow added for 3.12, 3.13 and optional 3.14. Corrected Linux path handling and GPS fixture. Focused WSL rerun passed. | 2026-12-19T22:55:49Z |
 | Command routing regression | Sol 5 | 1470 parse and registry cases passed without invoking handlers. | 2026-12-19T22:51:12Z |
 | Real model answer checks | Sol 2 | Two paired local Ollama runs. Reference checks 0/2 to 2/2. Formatting and tool compliance vary. | 2026-12-19T22:51:11Z |

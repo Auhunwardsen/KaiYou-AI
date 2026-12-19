@@ -83,6 +83,7 @@ def install(hub):
         view.add_command(label=title, accelerator=f"{hub.alt}+{pos%10}", command=lambda key=key: hub.navigate(key))
     view.add_separator()
     item(view, "Project monitor", hub.monitor)
+    item(view, "Generation jobs…", hub.show_jobs)
     tools = menu("Commands")
     item(tools, "Find a command…", lambda: chat().open_palette_button(), "p", True)
     item(tools, "Focus message", lambda: chat()._focus_input(), "k")

@@ -483,11 +483,11 @@
     },
     {
       "id": "release-check",
-      "status": "running",
-      "detail": "Windows recovery test fixed. Running full suite and checking Git tree integrity before promotion.",
+      "status": "done",
+      "detail": "Windows 939 passed, 6 skipped. New jobs panel and queue 28 passed. Installer validated, GitHub CI tracked on the development branch.",
       "title": "Windows regression checks and handoff",
       "owner": "Codex",
-      "updated": "2026-12-19T22:55:49Z"
+      "updated": "2026-12-19T23:00:41Z"
     },
     {
       "id": "routing-check",
@@ -504,6 +504,14 @@
       "title": "Cross-platform CI",
       "owner": "Sol 4",
       "updated": "2026-12-19T22:55:49Z"
+    },
+    {
+      "id": "jobs-panel",
+      "status": "done",
+      "detail": "View > Generation jobs. 28 checks passed including native Windows controls and draft-only retry.",
+      "title": "Native generation jobs panel",
+      "owner": "Codex",
+      "updated": "2026-12-19T22:59:25Z"
     }
   ]
 }

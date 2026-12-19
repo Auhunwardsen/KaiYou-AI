@@ -10,6 +10,10 @@ Start with [QUICK START.txt](QUICK%20START.txt). KaiYou works for anyone on any 
 
    Use /brief to list references and /detach to stop prioritizing them. Indexed text can still appear in other chats in the profile. Remove the source from Knowledge to forget its index. The chat transcript remains until deleted. Reattach after editing the original. Use Learning controls for study checks. For a development brief, request a proposed change, risks and verification steps. Attaching text never authorizes executing commands or installing updates.
 
+   Open **View > Generation jobs** or **Project progress > Generation jobs** for the same generation queue as `/jobs`. Select a job to check progress, pause, resume or cancel at a checkpoint. For a finished or interrupted job, **Copy to chat** fills a draft. Check the command and send it to run again. Agent reviews have their own `/team status` command.
+
+   For a second opinion, try `/team run research,testing | How should I test an export?` then `/team status`. Objectives and reviews are saved locally. Use `/team cancel <id>` to cancel a plan.
+
 3. Default data lives under %LOCALAPPDATA%/KaiYou/Live. Named profiles live under %LOCALAPPDATA%/KaiYou/Profiles. Profiles have no seat limit and share Windows account permissions. Close a profile before backing it up. Sync dated backups only.
 4. Check self-learning in **Learning controls**. Enable web learning and use **Learn now** for a manual batch. **Start focus** searches for a topic and fetches articles. An idle Hub checks after about two quiet minutes, normally fetching up to four due pages per hour or eight per ten minutes during focus. Games, audio work and battery use can delay checks. Search matches alone do not count as learned pages.
 

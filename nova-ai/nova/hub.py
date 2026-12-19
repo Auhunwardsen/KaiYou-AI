@@ -354,11 +354,21 @@ class Hub:
             store.kv_set("studio_widths", json.dumps(sizes))
         body.bind("<ButtonRelease-1>", save, add="+")
 
+    def show_jobs(self):
+        from nova.job_panel import JobPanel
+        panel = getattr(self, "job_panel", None)
+        if not panel or not panel.win.winfo_exists():
+            self.job_panel = panel = JobPanel(self)
+        panel.win.deiconify()
+        panel.win.lift()
+        return panel
+
     def projects(self, page):
         header = tk.Frame(page, bg=self.colors["BG"])
         header.pack(fill="x", padx=22, pady=(20,12))
         self.board._label(header, "Project progress", 18, self.colors["TEXT"], True).pack(side="left")
         self.board._btn(header, "Monitor in chat", self.monitor, True).pack(side="right")
+        self.board._btn(header, "Generation jobs", self.show_jobs).pack(side="right", padx=8)
         self.project_summary = self.board._label(page, "Checking progress...", 11, self.colors["MUTED"])
         self.project_summary.pack(fill="x", padx=24, pady=(0, 12))
         self.progress = ttk.Progressbar(page, style="Dash.Horizontal.TProgressbar", maximum=100)
@@ -450,6 +460,8 @@ class Hub:
                                    stdin=subprocess.PIPE, creationflags=0x08000000 if sys.platform=="win32" else 0)
 
     def close(self):
+        if getattr(self, "job_panel", None) and self.job_panel.win.winfo_exists():
+            self.job_panel.close()
         if hasattr(self, "desktop"):
             self.desktop.close()
         if hasattr(self, "project_job"):

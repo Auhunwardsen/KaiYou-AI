@@ -7,7 +7,7 @@ import pytest as _pytest
 
 
 @_pytest.fixture(autouse=True)
-def _isolate_env():
+def _isolate_env(request):
     """Each test leaves NOVA_HOME and the polite-gate cache exactly as it found them."""
     saved = _os.environ.get("NOVA_HOME")
     try:
@@ -16,6 +16,11 @@ def _isolate_env():
     except Exception:
         _polite, cache = None, None
     yield
+    # Tk image finalizers must run on the creating thread. Otherwise a later
+    # mock HTTP worker can spend seconds trying to call a destroyed Tk root.
+    if _opens_windows(request.node, _window_sources):
+        import gc
+        gc.collect()
     if saved is None:
         _os.environ.pop("NOVA_HOME", None)
     else:
@@ -25,6 +30,7 @@ def _isolate_env():
         _polite._cache.update(cache)
 
 
+_window_sources = {}
 _GUI_MARKERS = ("tkinter", "Tk(", "NovaWindow", "live_center", "embedded_tool", "from nova import hub", "nova.hub",
                 "nova.gui", "from nova import gui")
 

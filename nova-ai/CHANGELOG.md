@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added a native generation jobs window. Job commands can be restored to a draft without starting a new job.
+- Fixed a Windows recovery test that kept a journal handle open after simulated process exit. Skin Studio now reports failed journal resets. Fixed Linux monitor path handling and portable GPS test data.
+
 - Added /team with local review roles and synthesis, persisted status and cancellation. Three roles returned 42 for 17 + 25 with qwen3.5:4b on Windows.
 - Added versioned shared project, asset and event definitions. The fixtures cover exchange across descriptors. Cross-app adoption is pending.
 - Protected changes of focus during learning and retry after malformed search responses.
