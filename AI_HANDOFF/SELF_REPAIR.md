@@ -25,6 +25,8 @@ Changes reach the main application only after the user types "yes".
    the unchanged app per source hash.
 5. **Retry**: if tests fail, the model sees the pytest failure report and the code with its change
    already applied. It may correct itself up to `MAX_RETRIES` (2) times, and each retry is tested again.
+   Collection errors (a new test that cannot import) and edits rejected by the snippet check are fed
+   back too, so the model can correct a wrong snippet or a missing function.
 6. **Judge**: a candidate is ready only if it adds no failures. If the unchanged app already fails,
    the candidate must fix at least one of those failures.
 7. **Learn**: every attempt saves a lesson note (`source: selfrepair`) that later attempts read.

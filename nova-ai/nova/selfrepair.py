@@ -376,7 +376,7 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT):
         cmd = [python, "-c", "import sys; sys.path.insert(0, '.'); import nova.commands, nova.service; print('import ok')"]
         mode = "import check (pytest not available)"
     else:
-        cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rf", "tests"]
+        cmd = [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-rfE", "tests"]
         mode = "test suite"
     try:
         r = subprocess.run(cmd, cwd=app_dir, env=env, capture_output=True, text=True, timeout=timeout,
@@ -390,9 +390,9 @@ def run_tests(app_dir, timeout=TEST_TIMEOUT):
     failed = sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", out, re.M)))
     tail = [ln for ln in out.strip().splitlines() if ln.strip()][-1:] or [""]
     detail = ""
-    if failed:  # the part of pytest's report that explains the failures (fed back to the model on retry)
-        i = out.find("= FAILURES =")
-        detail = (out[i:] if i >= 0 else out)[-3500:]
+    if failed or code != 0:  # the part of pytest's report that explains the failures (fed back to the model on retry)
+        marks = [i for i in (out.find("= ERRORS ="), out.find("= FAILURES =")) if i >= 0]
+        detail = (out[min(marks):] if marks else out)[-3500:]
     return {"ran": mode, "ok": code == 0, "failed": failed, "summary": tail[0][:200], "detail": detail}
 
 
@@ -421,6 +421,8 @@ def judge(base, cand):
     before, after = set(base.get("failed") or []), set(cand.get("failed") or [])
     if cand["ok"] and not after:
         return True, "all tests passed" + (f" (fixed {len(before)} failing)" if before else "")
+    if not after and base.get("ok"):
+        return False, "tests did not run cleanly: " + (cand.get("summary") or "")
     new = sorted(after - before)
     if new:
         return False, "new failures: " + ", ".join(new[:5])
@@ -468,14 +470,17 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
             result = run_tests(stage)
             ok, verdict = judge(base, result)
             _update(attempt_id, tests={k: v for k, v in result.items() if k != "detail"}, retries=rounds)
-            if ok or rounds >= MAX_RETRIES or not result.get("detail"):
+            if ok or rounds >= MAX_RETRIES or not (result.get("detail") or problems):
                 break
             rounds += 1
             _state["step"] = f"fixing its own test failures (retry {rounds})"
             touched = sorted(set(changed) | {rel for rel, _ in files})
             code = "\n\n".join(x for x in (_excerpt(stage, rel) for rel in touched) if x)[:30000]
-            retry_task = (f"{task}\n\nYour previous change is already applied in the code below, but tests failed:\n"
-                          f"{result['detail']}\nFix the code (or a wrong test) so all tests pass.")
+            rejected = ("\nThese edits were rejected and are NOT applied: " + "; ".join(problems[:5])) if problems else ""
+            retry_task = (f"{task}\n\nYour previous change is partly applied in the code below, but tests failed:\n"
+                          f"{result.get('detail') or result.get('summary')}{rejected}\n"
+                          "Copy each old snippet exactly from the code shown. Fix the code (or a wrong test) so all tests pass.")
+            problems = []
             more_summary, edits = ask_patch(ctx.llm, retry_task, code, getattr(ctx, "store", None))
             more, more_problems = apply_edits(stage, edits)
             if not more:
@@ -486,7 +491,7 @@ def attempt(ctx, kind, task, files, signature=None, goal=None):
                     base_hashes[rel] = _sha(os.path.join(APP_ROOT, rel))
             changed = sorted(set(changed) | set(more))
             summary = (more_summary or summary)
-            problems += more_problems
+            problems = more_problems
             _update(attempt_id, summary=summary, files=changed, problems=problems, base_hashes=base_hashes)
         return _finish(ctx, attempt_id, "ready" if ok else "failed", verdict, summary)
     except Exception as e:

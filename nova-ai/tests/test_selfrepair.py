@@ -160,3 +160,23 @@ def test_retry_sees_test_failure_and_corrects_itself(app):
     assert rec["state"] == "ready" and rec["retries"] == 1
     assert "test_half" in llm.prompts[1] and "return x * 3" in llm.prompts[1]
     assert "x / 2" in selfrepair.diff(rec["id"])
+
+
+def test_retry_after_import_error_and_rejected_snippet(app):
+    first = {"summary": "add triple", "edits": [
+        {"file": "tests/test_triple.py", "old": "", "new": "from nova.mathx import triple\n\n\ndef test_triple():\n    assert triple(2) == 6\n"},
+        {"file": "nova/mathx.py", "old": "not in the file", "new": "x"}]}
+    second = {"summary": "add triple and fix half", "edits": [
+        {"file": "nova/mathx.py", "old": "return x * 2\n", "new": "return x / 2\n\n\ndef triple(x):\n    return x * 3\n"}]}
+    llm = FakeLLM([first, second])
+    selfrepair.queue_goal("add triple")
+    selfrepair.run_cycle(ctx_with(llm))
+    rec = selfrepair.load_index()["attempts"][-1]
+    assert rec["state"] == "ready" and rec["retries"] == 1, rec
+    assert "triple" in llm.prompts[1] and "NOT applied" in llm.prompts[1]
+    assert sorted(rec["files"]) == ["nova/mathx.py", "tests/test_triple.py"]
+
+
+def test_judge_unclean_run_without_ids():
+    ok, why = selfrepair.judge({"ok": True, "failed": []}, {"ok": False, "failed": [], "summary": "1 error"})
+    assert not ok and "did not run cleanly" in why
