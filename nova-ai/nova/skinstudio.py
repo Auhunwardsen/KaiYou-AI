@@ -9,7 +9,7 @@ Rendering runs on a worker thread: a reduced-resolution preview while you drag a
 preview resolution (Settings > Preview quality: Low 512 / Medium 768 / High 1024) once you let go, and the
 full texture size only on export. The UI thread never renders layers. Icons are drawn in code (no emoji, no
 image files) so they stay crisp at any UI scale. Projects auto-save to ~/KaiYou/exports/skins/<name>/.
-Keys: Ctrl+Z / Ctrl+Y undo/redo, Ctrl+S save, Ctrl+D duplicate layer, Delete removes the layer.
+Keyboard shortcuts use Cmd on macOS and Ctrl on Windows and Linux.
 Open with /skinstudio (or /skins) or the rail button.
 """
 import copy
@@ -23,15 +23,12 @@ import sys
 import threading
 import time
 import tkinter as tk
-from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
+from tkinter import colorchooser, filedialog, font as tkfont, messagebox, simpledialog, ttk
 
-from nova import diskcache, finish_library, learn, skins as sk, valve_models, weapon_library
+from nova import diskcache, finish_library, learn, skins as sk, theme, uikit, valve_models, weapon_library, winplace
 from nova.embedded_tool import mount_frame
 
-BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER = ("#101114", "#18191e", "#141519", "#ececf1", "#9a9dab",
-                                                 "#ff8a1f", "#2a2c34")
-BTN, BTN_HI, SEL, TRACK = "#24262d", "#30333c", "#2c2118", "#2f323b"
-FONT, MONO = "Segoe UI", "Consolas"
+DEFAULT_COLORS = theme.palette("dark")
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga", ".tif", ".tiff"}
 WIRE = (90, 220, 255, 215)
 FULL_WIRE = 1024  # px of the cached whole-UV wireframe used while the view moves (fast to rescale)
@@ -73,17 +70,12 @@ def _set(d, path, value):
         d[keys[-1]] = value
 
 
-def _mix(c1, c2, t):
-    a, b = sk.hex_rgb(c1), sk.hex_rgb(c2)
-    return sk.rgb_hex([a[i] + (b[i] - a[i]) * t for i in range(3)])
-
-
 def _inv(d):
     return {v: k for k, v in d.items()}
 
 
 # ------------------------------------------------------------------ vector icons (drawn in code)
-def draw_icon(c, name, x, y, size, color, bg=PANEL):
+def draw_icon(c, name, x, y, size, color, bg=DEFAULT_COLORS["PANEL"]):
     """Draw a 16-unit icon with its top-left at (x, y) scaled to `size` px. Pure canvas vectors -> crisp."""
     k = size / 16.0
     lw = max(1.0, 1.6 * k)
@@ -146,7 +138,8 @@ def draw_icon(c, name, x, y, size, color, bg=PANEL):
 class Tip:
     """Small hover tooltip (plain text)."""
 
-    def __init__(self, widget, text, font):
+    def __init__(self, widget, text, font, colors=None):
+        self.colors = colors or DEFAULT_COLORS
         self.w, self.text, self.font, self.top, self.job = widget, text, font, None, None
         widget.bind("<Enter>", self._sched, add="+")
         widget.bind("<Leave>", self._hide, add="+")
@@ -161,8 +154,8 @@ class Tip:
         try:
             t = self.top = tk.Toplevel(self.w)
             t.wm_overrideredirect(True)
-            t.configure(bg=BORDER)
-            tk.Label(t, text=self.text, bg=PANEL2, fg=TEXT, font=self.font, padx=8, pady=3).pack(padx=1, pady=1)
+            t.configure(bg=self.colors["BORDER"])
+            tk.Label(t, text=self.text, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], font=self.font, padx=8, pady=3).pack(padx=1, pady=1)
             t.geometry(f"+{self.w.winfo_rootx()}+{self.w.winfo_rooty() + self.w.winfo_height() + 4}")
         except tk.TclError:
             self.top = None
@@ -180,16 +173,24 @@ class Tip:
 
 
 class IconButton(tk.Canvas):
-    def __init__(self, parent, icon, cmd, size=16, pad=5, bg=PANEL, fg=TEXT, hover=BTN_HI, tip=None, font=None):
+    def __init__(self, parent, icon, cmd, size=16, pad=5, bg=None, fg=None, hover=None, tip=None, font=None, colors=None):
+        colors = colors or DEFAULT_COLORS
+        bg = bg or colors["PANEL"]
+        fg = fg or colors["TEXT"]
+        hover = hover or colors["HOVER"]
         d = size + 2 * pad
-        super().__init__(parent, width=d, height=d, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
+        super().__init__(parent, width=d, height=d, bg=bg, highlightthickness=0, bd=0, cursor="hand2", takefocus=True)
         self.icon, self.size, self.pad, self.fg, self.bg0, self.hover = icon, size, pad, fg, bg, hover
         self._draw(bg)
         self.bind("<Button-1>", lambda e: cmd())
+        self.bind("<Return>", lambda e: (cmd(), "break")[1])
+        self.bind("<space>", lambda e: (cmd(), "break")[1])
+        self.bind("<FocusIn>", lambda e: self._draw(hover))
+        self.bind("<FocusOut>", lambda e: self._draw(bg))
         self.bind("<Enter>", lambda e: self._draw(hover))
         self.bind("<Leave>", lambda e: self._draw(self.bg0))
         if tip:
-            Tip(self, tip, font or (FONT, 9))
+            Tip(self, tip, font or ("TkDefaultFont", 9), colors=colors)
 
     def _draw(self, bg):
         self.delete("all")
@@ -205,8 +206,10 @@ class Slider(tk.Canvas):
     """Flat slider: rounded track, accent fill, round handle. Click/drag, arrow keys, wheel-free (so the
     panel can scroll). command(v) while moving; on_press/on_release bracket a drag."""
 
-    def __init__(self, parent, lo, hi, value, res, command, accent, scale=1.0, bg=PANEL, on_press=None,
-                 on_release=None):
+    def __init__(self, parent, lo, hi, value, res, command, accent, scale=1.0, bg=None, on_press=None,
+                 on_release=None, colors=None):
+        self.colors = colors or DEFAULT_COLORS
+        bg = bg or self.colors["PANEL"]
         self.h = int(22 * scale)
         super().__init__(parent, height=self.h, bg=bg, highlightthickness=0, bd=0, cursor="hand2", takefocus=1)
         self.lo, self.hi, self.res, self.cmd, self.acc, self.k = float(lo), float(hi), float(res), command, accent, scale
@@ -238,11 +241,11 @@ class Slider(tk.Canvas):
         if w < 4:
             return
         th = max(3, int(4 * self.k))
-        self.create_line(self.r + 1, cy, w - self.r - 1, cy, fill=TRACK, width=th, capstyle="round")
+        self.create_line(self.r + 1, cy, w - self.r - 1, cy, fill=self.colors["BORDER"], width=th, capstyle="round")
         x = self._x(self.value)
         self.create_line(self.r + 1, cy, x, cy, fill=self.acc, width=th, capstyle="round")
-        ring = self.acc if self.focus_get() is self else BORDER
-        self.create_oval(x - self.r, cy - self.r, x + self.r, cy + self.r, fill=TEXT, outline=ring, width=2)
+        ring = self.acc if self.focus_get() is self else self.colors["BORDER"]
+        self.create_oval(x - self.r, cy - self.r, x + self.r, cy + self.r, fill=self.colors["TEXT"], outline=ring, width=2)
 
     def _press(self, e):
         self.focus_set()
@@ -295,6 +298,9 @@ class SkinStudio:
     def __init__(self, root, path=None, *, parent=None):
         self.root = root
         self._mounted = parent is not None
+        families = tkfont.families(root)
+        self.ui_font = theme.pick_font(families, theme.UI_FONTS)
+        self.mono_font = theme.pick_font(families, theme.MONO_FONTS, "TkFixedFont")
         self.settings = sk.load_settings() if sk.HAVE_PIL else dict(sk.SETTINGS_DEFAULTS)
         self._update_theme()
         self.q = queue.Queue()
@@ -339,24 +345,27 @@ class SkinStudio:
         self.frame3d_count = 0
         self.last_quality = None
         if self._mounted:
-            w = self.win = mount_frame(parent, BG)
+            w = self.win = mount_frame(parent, self.colors["BG"])
         else:
-            w = self.win = tk.Toplevel(root, bg=BG)
+            w = self.win = tk.Toplevel(root, bg=self.colors["BG"])
             w.title("KaiYou - Skin Studio")
-            w.geometry(f"{int(1280 * min(self.k, 1.2))}x{int(800 * min(self.k, 1.15))}")
-            w.minsize(int(1000 * self.k), int(660 * min(self.k, 1.15)))
+            screen = (w.winfo_screenwidth(), w.winfo_screenheight())
+            initial = tuple(min(self.S(size), limit) for size, limit in zip((1280, 800), screen))
+            minimum = tuple(min(self.S(size), limit) for size, limit in zip((1000, 660), screen))
+            w.geometry(f"{initial[0]}x{initial[1]}")
+            w.minsize(*minimum)
             w.protocol("WM_DELETE_WINDOW", self.close)
             try:
                 from nova import winstyle
-                self._style_job = w.after(50, lambda: winstyle.apply(w, BG, BORDER, TEXT))
+                self._style_job = w.after(50, lambda: winstyle.apply(w, self.colors["BG"], self.colors["BORDER"], self.colors["TEXT"]))
             except Exception:
                 pass
         self._style()
         self._build()
         w.bind("<Destroy>", self._on_destroy, add="+")
-        for seq, fn in (("<Control-z>", self.undo), ("<Control-y>", self.redo), ("<Control-Z>", self.redo),
-                        ("<Control-s>", self.save), ("<Control-d>", self.duplicate)):
-            w.bind(seq, lambda e, f=fn: (f(), "break")[1])
+        for key, action in (("z", self.undo), ("y", self.redo), ("s", self.save), ("d", self.duplicate)):
+            uikit.accel(w, key, lambda e, run=action: (run(), "break")[1])
+        uikit.accel(w, "z", lambda e: (self.redo(), "break")[1], shift=True)
         w.bind("<Delete>", lambda e: None if isinstance(e.widget, (tk.Entry, tk.Text, tk.Spinbox, ttk.Entry))
                else self.delete_layer())
         for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
@@ -371,13 +380,22 @@ class SkinStudio:
         self._open_initial(path)
 
     def _update_theme(self):
-        self.k = float(self.settings["ui_scale"])
-        self.acc = self.settings["accent"]
-        self.acc_hi = _mix(self.acc, "#ffffff", 0.25)
-        self.sel_bg = _mix(PANEL2, self.acc, 0.16)
+        self.colors = theme.active()
+        self.text_scale = float(self.settings["ui_scale"])
+        self.k = self.text_scale * winplace.ui_scale(self.root)
+        accent = self.settings["accent"]
+        self.sel_bg = theme.mix(self.colors["PANEL2"], accent, 0.12)
+        self.acc = accent
+        for step in range(21):
+            self.acc = theme.mix(accent, self.colors["TEXT"], step / 20)
+            if all(theme.contrast(self.acc, surface) >= 4.5
+                   for surface in (self.colors["BG"], self.colors["PANEL"], self.sel_bg)):
+                break
+        self.acc_hi = theme.mix(self.acc, self.colors["TEXT"], 0.16)
+        self.on_acc = self.colors["BG"]
 
-    def F(self, size=10, weight="normal", family=FONT):
-        return (family, max(9, int(round(size * self.k))), weight)
+    def F(self, size=10, weight="normal", family=None):
+        return (family or self.ui_font, max(9, int(round(size * self.text_scale))), weight)
 
     def S(self, px):
         return int(round(px * self.k))
@@ -386,30 +404,30 @@ class SkinStudio:
         st = ttk.Style(self.win)
         if st.theme_use() in ("vista", "winnative", "xpnative"):
             st.theme_use("clam")
-        st.map("Skin.TCombobox", fieldbackground=[("readonly", PANEL2)], foreground=[("readonly", TEXT)],
-               selectbackground=[("readonly", PANEL2)], selectforeground=[("readonly", TEXT)],
+        st.map("Skin.TCombobox", fieldbackground=[("readonly", self.colors["PANEL2"])], foreground=[("readonly", self.colors["TEXT"])],
+               selectbackground=[("readonly", self.colors["PANEL2"])], selectforeground=[("readonly", self.colors["TEXT"])],
                bordercolor=[("focus", self.acc)], arrowcolor=[("active", self.acc)])
-        st.configure("Skin.TCombobox", fieldbackground=PANEL2, foreground=TEXT, background=BTN, arrowcolor=TEXT,
-                     bordercolor=BORDER, lightcolor=PANEL2, darkcolor=PANEL2, padding=(6, self.S(3)),
+        st.configure("Skin.TCombobox", fieldbackground=self.colors["PANEL2"], foreground=self.colors["TEXT"], background=self.colors["ICBG"], arrowcolor=self.colors["TEXT"],
+                     bordercolor=self.colors["BORDER"], lightcolor=self.colors["PANEL2"], darkcolor=self.colors["PANEL2"], padding=(6, self.S(3)),
                      arrowsize=self.S(12))
-        self.win.option_add("*TCombobox*Listbox.background", PANEL2)
-        self.win.option_add("*TCombobox*Listbox.foreground", TEXT)
-        self.win.option_add("*TCombobox*Listbox.selectBackground", SEL)
-        self.win.option_add("*TCombobox*Listbox.selectForeground", TEXT)
+        self.win.option_add("*TCombobox*Listbox.background", self.colors["PANEL2"])
+        self.win.option_add("*TCombobox*Listbox.foreground", self.colors["TEXT"])
+        self.win.option_add("*TCombobox*Listbox.selectBackground", self.colors["ACCENT_BG"])
+        self.win.option_add("*TCombobox*Listbox.selectForeground", self.colors["TEXT"])
         self.win.option_add("*TCombobox*Listbox.font", self.F(10))
-        st.configure("Skin.Vertical.TScrollbar", background=BTN, troughcolor=PANEL, bordercolor=PANEL,
-                     arrowcolor=MUTED, lightcolor=BTN, darkcolor=BTN, gripcount=0)
+        st.configure("Skin.Vertical.TScrollbar", background=self.colors["ICBG"], troughcolor=self.colors["PANEL"], bordercolor=self.colors["PANEL"],
+                     arrowcolor=self.colors["MUTED"], lightcolor=self.colors["ICBG"], darkcolor=self.colors["ICBG"], gripcount=0)
 
     def _btn(self, parent, text, cmd, accent=False, bg=None):
-        base = bg or BTN
+        base = bg or self.colors["ICBG"]
         b = tk.Button(parent, text=text, command=cmd, bg=self.acc if accent else base,
-                      fg="#111111" if accent else TEXT, activeforeground="#111111" if accent else TEXT,
-                      activebackground=self.acc_hi if accent else BTN_HI, bd=0, relief="flat",
+                      fg=self.on_acc if accent else self.colors["TEXT"], activeforeground=self.on_acc if accent else self.colors["TEXT"],
+                      activebackground=self.acc_hi if accent else self.colors["HOVER"], bd=0, relief="flat",
                       takefocus=True, highlightthickness=2, highlightbackground=parent.cget("bg"),
                       highlightcolor=self.acc, font=self.F(10, "bold" if accent else "normal"),
                       padx=self.S(9), pady=self.S(3), cursor="hand2")
         b.bind("<Return>", lambda e: (b.invoke(), "break")[1])
-        b.bind("<Enter>", lambda e: b.configure(bg=self.acc_hi if accent else BTN_HI))
+        b.bind("<Enter>", lambda e: b.configure(bg=self.acc_hi if accent else self.colors["HOVER"]))
         b.bind("<Leave>", lambda e: b.configure(bg=self.acc if accent else base))
         return b
 
@@ -421,71 +439,80 @@ class SkinStudio:
             c.bind("<<ComboboxSelected>>", lambda e: (c.selection_clear(), cb(c.get())))
         return c
 
-    def _icon(self, parent, icon, cmd, tip, bg=PANEL, size=15):
-        return IconButton(parent, icon, cmd, size=self.S(size), pad=self.S(5), bg=bg, tip=tip, font=self.F(9))
+    def _icon(self, parent, icon, cmd, tip, bg=None, size=15):
+        return IconButton(parent, icon, cmd, size=self.S(size), pad=self.S(5), bg=bg, tip=tip, font=self.F(9), colors=self.colors)
 
     def _build(self):
         w = self.win
-        top = tk.Frame(w, bg=BG)
+        top = tk.Frame(w, bg=self.colors["BG"])
         top.pack(fill="x", padx=self.S(14), pady=(self.S(12), self.S(8)))
-        logo = tk.Canvas(top, width=self.S(24), height=self.S(24), bg=BG, highlightthickness=0)
-        draw_icon(logo, "logo", 0, 0, self.S(24), self.acc, BG)
+        logo = tk.Canvas(top, width=self.S(24), height=self.S(24), bg=self.colors["BG"], highlightthickness=0)
+        draw_icon(logo, "logo", 0, 0, self.S(24), self.acc, self.colors["BG"])
         logo.pack(side="left")
-        tk.Label(top, text="Skin Studio", bg=BG, fg=TEXT, font=self.F(15, "bold")).pack(side="left", padx=(self.S(8), 0))
-        self.title_lbl = tk.Label(top, text="", bg=BG, fg=MUTED, font=self.F(10))
+        tk.Label(top, text="Skin Studio", bg=self.colors["BG"], fg=self.colors["TEXT"], font=self.F(15, "bold")).pack(side="left", padx=(self.S(8), 0))
+        self.title_lbl = tk.Label(top, text="", bg=self.colors["BG"], fg=self.colors["MUTED"], font=self.F(10))
         self.title_lbl.pack(side="left", padx=(self.S(14), 0))
         self._btn(top, "Export", self.export, accent=True).pack(side="right")
-        gear = self._icon(top, "gear", self.open_settings, "Settings", bg=BG, size=16)
+        gear = self._icon(top, "gear", self.open_settings, "Settings", bg=self.colors["BG"], size=16)
         gear.pack(side="right", padx=(0, self.S(8)))
         for text, cmd in (("CS2 Guide", self.show_guide), ("Import OBJ", self.pick_obj), ("Save", self.save),
                           ("Open", self.pick_project), ("New", self.ask_new)):
             self._btn(top, text, cmd).pack(side="right", padx=(0, self.S(6)))
 
         self._build_presets()
-        body = tk.Frame(w, bg=BG)
+        body = tk.PanedWindow(w, orient="horizontal", bg=self.colors["BG"], bd=0,
+                              sashwidth=self.S(theme.SPACE["sm"]), sashrelief="raised")
         body.pack(fill="both", expand=True, padx=self.S(14), pady=(0, self.S(4)))
-        body.grid_columnconfigure(1, weight=1)
-        body.grid_rowconfigure(0, weight=1)
 
         # ---- left: layers
-        left = tk.Frame(body, bg=PANEL, width=self.S(226))
-        left.grid(row=0, column=0, sticky="ns", padx=(0, self.S(10)))
+        left = tk.Frame(body, bg=self.colors["PANEL"], width=self.S(226))
+        body.add(left, width=self.S(226), minsize=self.S(155), stretch="never")
         left.pack_propagate(False)
-        hd = tk.Frame(left, bg=PANEL)
+        hd = tk.Frame(left, bg=self.colors["PANEL"])
         hd.pack(fill="x", padx=self.S(10), pady=(self.S(10), self.S(6)))
-        tk.Label(hd, text="LAYERS", bg=PANEL, fg=MUTED, font=self.F(9, "bold")).pack(side="left")
+        tk.Label(hd, text="LAYERS", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9, "bold")).pack(side="left")
         add = tk.Frame(hd, bg=self.acc, cursor="hand2")
         add.pack(side="right")
         ai = tk.Canvas(add, width=self.S(14), height=self.S(14), bg=self.acc, highlightthickness=0)
-        draw_icon(ai, "plus", 0, 0, self.S(14), "#111111", self.acc)
+        draw_icon(ai, "plus", 0, 0, self.S(14), self.on_acc, self.acc)
         ai.pack(side="left", padx=(self.S(8), self.S(4)), pady=self.S(4))
-        al = tk.Label(add, text="Add Layer", bg=self.acc, fg="#111111", font=self.F(9, "bold"))
+        al = tk.Label(add, text="Add Layer", bg=self.acc, fg=self.on_acc, font=self.F(9, "bold"))
         al.pack(side="left", padx=(0, self.S(9)))
+        add.configure(takefocus=True, highlightthickness=1, highlightbackground=self.colors["PANEL"],
+                      highlightcolor=self.acc)
         for wd in (add, ai, al):
             wd.bind("<Button-1>", lambda e: self._add_menu(add))
-        lf = tk.Frame(left, bg=PANEL2, highlightthickness=1, highlightbackground=BORDER)
+        for key in ("<Return>", "<space>"):
+            add.bind(key, lambda e: (self._add_menu(add), "break")[1])
+        lf = tk.Frame(left, bg=self.colors["PANEL2"], highlightthickness=1, highlightbackground=self.colors["BORDER"])
         lf.pack(fill="both", expand=True, padx=self.S(10))
-        self.lcv = tk.Canvas(lf, bg=PANEL2, highlightthickness=0, bd=0)
+        self.lcv = tk.Canvas(lf, bg=self.colors["PANEL2"], highlightthickness=1, bd=0,
+                             highlightbackground=self.colors["PANEL2"], highlightcolor=self.acc, takefocus=True)
         self.lcv.pack(fill="both", expand=True)
-        self.lrows = tk.Frame(self.lcv, bg=PANEL2)
+        self.lcv.bind("<Up>", lambda e: (self.select(self.sel - 1), "break")[1])
+        self.lcv.bind("<Down>", lambda e: (self.select(self.sel + 1), "break")[1])
+        for seq in ("<Menu>", "<Shift-F10>"):
+            self.lcv.bind(seq, self._layer_menu_from_keyboard)
+        self.lrows = tk.Frame(self.lcv, bg=self.colors["PANEL2"])
         self._lwin = self.lcv.create_window(0, 0, window=self.lrows, anchor="nw")
+        self.layer_menu = self._build_layer_menu()
         self.lrows.bind("<Configure>", lambda e: self.lcv.configure(scrollregion=self.lcv.bbox("all")))
         self.lcv.bind("<Configure>", lambda e: self.lcv.itemconfigure(self._lwin, width=e.width))
-        row = tk.Frame(left, bg=PANEL)
+        row = tk.Frame(left, bg=self.colors["PANEL"])
         row.pack(fill="x", padx=self.S(8), pady=self.S(8))
         for icon, cmd, tip in (("up", lambda: self.move(-1), "Move Up"), ("down", lambda: self.move(1), "Move Down"),
                                ("eye", lambda: self.toggle("visible"), "Show / Hide"),
                                ("lock", lambda: self.toggle("locked"), "Lock / Unlock"),
-                               ("copy", self.duplicate, "Duplicate (Ctrl+D)"), ("trash", self.delete_layer, "Delete")):
+                               ("copy", self.duplicate, uikit.tip("Duplicate", "d")), ("trash", self.delete_layer, "Delete")):
             self._icon(row, icon, cmd, tip).pack(side="left", padx=(0, self.S(2)))
-        self.mesh_lbl = tk.Label(left, text="", bg=PANEL, fg=MUTED, font=self.F(9), anchor="w", justify="left",
+        self.mesh_lbl = tk.Label(left, text="", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9), anchor="w", justify="left",
                                  wraplength=self.S(204))
         self.mesh_lbl.pack(fill="x", padx=self.S(10), pady=(0, self.S(10)))
 
         # ---- center: canvas
-        center = tk.Frame(body, bg=PANEL)
-        center.grid(row=0, column=1, sticky="nsew")
-        tb = tk.Frame(center, bg=PANEL)
+        center = tk.Frame(body, bg=self.colors["PANEL"])
+        body.add(center, minsize=self.S(260), stretch="always")
+        tb = tk.Frame(center, bg=self.colors["PANEL"])
         tb.pack(fill="x", padx=self.S(10), pady=(self.S(8), self.S(6)))
         self.tab_btns = {}
         for key, text in (("2d", "2D Texture"), ("3d", "3D")):
@@ -496,15 +523,15 @@ class SkinStudio:
             self.tab_btns[key] = b
         self.view_cb = self._combo(tb, [v[0] for v in VIEWS], VIEWS[0][0], lambda v: self.schedule_render(0), 12)
         self.view_cb.pack(side="left", padx=(self.S(10), 0))
-        Tip(self.view_cb, "Which map to show: base color, masks, height, normal map ...", self.F(9))
+        Tip(self.view_cb, "Which map to show: base color, masks, height, normal map ...", self.F(9), colors=self.colors)
         self.uv_var = tk.BooleanVar(value=True)
-        tk.Checkbutton(tb, text="UV Overlay", variable=self.uv_var, command=self.redraw, bg=PANEL, fg=TEXT,
-                       selectcolor=PANEL2, activebackground=PANEL, activeforeground=TEXT, highlightthickness=0,
+        tk.Checkbutton(tb, text="UV Overlay", variable=self.uv_var, command=self.redraw, bg=self.colors["PANEL"], fg=self.colors["TEXT"],
+                       selectcolor=self.colors["PANEL2"], activebackground=self.colors["PANEL"], activeforeground=self.colors["TEXT"], highlightthickness=0,
                        bd=0, font=self.F(10)).pack(side="left", padx=(self.S(10), 0))
 
-        self.stage = tk.Frame(center, bg=PANEL2)
+        self.stage = tk.Frame(center, bg=self.colors["PANEL2"])
         self.stage.pack(fill="both", expand=True, padx=self.S(10))
-        self.cv = tk.Canvas(self.stage, bg=PANEL2, highlightthickness=1, highlightbackground=BORDER, cursor="crosshair")
+        self.cv = tk.Canvas(self.stage, bg=self.colors["PANEL2"], highlightthickness=1, highlightbackground=self.colors["BORDER"], cursor="crosshair")
         self.cv.pack(fill="both", expand=True)
         self.cv.bind("<Configure>", lambda e: self._on_resize())
         self.cv.bind("<MouseWheel>", lambda e: self._wheel(e, 1 if e.delta > 0 else -1))
@@ -517,7 +544,7 @@ class SkinStudio:
         self.cv.bind("<ButtonPress-1>", self._move_start)
         self.cv.bind("<B1-Motion>", self._move_drag)
         self.cv.bind("<ButtonRelease-1>", self._move_end)
-        self.cv3 = tk.Canvas(self.stage, bg=PANEL2, highlightthickness=1, highlightbackground=BORDER, cursor="fleur")
+        self.cv3 = tk.Canvas(self.stage, bg=self.colors["PANEL2"], highlightthickness=1, highlightbackground=self.colors["BORDER"], cursor="fleur")
         self.cv3.bind("<ButtonPress-1>", lambda e: setattr(self, "_drag3", (e.x, e.y)))
         self.cv3.bind("<B1-Motion>", self._orbit_drag)
         self.cv3.bind("<ButtonRelease-1>", lambda e: self.request_3d(force=True))
@@ -525,44 +552,45 @@ class SkinStudio:
         self.cv3.bind("<Map>", lambda e: (setattr(self, "_visible3d", True), self.request_3d(force=True)))
         self.cv3.bind("<Unmap>", lambda e: setattr(self, "_visible3d", False))
 
-        wr = tk.Frame(center, bg=PANEL)
+        wr = tk.Frame(center, bg=self.colors["PANEL"])
         wr.pack(fill="x", padx=self.S(10), pady=(self.S(8), 0))
-        tk.Label(wr, text="Wear", bg=PANEL, fg=MUTED, font=self.F(9, "bold"), width=6, anchor="w").pack(side="left")
+        tk.Label(wr, text="Wear", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9, "bold"), width=6, anchor="w").pack(side="left")
         self.wear_var = tk.DoubleVar(value=0.0)
         self.wear_slider = Slider(wr, 0, 1, 0, 0.01, lambda v: (self.wear_var.set(v), self.on_wear()), self.acc,
-                                  self.k, PANEL, on_press=self._grab, on_release=self._let_go)
-        self.wear_lbl = tk.Label(wr, text="", bg=PANEL, fg=TEXT, font=self.F(10), anchor="e", width=19)
+                                  self.k, self.colors["PANEL"], on_press=self._grab, on_release=self._let_go, colors=self.colors)
+        self.wear_lbl = tk.Label(wr, text="", bg=self.colors["PANEL"], fg=self.colors["TEXT"], font=self.F(10), anchor="e", width=19)
         self.wear_lbl.pack(side="right")
         self.wear_slider.pack(side="left", fill="x", expand=True, padx=(0, self.S(10)))
-        foot = tk.Frame(center, bg=PANEL)
+        foot = tk.Frame(center, bg=self.colors["PANEL"])
         foot.pack(fill="x", padx=self.S(10), pady=(self.S(2), self.S(8)))
         self._btn(foot, "Fit", self.fit).pack(side="right")
-        tk.Label(foot, text="Wear view is approximate. Verify in Workshop Tools.", bg=PANEL, fg=MUTED,
+        tk.Label(foot, text="Wear view is approximate. Verify in Workshop Tools.", bg=self.colors["PANEL"], fg=self.colors["MUTED"],
                  font=self.F(9), anchor="w").pack(side="left")
 
         # ---- right: properties (scrollable)
-        right = tk.Frame(body, bg=PANEL, width=self.S(312))
-        right.grid(row=0, column=2, sticky="ns", padx=(self.S(10), 0))
+        right = tk.Frame(body, bg=self.colors["PANEL"], width=self.S(312))
+        body.add(right, width=self.S(312), minsize=self.S(222), stretch="never")
+        self.side_panes = body, left, right
         right.pack_propagate(False)
-        self.pcv = tk.Canvas(right, bg=PANEL, highlightthickness=0, bd=0)
+        self.pcv = tk.Canvas(right, bg=self.colors["PANEL"], highlightthickness=0, bd=0)
         sb = ttk.Scrollbar(right, orient="vertical", command=self.pcv.yview, style="Skin.Vertical.TScrollbar")
         self.pcv.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.pcv.pack(side="left", fill="both", expand=True)
-        self.props = tk.Frame(self.pcv, bg=PANEL)
+        self.props = tk.Frame(self.pcv, bg=self.colors["PANEL"])
         self._pwin = self.pcv.create_window(0, 0, window=self.props, anchor="nw")
         self.props.bind("<Configure>", lambda e: self.pcv.configure(scrollregion=self.pcv.bbox("all")))
         self.pcv.bind("<Configure>", lambda e: self.pcv.itemconfigure(self._pwin, width=e.width))
         self.wrap = self.S(312) - self.S(44)
 
-        self.status = tk.Label(w, text="", bg=BG, fg=MUTED, font=self.F(9), anchor="w")
+        self.status = tk.Label(w, text="", bg=self.colors["BG"], fg=self.colors["MUTED"], font=self.F(9), anchor="w")
         self.status.pack(fill="x", padx=self.S(14), pady=(self.S(2), self.S(10)))
         self.style_var = tk.StringVar(value="custom")
         self.on_wear()
         self.show_tab("2d")
 
     def _build_presets(self):
-        bar = tk.Frame(self.win, bg=PANEL, highlightthickness=1, highlightbackground=BORDER)
+        bar = tk.Frame(self.win, bg=self.colors["PANEL"], highlightthickness=1, highlightbackground=self.colors["BORDER"])
         bar.pack(fill="x", padx=self.S(14), pady=(0, self.S(10)))
         groups = []
         for title, choices, current, button_text, apply in (
@@ -572,9 +600,9 @@ class SkinStudio:
             ("Pattern", finish_library.PATTERNS, next(iter(finish_library.PATTERNS.values())), "Add pattern",
              self.apply_finish),
         ):
-            group = tk.Frame(bar, bg=PANEL)
+            group = tk.Frame(bar, bg=self.colors["PANEL"])
             group.grid_columnconfigure(0, weight=1)
-            tk.Label(group, text=title, bg=PANEL, fg=TEXT, font=self.F(10, "bold"), anchor="w").grid(
+            tk.Label(group, text=title, bg=self.colors["PANEL"], fg=self.colors["TEXT"], font=self.F(10, "bold"), anchor="w").grid(
                 row=0, column=0, columnspan=2, sticky="ew", pady=(0, self.S(4)))
             choice = self._combo(group, tuple(choices.values()), current, width=13)
             choice.grid(row=1, column=0, sticky="ew", padx=(0, self.S(5)))
@@ -673,7 +701,7 @@ class SkinStudio:
         self.doc, self.folder = updated, folder
         self.sel = self.doc["layers"].index(layers[0])
         self._changed(relist=True, rebuild_props=True)
-        self._status(f"Added {layers[0]['name']} as editable layers. Ctrl+Z to undo.")
+        self._status(f"Added {layers[0]['name']} as editable layers. {uikit.label('z')} to undo.")
 
     # ------------------------------------------------------------ material generator
     def open_material_generator(self):
@@ -685,11 +713,11 @@ class SkinStudio:
         kinds = finish_library.GENERATOR_LABELS
         state = {"kind": next(iter(kinds))}
         state.update(finish_library.generator_defaults(state["kind"]))
-        body = tk.Frame(g, bg=BG)
+        body = tk.Frame(g, bg=self.colors["BG"])
         body.pack(fill="both", expand=True, padx=self.S(14), pady=self.S(10))
-        prev = tk.Label(body, bg=PANEL2, height=self.S(9))
+        prev = tk.Label(body, bg=self.colors["PANEL2"], height=self.S(9))
         prev.pack(fill="x", pady=(0, self.S(8)))
-        controls = tk.Frame(body, bg=BG)
+        controls = tk.Frame(body, bg=self.colors["BG"])
         controls.pack(fill="x")
         job = [None]
 
@@ -714,7 +742,7 @@ class SkinStudio:
                 self._imgs["matgen"] = ph
                 prev.configure(image=ph, height=self.S(150))
             except Exception as exc:
-                prev.configure(text=f"Preview failed: {exc}", fg=MUTED, image="")
+                prev.configure(text=f"Preview failed: {exc}", fg=self.colors["MUTED"], image="")
 
         def changed(*_):
             if job[0] is not None:
@@ -726,9 +754,9 @@ class SkinStudio:
                 w.destroy()
 
             def row(label):
-                r = tk.Frame(controls, bg=BG)
+                r = tk.Frame(controls, bg=self.colors["BG"])
                 r.pack(fill="x", pady=self.S(3))
-                tk.Label(r, text=label, bg=BG, fg=MUTED, font=self.F(9), width=12, anchor="w").pack(side="left")
+                tk.Label(r, text=label, bg=self.colors["BG"], fg=self.colors["MUTED"], font=self.F(9), width=12, anchor="w").pack(side="left")
                 return r
 
             def pick_kind(label):
@@ -743,7 +771,7 @@ class SkinStudio:
             for key in ("base", "accent"):
                 self._swatch(r, state[key], lambda col, key=key: (state.__setitem__(key, col), changed())).pack(
                     side="left", padx=(0, self.S(6)))
-            tk.Label(r, text="base / accent (flakes, pearl shift, bands)", bg=BG, fg=MUTED,
+            tk.Label(r, text="base / accent (flakes, pearl shift, bands)", bg=self.colors["BG"], fg=self.colors["MUTED"],
                      font=self.F(8)).pack(side="left")
             for key, label, lo, hi, res in (("roughness", "Roughness", 0, 255, 1), ("metal", "Metal", 0, 255, 1),
                                             ("pearl", "Pearl mask", 0, 255, 1), ("pearl_scale", "Pearl scale", 0, 6, 0.05),
@@ -751,9 +779,9 @@ class SkinStudio:
                 r = row(label)
                 Slider(r, lo, hi, float(state[key]), res,
                        lambda v, key=key, res=res: (state.__setitem__(key, v if res < 1 else int(v)), changed()),
-                       self.acc, self.k, BG).pack(side="left", fill="x", expand=True)
+                       self.acc, self.k, self.colors["BG"], colors=self.colors).pack(side="left", fill="x", expand=True)
             r = row("Seed")
-            seed_lbl = tk.Label(r, text=str(state["seed"]), bg=BG, fg=TEXT, font=self.F(10), width=6, anchor="w")
+            seed_lbl = tk.Label(r, text=str(state["seed"]), bg=self.colors["BG"], fg=self.colors["TEXT"], font=self.F(10), width=6, anchor="w")
             seed_lbl.pack(side="left")
 
             def reseed():
@@ -776,15 +804,15 @@ class SkinStudio:
             self.doc, self.folder = updated, folder
             self.sel = self.doc["layers"].index(layers[0]) if layers else 0
             self._changed(relist=True, rebuild_props=True)
-            self._status(f"Added {kinds[state['kind']]} as {len(layers)} editable layer(s). Ctrl+Z to undo.")
+            self._status(f"Added {kinds[state['kind']]} as {len(layers)} editable layer(s). {uikit.label('z')} to undo.")
             g.destroy()
 
         build_controls()
-        foot = tk.Frame(g, bg=BG)
+        foot = tk.Frame(g, bg=self.colors["BG"])
         foot.pack(fill="x", side="bottom", padx=self.S(14), pady=self.S(10))
-        self._btn(foot, "Add to Project", apply, accent=True).pack(side="right")
-        self._btn(foot, "Cancel", g.destroy).pack(side="right", padx=(0, self.S(8)))
-        tk.Label(foot, text="Adds layers you can still edit, mask or delete.", bg=BG, fg=MUTED,
+        uikit.pack_buttons(self._btn(foot, "Add to Project", apply, accent=True),
+                           self._btn(foot, "Cancel", g.destroy), gap=self.S(theme.SPACE["sm"]))
+        tk.Label(foot, text="Adds layers you can still edit, mask or delete.", bg=self.colors["BG"], fg=self.colors["MUTED"],
                  font=self.F(8)).pack(side="left")
         g.after(60, refresh_preview)
         self._matgen = g
@@ -1051,7 +1079,7 @@ class SkinStudio:
             self.import_image(p)
 
     def _add_menu(self, anchor):
-        opts = dict(tearoff=0, bg=PANEL2, fg=TEXT, activebackground=SEL, activeforeground=TEXT, bd=0, font=self.F(10))
+        opts = dict(tearoff=0, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], activebackground=self.colors["ACCENT_BG"], activeforeground=self.colors["TEXT"], bd=0, font=self.F(10))
         m = tk.Menu(self.win, **opts)
         m.add_command(label="Solid Fill", command=lambda: self.add_layer("solid"))
         m.add_command(label="Linear Gradient", command=lambda: self.add_layer("gradient", kind="linear"))
@@ -1062,7 +1090,10 @@ class SkinStudio:
         m.add_cascade(label="Pattern", menu=pm)
         m.add_command(label="Image (Your Own Art)...", command=self.add_image)
         m.add_command(label="Text", command=lambda: self.add_layer("text"))
-        m.tk_popup(anchor.winfo_rootx(), anchor.winfo_rooty() + anchor.winfo_height())
+        try:
+            m.tk_popup(anchor.winfo_rootx(), anchor.winfo_rooty() + anchor.winfo_height())
+        finally:
+            m.grab_release()
 
     def select(self, i):
         if self.doc and 0 <= i < len(self.doc["layers"]) and i != self.sel:
@@ -1169,15 +1200,15 @@ class SkinStudio:
         if path and os.path.isfile(path):
             self.load_obj(path, record=False)
         elif path:
-            self.mesh_lbl.configure(text="The imported OBJ is missing. Reimport it or choose a model.", fg=MUTED)
+            self.mesh_lbl.configure(text="The imported OBJ is missing. Reimport it or choose a model.", fg=self.colors["MUTED"])
         elif valve_slug in self._workshop_models:
             self.choose_workshop_model(valve_slug, record=False)
         elif valve_slug:
-            self.mesh_lbl.configure(text="Download the Workshop models to restore this project's weapon.", fg=MUTED)
+            self.mesh_lbl.configure(text="Download the Workshop models to restore this project's weapon.", fg=self.colors["MUTED"])
         elif slug in weapon_library.MODELS:
             self.choose_model(slug, record=False)
         else:
-            self.mesh_lbl.configure(text="Choose a model or import your own OBJ.", fg=MUTED)
+            self.mesh_lbl.configure(text="Choose a model or import your own OBJ.", fg=self.colors["MUTED"])
 
     def choose_model(self, slug, record=True):
         if not self.doc:
@@ -1246,7 +1277,7 @@ class SkinStudio:
         self._sync_model_choice()
         n_uv = sum(1 for t in mesh["tris"] if t[3] >= 0)
         self.mesh_lbl.configure(text=f"Weapon: {mesh['name']}\n{len(mesh['tris']):,} triangles, {n_uv:,} with UVs",
-                                fg=TEXT)
+                                fg=self.colors["TEXT"])
         self._wire_cache = (None, None)
         self._full_wire = (None, None)
         self.schedule_render(0)
@@ -1259,27 +1290,55 @@ class SkinStudio:
             c.destroy()
         for i, l in enumerate(self.doc["layers"]):
             sel = i == self.sel
-            bg = self.sel_bg if sel else PANEL2
+            bg = self.sel_bg if sel else self.colors["PANEL2"]
             r = tk.Frame(self.lrows, bg=bg, cursor="hand2")
             r.pack(fill="x")
             tk.Frame(r, bg=self.acc if sel else bg, width=self.S(3)).pack(side="left", fill="y")
             vis = l.get("visible", True)
             eye = IconButton(r, "eye" if vis else "eye_off", lambda i=i: self.toggle("visible", i), size=self.S(14),
-                             pad=self.S(6), bg=bg, fg=TEXT if vis else MUTED, hover=BTN_HI,
-                             tip="Show / Hide", font=self.F(9))
+                             pad=self.S(6), bg=bg, fg=self.colors["TEXT"] if vis else self.colors["MUTED"], hover=self.colors["HOVER"],
+                             tip="Show / Hide", font=self.F(9), colors=self.colors)
             eye.pack(side="left")
-            name = tk.Label(r, text=l["name"], bg=bg, fg=TEXT if vis else MUTED, font=self.F(10, "bold" if sel else "normal"),
+            name = tk.Label(r, text=l["name"], bg=bg, fg=self.colors["TEXT"] if vis else self.colors["MUTED"], font=self.F(10, "bold" if sel else "normal"),
                             anchor="w")
             name.pack(side="left", fill="x", expand=True, padx=(self.S(2), 0), pady=self.S(4))
             if l.get("locked"):
                 IconButton(r, "lock", lambda i=i: self.toggle("locked", i), size=self.S(12), pad=self.S(6), bg=bg,
-                           fg=MUTED, hover=BTN_HI, tip="Unlock", font=self.F(9)).pack(side="right")
+                           fg=self.colors["MUTED"], hover=self.colors["HOVER"], tip="Unlock", font=self.F(9), colors=self.colors).pack(side="right")
             tag = TARGET_TAGS.get(l.get("target", "color"))
             if tag:
                 tk.Label(r, text=tag, bg=bg, fg=self.acc, font=self.F(8, "bold")).pack(side="right", padx=self.S(4))
             for wd in (r, name):
-                wd.bind("<Button-1>", lambda e, i=i: self.select(i))
+                wd.bind("<Button-1>", lambda e, i=i: (self.lcv.focus_set(), self.select(i)))
+                uikit.bind_context(wd, lambda e, i=i: self._layer_menu(e, i))
         self._update_title()
+
+    def _build_layer_menu(self):
+        menu = tk.Menu(self.lcv, tearoff=False, bg=self.colors["PANEL2"], fg=self.colors["TEXT"])
+        menu.add_command(label="Move Up", command=lambda: self.move(-1))
+        menu.add_command(label="Move Down", command=lambda: self.move(1))
+        menu.add_command(label="Show / Hide", command=lambda: self.toggle("visible"))
+        menu.add_command(label="Lock / Unlock", command=lambda: self.toggle("locked"))
+        menu.add_separator()
+        menu.add_command(label="Duplicate", accelerator=uikit.label("d"), command=self.duplicate)
+        menu.add_command(label="Delete", accelerator="Delete", command=self.delete_layer)
+        return menu
+
+    def _layer_menu(self, event, index):
+        self.lcv.focus_set()
+        self.select(index)
+        return self._popup_layer_menu(event.x_root, event.y_root)
+
+    def _layer_menu_from_keyboard(self, event):
+        if self.layer():
+            return self._popup_layer_menu(self.lcv.winfo_rootx(), self.lcv.winfo_rooty())
+
+    def _popup_layer_menu(self, x, y):
+        try:
+            self.layer_menu.tk_popup(x, y)
+        finally:
+            self.layer_menu.grab_release()
+        return "break"
 
     def _update_title(self):
         if self.doc:
@@ -1292,17 +1351,17 @@ class SkinStudio:
 
     # ------------------------------------------------------------ properties panel
     def _section(self, title):
-        tk.Label(self.props, text=title, bg=PANEL, fg=MUTED, font=self.F(9, "bold"), anchor="w").pack(
+        tk.Label(self.props, text=title, bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9, "bold"), anchor="w").pack(
             fill="x", padx=self.S(14), pady=(self.S(14), self.S(4)))
 
     def _row(self, label):
-        f = tk.Frame(self.props, bg=PANEL)
+        f = tk.Frame(self.props, bg=self.colors["PANEL"])
         f.pack(fill="x", padx=self.S(14), pady=self.S(3))
-        tk.Label(f, text=label, bg=PANEL, fg=MUTED, font=self.F(9), width=10, anchor="w").pack(side="left")
+        tk.Label(f, text=label, bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9), width=10, anchor="w").pack(side="left")
         return f
 
-    def _note(self, text, color=MUTED):
-        tk.Label(self.props, text=text, bg=PANEL, fg=color, font=self.F(9), wraplength=self.wrap, justify="left",
+    def _note(self, text, color=None):
+        tk.Label(self.props, text=text, bg=self.colors["PANEL"], fg=color or self.colors["MUTED"], font=self.F(9), wraplength=self.wrap, justify="left",
                  anchor="w").pack(fill="x", padx=self.S(14), pady=(self.S(2), self.S(2)))
 
     def _grab(self):
@@ -1314,19 +1373,19 @@ class SkinStudio:
 
     def _slider(self, label, value, lo, hi, cb, res=0.01, fmt="{:.2f}"):
         f = self._row(label)
-        val = tk.Label(f, text=fmt.format(value), bg=PANEL, fg=TEXT, font=self.F(9, family=MONO), width=7, anchor="e")
+        val = tk.Label(f, text=fmt.format(value), bg=self.colors["PANEL"], fg=self.colors["TEXT"], font=self.F(9, family=self.mono_font), width=7, anchor="e")
         val.pack(side="right")
 
         def on(v):
             val.configure(text=fmt.format(v))
             cb(v)
-        s = Slider(f, lo, hi, value, res, on, self.acc, self.k, PANEL, on_press=self._grab, on_release=self._let_go)
+        s = Slider(f, lo, hi, value, res, on, self.acc, self.k, self.colors["PANEL"], on_press=self._grab, on_release=self._let_go, colors=self.colors)
         s.pack(side="left", fill="x", expand=True, padx=(0, self.S(6)))
         return s
 
     def _swatch(self, parent, color, cb):
         s = tk.Frame(parent, bg=color, width=self.S(26), height=self.S(20), cursor="hand2",
-                     highlightthickness=1, highlightbackground="#55585f")
+                     highlightthickness=1, highlightbackground=self.colors["BORDER"])
 
         def pick(e=None):
             c = colorchooser.askcolor(color=s.cget("bg"), parent=self.win.winfo_toplevel())
@@ -1337,8 +1396,8 @@ class SkinStudio:
         return s
 
     def _entry(self, parent, value, cb):
-        e = tk.Entry(parent, bg=PANEL2, fg=TEXT, insertbackground=self.acc, relief="flat", highlightthickness=1,
-                     highlightbackground=BORDER, highlightcolor=self.acc, font=self.F(10))
+        e = tk.Entry(parent, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], insertbackground=self.acc, relief="flat", highlightthickness=1,
+                     highlightbackground=self.colors["BORDER"], highlightcolor=self.acc, font=self.F(10))
         e.insert(0, value)
         e.bind("<KeyRelease>", lambda ev: cb(e.get()))
         return e
@@ -1386,8 +1445,8 @@ class SkinStudio:
             self._combo(r, [PATTERN_LABELS[k] for k in sk.PATTERNS], PATTERN_LABELS.get(p.get("pattern", "camo")),
                         lambda v: self._set_pattern(_inv(PATTERN_LABELS)[v]), 18).pack(side="left")
             r = self._row("Seed")
-            sv = tk.Spinbox(r, from_=0, to=999999, width=8, bg=PANEL2, fg=TEXT, buttonbackground=BTN, relief="flat",
-                            insertbackground=self.acc, highlightthickness=1, highlightbackground=BORDER,
+            sv = tk.Spinbox(r, from_=0, to=999999, width=8, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], buttonbackground=self.colors["ICBG"], relief="flat",
+                            insertbackground=self.acc, highlightthickness=1, highlightbackground=self.colors["BORDER"],
                             font=self.F(10))
             sv.delete(0, "end")
             sv.insert(0, str(p.get("seed", 1)))
@@ -1404,8 +1463,8 @@ class SkinStudio:
             if p.get("pattern") == "splatter":
                 v = tk.BooleanVar(value=bool(p.get("transparent")))
                 tk.Checkbutton(self.props, text="Transparent Background", variable=v,
-                               command=lambda: self.set_prop("params.transparent", v.get()), bg=PANEL, fg=TEXT,
-                               selectcolor=PANEL2, activebackground=PANEL, activeforeground=TEXT, highlightthickness=0,
+                               command=lambda: self.set_prop("params.transparent", v.get()), bg=self.colors["PANEL"], fg=self.colors["TEXT"],
+                               selectcolor=self.colors["PANEL2"], activebackground=self.colors["PANEL"], activeforeground=self.colors["TEXT"], highlightthickness=0,
                                bd=0, font=self.F(10)).pack(anchor="w", padx=self.S(14))
         elif t == "image":
             r = self._row("Fit")
@@ -1473,8 +1532,8 @@ class SkinStudio:
                          lambda v: self.set_doc("normal_strength", v), 0.1, "{:.1f}")
             v = tk.BooleanVar(value=bool(d.get("normal_flip_g")))
             tk.Checkbutton(self.props, text="Flip Green (DirectX Style)", variable=v,
-                           command=lambda: self.set_doc("normal_flip_g", v.get()), bg=PANEL, fg=TEXT, selectcolor=PANEL2,
-                           activebackground=PANEL, activeforeground=TEXT, highlightthickness=0, bd=0,
+                           command=lambda: self.set_doc("normal_flip_g", v.get()), bg=self.colors["PANEL"], fg=self.colors["TEXT"], selectcolor=self.colors["PANEL2"],
+                           activebackground=self.colors["PANEL"], activeforeground=self.colors["TEXT"], highlightthickness=0, bd=0,
                            font=self.F(10)).pack(anchor="w", padx=self.S(14))
         hint = {"custom": "Exports the base color. Add Durability (Alpha) layers to control how fast paint wears.",
                 "gunsmith": "Exports base color and material mask: black wears off like paint, white stays as metal. "
@@ -1485,7 +1544,7 @@ class SkinStudio:
                        if str(d.get("style")).startswith("anodized") else "."))
         self._note(hint + " Roughness, pearlescent and normal maps are added when layers use them.")
         self._btn(self.props, "Export Textures", self.export, accent=True).pack(fill="x", padx=self.S(14), pady=(self.S(8), self.S(4)))
-        self.export_lbl = tk.Label(self.props, text="", bg=PANEL, fg=TEXT, font=self.F(9), wraplength=self.wrap,
+        self.export_lbl = tk.Label(self.props, text="", bg=self.colors["PANEL"], fg=self.colors["TEXT"], font=self.F(9), wraplength=self.wrap,
                                    justify="left", anchor="w", cursor="hand2")
         self.export_lbl.pack(fill="x", padx=self.S(14), pady=(self.S(2), self.S(14)))
         self.export_lbl.bind("<Button-1>", lambda e: self.open_export_folder())
@@ -1666,10 +1725,10 @@ class SkinStudio:
             c.delete("zoom")
             if c.winfo_height() > 40:
                 t = c.create_text(self.S(10), c.winfo_height() - self.S(8), anchor="sw", text=self.zoom_text,
-                                  fill=MUTED, font=self.F(9), tags="zoom")
+                                  fill=self.colors["MUTED"], font=self.F(9), tags="zoom")
                 bb = c.bbox(t)
                 if bb:
-                    c.create_rectangle(bb[0] - 4, bb[1] - 2, bb[2] + 4, bb[3] + 2, fill=PANEL2, outline="", tags="zoom")
+                    c.create_rectangle(bb[0] - 4, bb[1] - 2, bb[2] + 4, bb[3] + 2, fill=self.colors["PANEL2"], outline="", tags="zoom")
                     c.tag_raise(t)
 
     # ------------------------------------------------------------ 2D canvas
@@ -1784,7 +1843,7 @@ class SkinStudio:
         if cw < 20 or ch < 20:
             return
         if self.tex is None:
-            c.create_text(cw // 2, ch // 2, text="Rendering preview...", fill=MUTED, font=self.F(11))
+            c.create_text(cw // 2, ch // 2, text="Rendering preview...", fill=self.colors["MUTED"], font=self.F(11))
             return
         S = float(self.zoom)
         ox, oy = self.pan
@@ -1814,7 +1873,7 @@ class SkinStudio:
         img = ImageTk.PhotoImage(out.convert("RGB"))
         self._imgs["2d"] = img
         c.create_image(x0, y0, image=img, anchor="nw")
-        c.create_rectangle(ox - 1, oy - 1, ox + S, oy + S, outline=BORDER)
+        c.create_rectangle(ox - 1, oy - 1, ox + S, oy + S, outline=self.colors["BORDER"])
         self._zoom_text()
 
     # ------------------------------------------------------------ 3D preview (numpy)
@@ -1823,14 +1882,14 @@ class SkinStudio:
             return
         self.tab = key
         for k, b in self.tab_btns.items():
-            b.configure(bg=self.sel_bg if k == key else BTN, fg=self.acc if k == key else TEXT)
+            b.configure(bg=self.sel_bg if k == key else self.colors["ICBG"], fg=self.acc if k == key else self.colors["TEXT"])
         if key == "3d":
             self.cv.pack_forget()
             self.cv3.pack(fill="both", expand=True)
             if self.m3 is None:
                 self.cv3.delete("all")
                 self.cv3.create_text(max(150, self.cv3.winfo_width() // 2), max(100, self.cv3.winfo_height() // 2),
-                                     text="Choose a model or import an OBJ to preview it in 3D.", fill=MUTED,
+                                     text="Choose a model or import an OBJ to preview it in 3D.", fill=self.colors["MUTED"],
                                      font=self.F(11))
             self.request_3d(force=True)
         else:
@@ -1943,7 +2002,7 @@ class SkinStudio:
         ph = ImageTk.PhotoImage(img)
         self._imgs["3d"] = ph
         c.create_image(c.winfo_width() // 2, c.winfo_height() // 2, image=ph)
-        c.create_text(self.S(10), self.S(10), anchor="nw", fill=MUTED, font=self.F(9),
+        c.create_text(self.S(10), self.S(10), anchor="nw", fill=self.colors["MUTED"], font=self.F(9),
                       text=f"Drag to orbit · {len(self.m3['F']):,} faces · "
                            + ("material preview (roughness, metal, pearlescent)" if self._tex_maps is not None
                               else "base color preview") + " · approximate shading")
@@ -2003,12 +2062,13 @@ class SkinStudio:
     def _dialog(self, title, w, h):
         g = tk.Toplevel(self.win)
         g.title(title)
-        g.configure(bg=BG)
+        g.configure(bg=self.colors["BG"])
         g.geometry(f"{self.S(w)}x{self.S(h)}")
         g.transient(self.win.winfo_toplevel())
+        g.bind("<Escape>", lambda e: (g.destroy(), "break")[1])
         try:
             from nova import winstyle
-            g.after(50, lambda: winstyle.apply(g, BG, BORDER, TEXT))
+            g.after(50, lambda: winstyle.apply(g, self.colors["BG"], self.colors["BORDER"], self.colors["TEXT"]))
         except Exception:
             pass
         return g
@@ -2018,10 +2078,10 @@ class SkinStudio:
             self._guide.lift()
             return
         g = self._guide = self._dialog("Skin Studio - CS2 Guide", 680, 640)
-        tk.Label(g, text="How to Get Your Skin Into CS2", bg=BG, fg=TEXT, font=self.F(14, "bold")).pack(
+        tk.Label(g, text="How to Get Your Skin Into CS2", bg=self.colors["BG"], fg=self.colors["TEXT"], font=self.F(14, "bold")).pack(
             anchor="w", padx=self.S(18), pady=(self.S(14), self.S(8)))
-        t = tk.Text(g, bg=PANEL2, fg=TEXT, relief="flat", wrap="word", font=self.F(10), padx=self.S(14),
-                    pady=self.S(12), highlightthickness=1, highlightbackground=BORDER, spacing1=2, spacing3=4)
+        t = tk.Text(g, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], relief="flat", wrap="word", font=self.F(10), padx=self.S(14),
+                    pady=self.S(12), highlightthickness=1, highlightbackground=self.colors["BORDER"], spacing1=2, spacing3=4)
         t.tag_configure("h", font=self.F(11, "bold"), foreground=self.acc, spacing1=8)
         lines = []
         for ln in sk.GUIDE.split("\n")[1:]:  # re-flow the hard-wrapped guide so the Text widget wraps it
@@ -2048,16 +2108,16 @@ class SkinStudio:
             return self._settings_win
         st = dict(self.settings)
         g = self._settings_win = self._dialog("Skin Studio - Settings", 560, 600)
-        tk.Label(g, text="Settings", bg=BG, fg=TEXT, font=self.F(14, "bold")).pack(anchor="w", padx=self.S(18),
+        tk.Label(g, text="Settings", bg=self.colors["BG"], fg=self.colors["TEXT"], font=self.F(14, "bold")).pack(anchor="w", padx=self.S(18),
                                                                                  pady=(self.S(14), self.S(6)))
-        box = tk.Frame(g, bg=PANEL)
+        box = tk.Frame(g, bg=self.colors["PANEL"])
         box.pack(fill="both", expand=True, padx=self.S(18))
         vals = {}
 
         def row(label):
-            f = tk.Frame(box, bg=PANEL)
+            f = tk.Frame(box, bg=self.colors["PANEL"])
             f.pack(fill="x", padx=self.S(14), pady=self.S(6))
-            tk.Label(f, text=label, bg=PANEL, fg=TEXT, font=self.F(10), width=18, anchor="w").pack(side="left")
+            tk.Label(f, text=label, bg=self.colors["PANEL"], fg=self.colors["TEXT"], font=self.F(10), width=18, anchor="w").pack(side="left")
             return f
 
         def combo(label, options, current, key):
@@ -2071,9 +2131,9 @@ class SkinStudio:
 
         combo("Default Texture Size", [(f"{s} px", s) for s in sk.SIZES], st["default_size"], "default_size")
         f = row("UV Padding")
-        pad_lbl = tk.Label(f, text=f"{int(st['padding'])} px", bg=PANEL, fg=TEXT, font=self.F(9, family=MONO), width=6)
+        pad_lbl = tk.Label(f, text=f"{int(st['padding'])} px", bg=self.colors["PANEL"], fg=self.colors["TEXT"], font=self.F(9, family=self.mono_font), width=6)
         pad_lbl.pack(side="right")
-        pad = Slider(f, 0, 32, st["padding"], 1, lambda v: pad_lbl.configure(text=f"{int(v)} px"), self.acc, self.k)
+        pad = Slider(f, 0, 32, st["padding"], 1, lambda v: pad_lbl.configure(text=f"{int(v)} px"), self.acc, self.k, colors=self.colors)
         pad.pack(side="left", fill="x", expand=True, padx=(0, self.S(6)))
         vals["padding"] = lambda: int(pad.get())
         combo("Autosave", AUTOSAVE_LABELS, st["autosave_s"], "autosave_s")
@@ -2088,8 +2148,8 @@ class SkinStudio:
                                        sw.configure(bg=sk.SETTINGS_DEFAULTS["accent"]))).pack(side="left", padx=self.S(8))
         vals["accent"] = lambda: acc["v"]
         f = row("Export Folder")
-        ed = tk.Entry(f, bg=PANEL2, fg=TEXT, insertbackground=self.acc, relief="flat", highlightthickness=1,
-                      highlightbackground=BORDER, font=self.F(10))
+        ed = tk.Entry(f, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], insertbackground=self.acc, relief="flat", highlightthickness=1,
+                      highlightbackground=self.colors["BORDER"], font=self.F(10))
         ed.insert(0, st["export_dir"])
         ed.pack(side="left", fill="x", expand=True, ipady=self.S(3))
 
@@ -2100,14 +2160,14 @@ class SkinStudio:
                 ed.insert(0, p)
         self._btn(f, "Browse", browse).pack(side="left", padx=(self.S(6), 0))
         vals["export_dir"] = lambda: ed.get().strip()
-        tk.Label(box, text="Empty = the project's own export folder.", bg=PANEL, fg=MUTED, font=self.F(9),
+        tk.Label(box, text="Empty = the project's own export folder.", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9),
                  anchor="w").pack(fill="x", padx=self.S(14))
         f = row("File Names")
-        en = tk.Entry(f, bg=PANEL2, fg=TEXT, insertbackground=self.acc, relief="flat", highlightthickness=1,
-                      highlightbackground=BORDER, font=self.F(10, family=MONO))
+        en = tk.Entry(f, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], insertbackground=self.acc, relief="flat", highlightthickness=1,
+                      highlightbackground=self.colors["BORDER"], font=self.F(10, family=self.mono_font))
         en.insert(0, st["name_pattern"])
         en.pack(side="left", fill="x", expand=True, ipady=self.S(3))
-        ex = tk.Label(box, text="", bg=PANEL, fg=MUTED, font=self.F(9), anchor="w", justify="left",
+        ex = tk.Label(box, text="", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=self.F(9), anchor="w", justify="left",
                       wraplength=self.S(480))
         ex.pack(fill="x", padx=self.S(14))
 
@@ -2119,10 +2179,10 @@ class SkinStudio:
         en.bind("<KeyRelease>", example)
         example()
         vals["name_pattern"] = lambda: en.get()
-        bar = tk.Frame(g, bg=BG)
+        bar = tk.Frame(g, bg=self.colors["BG"])
         bar.pack(fill="x", padx=self.S(18), pady=self.S(14))
-        self._btn(bar, "Save", lambda: self.apply_settings({k: f() for k, f in vals.items()}), accent=True).pack(side="right")
-        self._btn(bar, "Cancel", g.destroy).pack(side="right", padx=(0, self.S(8)))
+        save = self._btn(bar, "Save", lambda: self.apply_settings({k: f() for k, f in vals.items()}), accent=True)
+        uikit.pack_buttons(save, self._btn(bar, "Cancel", g.destroy), gap=self.S(theme.SPACE["sm"]))
         self._btn(bar, "Restore Defaults", lambda: self.apply_settings(dict(sk.SETTINGS_DEFAULTS))).pack(side="left")
         return g
 

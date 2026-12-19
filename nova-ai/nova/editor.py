@@ -5,7 +5,7 @@ Open a file -> scrub with a frame preview + filmstrip -> set In/Out -> one-click
 All processing goes through powertools (the tested /video, /photo, /audiofx engine: ffmpeg, the GPU encoder
 you have (NVENC, AMF or Quick Sync) when it works, automatic CPU fallback). Originals are never overwritten - results are saved next to
 the source with a suffix. Previews are small PNGs made by ffmpeg in a temp folder; nothing heavy stays in RAM.
-Open with /editor, the Editor icon, or Ctrl+E.
+Open with /editor or the Editor icon.
 """
 import os
 import queue
@@ -15,14 +15,11 @@ import sys
 import tempfile
 import threading
 import tkinter as tk
-from tkinter import filedialog, ttk
+from tkinter import filedialog, font as tkfont, ttk
 
-from nova import diskcache, editlog, powertools as pt, timebase as tb
+from nova import diskcache, editlog, powertools as pt, theme, timebase as tb, uikit, winplace
 from nova.embedded_tool import mount_frame
 
-BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER = ("#101114", "#18191e", "#141519", "#ececf1", "#8a8d99",
-                                                 "#ff8a1f", "#2a2c34")
-BTN, BTN_HI = "#24262d", "#2f323b"
 VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v", ".gif"}
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".m4a", ".aif", ".aiff", ".ogg"}
@@ -65,6 +62,11 @@ class QuickEditor:
 
     def __init__(self, root, path=None, *, parent=None):
         self.root = root
+        self.colors = theme.active()
+        self.scale = winplace.ui_scale(root)
+        families = tkfont.families(root)
+        self.ui_font = theme.pick_font(families, theme.UI_FONTS)
+        self.mono_font = theme.pick_font(families, theme.MONO_FONTS, "TkFixedFont")
         self.q = queue.Queue()
         self.tmp = tempfile.mkdtemp(prefix="kaiyou_edit_")
         self.src, self.kind, self.dur = None, None, 0.0
@@ -81,87 +83,119 @@ class QuickEditor:
         self._draft_busy = self._draft_again = False
         self._mtime_ns = 0
         if parent is None:
-            w = self.win = tk.Toplevel(root, bg=BG)
+            w = self.win = tk.Toplevel(root, bg=self.colors["BG"])
             w.title("KaiYou - Editor")
-            w.geometry("1000x720")
-            w.minsize(760, 560)
+            screen = (w.winfo_screenwidth(), w.winfo_screenheight())
+            initial = tuple(min(self._px(size), limit) for size, limit in zip((1000, 720), screen))
+            minimum = tuple(min(self._px(size), limit) for size, limit in zip((760, 560), screen))
+            w.geometry(f"{initial[0]}x{initial[1]}")
+            w.minsize(*minimum)
             w.protocol("WM_DELETE_WINDOW", self.close)
             w.bind("<Escape>", lambda e: self.close())
             try:
                 from nova import winstyle
-                self._style_job = w.after(50, lambda: winstyle.apply(w, BG, BORDER, TEXT))
+                self._style_job = w.after(50, lambda: winstyle.apply(w, self.colors["BG"], self.colors["BORDER"], self.colors["TEXT"]))
             except Exception:
                 pass
         else:
-            w = self.win = mount_frame(parent, BG)
+            w = self.win = mount_frame(parent, self.colors["BG"])
         self._build()
         w.bind("<Destroy>", self._on_destroy, add="+")
-        w.bind("i", lambda e: self.set_in())
-        w.bind("o", lambda e: self.set_out())
+        uikit.accel(w, "o", lambda e: (self.pick(), "break")[1])
+        for key, action in (("i", self.set_in), ("o", self.set_out)):
+            w.bind(key, lambda e, run=action: self._trim_shortcut(e, run))
         self._poll()
         if path:
             self.load(path)
 
     # ------------------------------------------------------------ UI
+    def _px(self, size):
+        return round(size * self.scale)
+
+    def _trim_shortcut(self, event, action):
+        if not isinstance(event.widget, (tk.Entry, tk.Text, ttk.Entry)):
+            action()
+            return "break"
+
     def _btn(self, parent, text, cmd, accent=False):
-        b = tk.Label(parent, text=text, bg=ACCENT if accent else BTN, fg="#111" if accent else TEXT,
-                     font=("Segoe UI", 9, "bold" if accent else "normal"), padx=10, pady=5, cursor="hand2")
-        b.bind("<Button-1>", lambda e: cmd())
-        b.bind("<Enter>", lambda e: b.configure(bg="#ffa64d" if accent else BTN_HI))
-        b.bind("<Leave>", lambda e: b.configure(bg=ACCENT if accent else BTN))
+        bg = self.colors["ACCENT" if accent else "ICBG"]
+        fg = self.colors["ON_ACCENT" if accent else "TEXT"]
+        hover = self.colors["ACCENT_HI" if accent else "HOVER"]
+        b = tk.Button(parent, text=text, command=cmd, bg=bg, fg=fg, activebackground=hover,
+                      activeforeground=fg, font=(self.ui_font, 9, "bold" if accent else "normal"),
+                      padx=self._px(8), pady=self._px(4), cursor="hand2", relief="flat", bd=0,
+                      highlightthickness=1, highlightbackground=parent.cget("bg"),
+                      highlightcolor=self.colors["ACCENT"])
+        b.bind("<Return>", lambda e: (b.invoke(), "break")[1])
+        b.bind("<Enter>", lambda e: b.configure(bg=hover))
+        b.bind("<Leave>", lambda e: b.configure(bg=bg))
         return b
 
     def _build(self):
         w = self.win
         st = ttk.Style(w)
-        st.configure("Ed.Horizontal.TScale", troughcolor=PANEL2, background=ACCENT, bordercolor=BORDER,
-                     lightcolor=ACCENT, darkcolor=ACCENT, sliderlength=14)
-        top = tk.Frame(w, bg=BG)
+        st.configure("Ed.Horizontal.TScale", troughcolor=self.colors["PANEL2"], background=self.colors["ACCENT"], bordercolor=self.colors["BORDER"],
+                     lightcolor=self.colors["ACCENT"], darkcolor=self.colors["ACCENT"], sliderlength=14)
+        top = tk.Frame(w, bg=self.colors["BG"])
         top.pack(fill="x", padx=14, pady=(12, 6))
-        tk.Label(top, text="Editor", bg=BG, fg=ACCENT, font=("Segoe UI", 14, "bold")).pack(side="left")
-        self._btn(top, "Open file...", self.pick, accent=True).pack(side="right")
+        tk.Label(top, text="Editor", bg=self.colors["BG"], fg=self.colors["ACCENT"], font=(self.ui_font, 14, "bold")).pack(side="left")
+        self._btn(top, uikit.tip("Open file...", "o"), self.pick, accent=True).pack(side="right")
         self._btn(top, "Play in default player", self.play).pack(side="right", padx=6)
-        self.info = tk.Label(w, text="Open a video, photo or audio file to start.", bg=BG, fg=MUTED,
-                             font=("Segoe UI", 9), anchor="w")
+        self.info = tk.Label(w, text="Open a video, photo or audio file to start.", bg=self.colors["BG"], fg=self.colors["MUTED"],
+                             font=(self.ui_font, 9), anchor="w")
         self.info.pack(fill="x", padx=14)
 
-        self.preview = tk.Label(w, bg=PANEL2, fg=MUTED, text="No file", font=("Segoe UI", 11), height=16)
+        self.preview = tk.Label(w, bg=self.colors["PANEL2"], fg=self.colors["MUTED"], text="No file", font=(self.ui_font, 11), height=16)
         self.preview.pack(fill="both", expand=True, padx=14, pady=(8, 6))
 
-        tl = tk.Frame(w, bg=BG)
+        tl = tk.Frame(w, bg=self.colors["BG"])
         tl.pack(fill="x", padx=14)
-        self.strip = tk.Canvas(tl, bg=PANEL2, height=74, highlightthickness=1, highlightbackground=BORDER)
+        self.strip = tk.Canvas(tl, bg=self.colors["PANEL2"], height=self._px(74), highlightthickness=1, highlightbackground=self.colors["BORDER"])
         self.strip.pack(fill="x")
         self.strip.bind("<Button-1>", self._strip_click)
         self.strip.bind("<Configure>", lambda e: self._draw_strip())
         self.scrub = ttk.Scale(tl, from_=0, to=1, command=self._on_scrub, style="Ed.Horizontal.TScale")
         self.scrub.pack(fill="x", pady=(4, 0))
         self.scrub.bind("<ButtonRelease-1>", self._scrub_release, add="+")
-        row = tk.Frame(tl, bg=BG)
+        row = tk.Frame(tl, bg=self.colors["BG"])
         row.pack(fill="x", pady=4)
-        self.pos_lbl = tk.Label(row, text="0:00.00", bg=BG, fg=TEXT, font=("Consolas", 10))
+        self.pos_lbl = tk.Label(row, text="0:00.00", bg=self.colors["BG"], fg=self.colors["TEXT"], font=(self.mono_font, 10))
         self.pos_lbl.pack(side="left")
         self._btn(row, "Set In  [i]", self.set_in).pack(side="left", padx=(12, 4))
         self._btn(row, "Set Out  [o]", self.set_out).pack(side="left")
-        self.range_lbl = tk.Label(row, text="", bg=BG, fg=ACCENT, font=("Consolas", 10))
+        self.range_lbl = tk.Label(row, text="", bg=self.colors["BG"], fg=self.colors["ACCENT"], font=(self.mono_font, 10))
         self.range_lbl.pack(side="left", padx=12)
 
-        self.actions = tk.Frame(w, bg=PANEL)
+        self.actions = tk.Frame(w, bg=self.colors["PANEL"])
         self.actions.pack(fill="x", padx=14, pady=(6, 4))
-        self.log = tk.Text(w, bg=PANEL2, fg=TEXT, relief="flat", height=6, font=("Consolas", 9), wrap="word",
-                           padx=8, pady=6, highlightthickness=1, highlightbackground=BORDER, state="disabled")
-        self.log.tag_configure("link", foreground="#6cb6ff", underline=True)
+        self.log = tk.Text(w, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], relief="flat", height=6, font=(self.mono_font, 9), wrap="word",
+                           padx=8, pady=6, highlightthickness=1, highlightbackground=self.colors["BORDER"], state="disabled")
+        self.log.tag_configure("link", foreground=self.colors["LINK"], underline=True)
         self.log.tag_bind("link", "<Button-1>", self._open_out)
         self.log.tag_bind("link", "<Enter>", lambda e: self.log.configure(cursor="hand2"))
         self.log.tag_bind("link", "<Leave>", lambda e: self.log.configure(cursor=""))
         self.log.pack(fill="x", padx=14, pady=(0, 12))
         self._last_out = None
+        self._log_menu = tk.Menu(self.log, tearoff=False, bg=self.colors["PANEL2"], fg=self.colors["TEXT"])
+        self._log_menu.add_command(label="Copy", accelerator=uikit.label("c"),
+                                   command=lambda: self.log.event_generate("<<Copy>>"))
+        self._log_menu.add_command(label="Open output location", command=self._open_out)
+        uikit.bind_context(self.log, self._show_log_menu)
+
+    def _show_log_menu(self, event):
+        self._log_menu.entryconfigure(0, state="normal" if self.log.tag_ranges("sel") else "disabled")
+        self._log_menu.entryconfigure(1, state="normal" if self._last_out else "disabled")
+        try:
+            self._log_menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            self._log_menu.grab_release()
+        return "break"
 
     def _set_actions(self):
         for c in self.actions.winfo_children():
             c.destroy()
-        inner = tk.Frame(self.actions, bg=PANEL)
-        inner.pack(fill="x", padx=10, pady=8)
+        inner = tk.Frame(self.actions, bg=self.colors["PANEL"])
+        inner.pack(fill="x", padx=theme.SPACE["md"], pady=theme.SPACE["sm"])
         # Hand off to a full editor from the Craft suite when it's installed (/craft install filmcraft|photocraft)
         try:
             from nova import craft
@@ -171,8 +205,8 @@ class QuickEditor:
                 if craft.installed(big):
                     self._btn(inner, f"Open in {nice} ↗", lambda: self._say(craft.open_app(big, self.src))).pack(side="right")
                 else:
-                    tk.Label(inner, text=f"Need more? /craft install {big}", bg=PANEL, fg=MUTED,
-                             font=("Segoe UI", 8)).pack(side="right")
+                    tk.Label(inner, text=f"Need more? /craft install {big}", bg=self.colors["PANEL"], fg=self.colors["MUTED"],
+                             font=(self.ui_font, 8)).pack(side="right")
         except Exception:
             pass
         q = lambda s: f'"{self.src}"'  # noqa: E731
@@ -183,22 +217,22 @@ class QuickEditor:
             self.exact.trace_add("write", lambda *a: self._note("exact", self.exact.get()))
             self._btn(inner, "Trim In→Out", lambda: self.run("video", f'trim {q(0)} {self.t_in:.3f} {self.t_out:.3f}'
                                                                 + (" exact" if self.exact.get() else "")), True).pack(side="left")
-            tk.Checkbutton(inner, text="frame-exact", variable=self.exact, bg=PANEL, fg=MUTED, selectcolor=PANEL2,
-                           activebackground=PANEL, activeforeground=TEXT, highlightthickness=0,
+            tk.Checkbutton(inner, text="frame-exact", variable=self.exact, bg=self.colors["PANEL"], fg=self.colors["MUTED"], selectcolor=self.colors["PANEL2"],
+                           activebackground=self.colors["PANEL"], activeforeground=self.colors["TEXT"], highlightthickness=0,
                            bd=0).pack(side="left", padx=(2, 8))
             self.mb_var = tk.StringVar(value="25")
-            self.mb = tk.Entry(inner, width=4, bg=PANEL2, fg=TEXT, insertbackground=ACCENT, relief="flat",
-                               highlightthickness=1, highlightbackground=BORDER, textvariable=self.mb_var)
+            self.mb = tk.Entry(inner, width=4, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], insertbackground=self.colors["ACCENT"], relief="flat",
+                               highlightthickness=1, highlightbackground=self.colors["BORDER"], textvariable=self.mb_var)
             self.mb_var.trace_add("write", lambda *a: self._note("mb", self.mb_var.get()))
             self._btn(inner, "Compress to", lambda: self.run("video", f"compress {q(0)} {self.mb.get().strip() or '25'}")).pack(side="left")
             self.mb.pack(side="left", padx=(4, 2), ipady=3)
-            tk.Label(inner, text="MB", bg=PANEL, fg=MUTED).pack(side="left", padx=(0, 8))
+            tk.Label(inner, text="MB", bg=self.colors["PANEL"], fg=self.colors["MUTED"]).pack(side="left", padx=(0, 8))
             self._btn(inner, "GIF (In→Out)", lambda: self.run("video", f"gif {q(0)} {self.t_in:.2f} "
                                                               f"{max(0.5, min(15, self.t_out - self.t_in)):.2f}")).pack(side="left", padx=2)
             self._btn(inner, "Extract audio", lambda: self.run("video", f"audio {q(0)} mp3")).pack(side="left", padx=2)
             self._btn(inner, "Mute", lambda: self.run("video", f"mute {q(0)}")).pack(side="left", padx=2)
-            more = tk.Frame(self.actions, bg=PANEL)
-            more.pack(fill="x", padx=10, pady=(0, 8))
+            more = tk.Frame(self.actions, bg=self.colors["PANEL"])
+            more.pack(fill="x", padx=theme.SPACE["md"], pady=(0, theme.SPACE["sm"]))
             for label, args in [("1080p", "resize {f} 1080"), ("720p", "resize {f} 720"), ("Speed 2x", "speed {f} 2"),
                                 ("Slow 0.5x", "speed {f} 0.5"), ("Rotate 90°", "rotate {f} 90"),
                                 ("To MP4", "convert {f} mp4"), ("To WebM", "convert {f} webm"),
@@ -224,21 +258,21 @@ class QuickEditor:
             return
         win = tk.Toplevel(self.win)
         win.title("Export - KaiYou Editor")
-        win.configure(bg=PANEL)
+        win.configure(bg=self.colors["PANEL"])
         win.transient(self.win.winfo_toplevel())
         win.resizable(False, False)
         try:
             from nova import winstyle
-            win.after(50, lambda: winstyle.apply(win, PANEL, BORDER, TEXT))
+            win.after(50, lambda: winstyle.apply(win, self.colors["PANEL"], self.colors["BORDER"], self.colors["TEXT"]))
         except Exception:
             pass
         st = ttk.Style(win)
-        st.map("TCombobox", fieldbackground=[("readonly", PANEL2)], foreground=[("readonly", TEXT)],
-               selectbackground=[("readonly", PANEL2)], selectforeground=[("readonly", ACCENT)])
-        st.configure("TCombobox", fieldbackground=PANEL2, foreground=TEXT, background=BTN, arrowcolor=TEXT)
-        win.option_add("*TCombobox*Listbox.background", PANEL2)
-        win.option_add("*TCombobox*Listbox.foreground", TEXT)
-        body = tk.Frame(win, bg=PANEL)
+        st.map("Editor.TCombobox", fieldbackground=[("readonly", self.colors["PANEL2"])], foreground=[("readonly", self.colors["TEXT"])],
+               selectbackground=[("readonly", self.colors["PANEL2"])], selectforeground=[("readonly", self.colors["ACCENT"])])
+        st.configure("Editor.TCombobox", fieldbackground=self.colors["PANEL2"], foreground=self.colors["TEXT"], background=self.colors["ICBG"], arrowcolor=self.colors["TEXT"])
+        win.option_add("*TCombobox*Listbox.background", self.colors["PANEL2"])
+        win.option_add("*TCombobox*Listbox.foreground", self.colors["TEXT"])
+        body = tk.Frame(win, bg=self.colors["PANEL"])
         body.pack(fill="both", padx=16, pady=14)
         vars_ = {}
         rows = []
@@ -246,9 +280,10 @@ class QuickEditor:
 
         def row(label, values, default, key, width=30):
             r = len(rows)
-            tk.Label(body, text=label, bg=PANEL, fg=MUTED, font=("Segoe UI", 9), anchor="w").grid(row=r, column=0, sticky="w", pady=3)
+            tk.Label(body, text=label, bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=(self.ui_font, 9), anchor="w").grid(row=r, column=0, sticky="w", pady=3)
             v = tk.StringVar(value=default)
-            cb = ttk.Combobox(body, textvariable=v, values=values, state="readonly", width=width)
+            cb = ttk.Combobox(body, textvariable=v, values=values, state="readonly", width=width,
+                              style="Editor.TCombobox")
             cb.grid(row=r, column=1, sticky="w", pady=3, padx=(10, 0))
             vars_[key] = v
             rows.append(cb)
@@ -264,9 +299,9 @@ class QuickEditor:
             row("Codec", ep.CODECS, ep.CODECS[0], "codec")
             row("Quality", ep.QUALITY, ep.QUALITY[0], "quality")
             r = len(rows)
-            tk.Label(body, text="Size limit (MB)", bg=PANEL, fg=MUTED, font=("Segoe UI", 9)).grid(row=r, column=0, sticky="w", pady=3)
-            size = tk.Entry(body, width=8, bg=PANEL2, fg=TEXT, insertbackground=ACCENT, relief="flat",
-                            highlightthickness=1, highlightbackground=BORDER)
+            tk.Label(body, text="Size limit (MB)", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=(self.ui_font, 9)).grid(row=r, column=0, sticky="w", pady=3)
+            size = tk.Entry(body, width=8, bg=self.colors["PANEL2"], fg=self.colors["TEXT"], insertbackground=self.colors["ACCENT"], relief="flat",
+                            highlightthickness=1, highlightbackground=self.colors["BORDER"])
             size.insert(0, "19")
             size.grid(row=r, column=1, sticky="w", padx=(10, 0), pady=3)
             rows.append(size)
@@ -277,11 +312,11 @@ class QuickEditor:
         loud = tk.BooleanVar(value=False)
         rng = tk.BooleanVar(value=bool(self.dur and (self.t_in > 0.01 or self.t_out < self.dur - 0.01)))
         for text, var in [("Normalize audio to -14 LUFS (streaming loudness)", loud), ("Only export In → Out", rng)]:
-            tk.Checkbutton(body, text=text, variable=var, bg=PANEL, fg=TEXT, selectcolor=PANEL2, activebackground=PANEL,
-                           activeforeground=TEXT, highlightthickness=0, bd=0).grid(row=len(rows), column=0, columnspan=2,
+            tk.Checkbutton(body, text=text, variable=var, bg=self.colors["PANEL"], fg=self.colors["TEXT"], selectcolor=self.colors["PANEL2"], activebackground=self.colors["PANEL"],
+                           activeforeground=self.colors["TEXT"], highlightthickness=0, bd=0).grid(row=len(rows), column=0, columnspan=2,
                                                                                     sticky="w", pady=(6, 0))
             rows.append(None)
-        info = tk.Label(body, text="", bg=PANEL, fg=MUTED, font=("Segoe UI", 8), justify="left", anchor="w", wraplength=380)
+        info = tk.Label(body, text="", bg=self.colors["PANEL"], fg=self.colors["MUTED"], font=(self.ui_font, 8), justify="left", anchor="w", wraplength=380)
         info.grid(row=len(rows), column=0, columnspan=2, sticky="w", pady=(8, 0))
         rows.append(info)
         res_names = {v: n for n, v in ep.RESOLUTIONS}
@@ -375,10 +410,10 @@ class QuickEditor:
                 self.q.put(("done",))
             threading.Thread(target=work, daemon=True).start()
 
-        btns = tk.Frame(win, bg=PANEL)
+        btns = tk.Frame(win, bg=self.colors["PANEL"])
         btns.pack(fill="x", padx=16, pady=(0, 14))
-        self._btn(btns, "Export", go, accent=True).pack(side="right")
-        self._btn(btns, "Cancel", win.destroy).pack(side="right", padx=6)
+        uikit.pack_buttons(self._btn(btns, "Export", go, accent=True),
+                           self._btn(btns, "Cancel", win.destroy), gap=self._px(8))
         self._cancel_export = cancel
         win.bind("<Return>", lambda e: go())
         win.bind("<Escape>", lambda e: win.destroy())
@@ -431,7 +466,7 @@ class QuickEditor:
             bits.append(fmt_t(self.dur))
         if v.get("width"):
             bits.append(f"{v['width']}x{v['height']}")
-        self.info.configure(text="  ·  ".join(bits), fg=TEXT)
+        self.info.configure(text="  ·  ".join(bits), fg=self.colors["TEXT"])
         self.rate = tb.parse_rate(v.get("fps")) if self.kind == "video" else None
         self.scrub.configure(to=max(0.01, self.dur))
         self.scrub.set(0)
@@ -569,7 +604,7 @@ class QuickEditor:
     def _wave_async(self):
         def work():
             out = os.path.join(self.tmp, "wave.png")
-            self._ff(["-i", self.src, "-filter_complex", "showwavespic=s=1200x68:colors=#ff8a1f", "-frames:v", "1", out])
+            self._ff(["-i", self.src, "-filter_complex", f"showwavespic=s=1200x68:colors={self.colors['ACCENT']}", "-frames:v", "1", out])
             self.q.put(("wave", out if os.path.exists(out) else None))
         threading.Thread(target=work, daemon=True).start()
 
@@ -579,12 +614,13 @@ class QuickEditor:
         if not self.dur:
             return
         W = max(1, c.winfo_width())
+        H = c.winfo_height()
         x_in, x_out, x_pos = (W * self.t_in / self.dur, W * self.t_out / self.dur, W * self.pos / self.dur)
-        c.create_rectangle(0, 0, x_in, 74, fill="#000000", stipple="gray50", outline="", tags="marks")
-        c.create_rectangle(x_out, 0, W, 74, fill="#000000", stipple="gray50", outline="", tags="marks")
-        c.create_line(x_in, 0, x_in, 74, fill=ACCENT, width=3, tags="marks")
-        c.create_line(x_out, 0, x_out, 74, fill=ACCENT, width=3, tags="marks")
-        c.create_line(x_pos, 0, x_pos, 74, fill="#ffffff", width=2, tags="marks")
+        c.create_rectangle(0, 0, x_in, H, fill="#000000", stipple="gray50", outline="", tags="marks")
+        c.create_rectangle(x_out, 0, W, H, fill="#000000", stipple="gray50", outline="", tags="marks")
+        c.create_line(x_in, 0, x_in, H, fill=self.colors["ACCENT"], width=3, tags="marks")
+        c.create_line(x_out, 0, x_out, H, fill=self.colors["ACCENT"], width=3, tags="marks")
+        c.create_line(x_pos, 0, x_pos, H, fill="#ffffff", width=2, tags="marks")
 
     def _strip_click(self, e):
         if self.dur:

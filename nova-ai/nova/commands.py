@@ -915,6 +915,18 @@ def cmd_calc(args, ctx):
     return f"`{args}` = **{val}**"
 
 
+@command("brief", "/brief [note.md]", "Read or list this chat's text references", "Knowledge")
+def cmd_brief(args, ctx):
+    from . import brief
+    yield from brief.read(ctx, _clean_path(args))
+
+
+@command("detach", "/detach", "Stop prioritizing this chat's references", "Knowledge")
+def cmd_detach(args, ctx):
+    ctx.store.execute("DELETE FROM chat_sources WHERE conv_id=?", (ctx.conv_id,))
+    yield "Cleared chat references. Documents remain searchable in this profile's Knowledge index."
+
+
 @command("decompile", "/decompile <file>", "Analyze/decompile a file (exe, dll, jar, pyc, apk, flp…)", "Tools")
 def cmd_decompile(args, ctx):
     path = _clean_path(args)

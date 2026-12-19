@@ -422,6 +422,10 @@ class Brain:
             if prev:
                 query = prev[-1][:300] + " " + text
         ctx = self.retrieve(query)
+        from . import brief
+        pinned = brief.sources(self.store, conv_id)
+        if pinned:
+            ctx["knowledge"] = brief.passages(self.store, pinned, text)
         saved = preferences.prompt_text(self.store.preferences(), self.store.keywords(query))
         msgs = [{"role": "system", "content": self.system_prompt(ctx, extra_context, source, saved)}]
         msgs += hist
@@ -444,7 +448,10 @@ class Brain:
                     raise Cancelled() from None
                 if streamed:
                     raise
-                answer = self.offline_answer(text)
+                from . import brief
+                pinned = brief.sources(self.store, conv_id)
+                answer = (brief.excerpts(brief.passages(self.store, pinned, text))
+                          if pinned else self.offline_answer(text))
                 if not answer:
                     raise
                 yield f"{error}\n\n{answer}"

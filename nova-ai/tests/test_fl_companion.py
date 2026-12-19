@@ -152,3 +152,41 @@ def test_watcher_requests_graceful_close_and_tracks_existing_companion(monkeypat
     assert launches[0]["stdin"] == watcher.subprocess.PIPE
     assert launches[0]["env"]["KAIYOU_FL_WATCHER_PIPE"] == "1"
     assert stdin.closed == should_close
+
+
+def test_disconnected_monitor_recovers_within_remaining_display(companion, monkeypatch):
+    monkeypatch.setattr(companion.desktop, "monitor_work_areas", lambda root: [(0, 0, 1920, 1040)])
+    monkeypatch.setattr(companion.desktop, "ui_scale", lambda root: 1.5)
+    geometry = []
+    window = SimpleNamespace(s={"geometry": "600x790+-1600+60", "maximized": False},
+                             minsize=lambda *size: None, geometry=geometry.append,
+                             bind=lambda *args, **kwargs: None, _remember_placement=None)
+    assert companion.desktop.parse_geometry(window.s["geometry"])[2] == -1600
+
+    companion.Companion._restore_placement(window)
+
+    width, height, x, y = companion.desktop.parse_geometry(geometry[0])
+    assert x == 0 and 0 <= y < 1040
+    assert (width, height) == (780, 968)
+    assert y + height <= 1040
+    assert window._normal_geometry == geometry[0]
+
+
+def test_maximizing_preserves_normal_window_placement(companion):
+    window = SimpleNamespace(s={"maximized": False}, _normal_geometry="600x790+100+100",
+                             state=lambda: "zoomed", geometry=lambda: "1920x1040+0+0",
+                             tk=SimpleNamespace(call=lambda *args: "win32"))
+
+    companion.Companion._remember_placement(window)
+
+    assert window.s["maximized"]
+    assert window._normal_geometry == "600x790+100+100"
+    window.state = lambda: "iconic"
+    companion.Companion._remember_placement(window)
+    assert window.s["maximized"]
+
+    window.state = lambda: "normal"
+    window.geometry = lambda: "650x795+150+150"
+    companion.Companion._remember_placement(window)
+    assert not window.s["maximized"]
+    assert window._normal_geometry == "650x795+150+150"

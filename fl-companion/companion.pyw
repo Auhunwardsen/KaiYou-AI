@@ -11,7 +11,6 @@ import math
 import queue
 import os
 import random
-import re
 import subprocess
 import sys
 import threading
@@ -25,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import music_engine as me  # noqa: E402
 import synth  # noqa: E402
 import commands as cmds  # noqa: E402
+import desktop  # noqa: E402
 import icons as ui_icons  # noqa: E402
 from local_files import replace_text, write_export  # noqa: E402
 
@@ -47,7 +47,7 @@ UI_FONT = "Segoe UI"  # upgraded to "Segoe UI Variable Text" on Windows 11 at st
 
 DEFAULTS = {"key": "A", "mood": "Dark / Trap", "bpm": 140, "on_top": True, "genre": "Trap",
             "bars_per_chord": 1, "chord_rhythm": "Sustain", "sevenths": False, "geometry": "",
-            "ui_scale": 1.0, "accent": "Orange", "export_dir": ""}
+            "ui_scale": 1.0, "accent": "Orange", "export_dir": "", "maximized": False}
 
 # Same accent choices as KaiYou (Settings). Each: (accent, active/hover)
 ACCENTS = {"Orange": ("#ff994d", "#ffb47c"), "Blue": ("#4c9dff", "#7ab6ff"), "Teal": ("#2ec4b6", "#5ad8cc"),
@@ -103,7 +103,8 @@ def load_settings():
             settings[key] = default
     if not math.isfinite(settings["ui_scale"]):
         settings["ui_scale"] = DEFAULTS["ui_scale"]
-    if not re.fullmatch(r"\d+x\d+[+-]\d+[+-]\d+", settings["geometry"]):
+    placement = desktop.parse_geometry(settings["geometry"])
+    if not placement or not all(placement[:2]) or placement[2] is None:
         settings["geometry"] = ""
     return settings
 
@@ -192,6 +193,8 @@ def stop_audio():
 class Companion(tk.Tk):
     def __init__(self):
         host = os.environ.get("KAIYOU_EMBED") or None
+        if host is None:
+            desktop.dpi_aware()
         super().__init__(use=host)
         self.embedded = host is not None
         self.s = load_settings()
@@ -207,13 +210,7 @@ class Companion(tk.Tk):
                 ui_icons.app_icon(self, "flcompanion")
             except Exception:
                 pass
-            self.minsize(max(520, round(510 * SCALE)), max(660, round(530 + 120 * SCALE)))
-            if self.s.get("geometry"):
-                self.geometry(self.s["geometry"])
-            else:
-                w, h = max(600, round(510 * SCALE)), 790
-                x = self.winfo_screenwidth() - w - 20
-                self.geometry(f"{w}x{h}+{max(0, x)}+40")
+            self._restore_placement()
             self.attributes("-topmost", bool(self.s["on_top"]))
         self._style()
         self.session_start = time.time()
@@ -259,11 +256,13 @@ class Companion(tk.Tk):
         self.cmd_entry.bind("<Up>", lambda e: self._history(-1))
         self.cmd_entry.bind("<Down>", lambda e: self._history(1))
         self._action(cbar, "Run", "send", self._submit_cmd, "Accent.TButton").pack(side="right", padx=(6, 0))
-        self.hint = tk.Label(self, text="/help for commands   ·   Tab to complete   ·   Ctrl+L to focus",
+        self.hint = tk.Label(self, text=f"/help for commands   ·   Tab to complete   ·   {desktop.label('L')} to focus",
                              fg=MUTED, bg=BG, anchor="w", font=(UI_FONT, fs(8)))
         self.hint.pack(fill="x", padx=19, pady=(0, 8))
         self.cmd_hist, self.hist_i = [], 0
-        self.bind_all("<Control-l>", lambda e: (self.cmd_entry.focus_set(), "break")[1])
+        desktop.accel(self, "L", lambda e: self._focus_command())
+        desktop.accel(self, "K", lambda e: self._open_command_palette())
+        desktop.accel(self, "comma", lambda e: self._shortcut_settings())
 
         self.nb = nb = ttk.Notebook(self)
         nb.pack(fill="both", expand=True, padx=18, pady=(0, 8))
@@ -294,12 +293,144 @@ class Companion(tk.Tk):
                     self._q.put(self._close)
             threading.Thread(target=wait_for_parent, daemon=True).start()
         if not self.embedded:
+            self._build_menu()
             self.protocol("WM_DELETE_WINDOW", self._close)
             try:
                 import winstyle  # dark, color-matched Windows 11 title bar
                 self.after(60, lambda: winstyle.apply(self, BG, BORDER, FG))
             except Exception:
                 pass
+
+    def _restore_placement(self):
+        dpi = desktop.ui_scale(self)
+        monitors = desktop.monitor_work_areas(self)
+        min_w = round(max(520, 510 * SCALE) * dpi)
+        min_h = round(max(660, 530 + 120 * SCALE) * dpi)
+        if monitors:
+            min_w = min(min_w, min(m[2] for m in monitors))
+            min_h = min(min_h, max(1, min(m[3] for m in monitors) - round(48 * dpi)))
+        minimum = (min_w, min_h)
+        self.minsize(*minimum)
+        geometry = self.s["geometry"]
+        if not geometry:
+            w = round(max(600, 510 * SCALE) * dpi)
+            h = round(790 * dpi)
+            if monitors:
+                left, top, width, height = next((m for m in monitors if m[0] <= 0 < m[0] + m[2]
+                                                 and m[1] <= 0 < m[1] + m[3]), monitors[0])
+                w = min(w, width)
+                h = min(h, max(1, height - round(48 * dpi)))
+                x = max(left, left + width - w - round(20 * dpi))
+                y = top + round(12 * dpi)
+            else:
+                x, y = max(0, self.winfo_screenwidth() - w - 20), 40
+            geometry = f"{w}x{h}+{x}+{y}"
+        self._normal_geometry = desktop.clamp_geometry(geometry, monitors, minimum)
+        self.geometry(self._normal_geometry)
+        self.bind("<Configure>", self._remember_placement, add="+")
+        if self.s["maximized"]:
+            self.after_idle(self._maximize)
+
+    def _maximize(self):
+        try:
+            self.state("zoomed")
+        except tk.TclError:
+            try:
+                self.attributes("-zoomed", True)
+            except tk.TclError:
+                pass
+
+    def _remember_placement(self, event=None):
+        if event is not None and event.widget is not self:
+            return
+        state = self.state()
+        if state in ("iconic", "withdrawn"):
+            return
+        maximized = state == "zoomed"
+        if not maximized and self.tk.call("tk", "windowingsystem") == "x11":
+            maximized = bool(self.attributes("-zoomed"))
+        self.s["maximized"] = maximized
+        if state == "normal" and not maximized:
+            self._normal_geometry = self.geometry()
+
+    def _focus_command(self):
+        self.cmd_entry.focus_set()
+        return "break"
+
+    def _shortcut_settings(self):
+        self.open_settings()
+        return "break"
+
+    def _build_menu(self):
+        menu = tk.Menu(self)
+        companion = tk.Menu(menu, tearoff=False)
+        companion.add_command(label="Command Palette", accelerator=desktop.label("K"), command=self._open_command_palette)
+        companion.add_command(label="Focus Command Entry", accelerator=desktop.label("L"), command=self._focus_command)
+        companion.add_command(label="Exports", command=lambda: open_folder(EXPORT_DIR))
+        companion.add_separator()
+        companion.add_command(label="Settings", accelerator=desktop.label("comma"), command=self.open_settings)
+        companion.add_command(label="Close", command=self._close)
+        menu.add_cascade(label="Companion", menu=companion)
+        tabs = tk.Menu(menu, tearoff=False)
+        for tab in self.nb.tabs():
+            tabs.add_command(label=self.nb.tab(tab, "text"), command=lambda page=tab: self.nb.select(page))
+        menu.add_cascade(label="View", menu=tabs)
+        self.configure(menu=menu)
+
+    def _open_command_palette(self):
+        if getattr(self, "_palette", None) and self._palette.winfo_exists():
+            self._palette.lift()
+            self._palette_entry.focus_set()
+            return "break"
+        win = self._palette = tk.Toplevel(self)
+        win.title("Command Palette")
+        win.transient(self)
+        win.configure(bg=BG)
+        tk.Label(win, text="Search commands", bg=BG, fg=FG, font=(UI_FONT, fs(9))).pack(
+            anchor="w", padx=12, pady=(12, 4))
+        query = tk.StringVar(win)
+        entry = self._palette_entry = ttk.Entry(win, textvariable=query)
+        entry.pack(fill="x", padx=12)
+        results = tk.Listbox(win, height=10, width=32, bg=INPUT, fg=FG, selectbackground=ACCENT,
+                             selectforeground=INK, exportselection=False, font=(UI_FONT, fs(10)))
+        results.pack(fill="both", expand=True, padx=12, pady=(6, 12))
+        empty = tk.Label(win, text="No matching commands", bg=BG, fg=MUTED, font=(UI_FONT, fs(9)))
+        commands = cmds.all_command_names()
+
+        def update(*_):
+            term = query.get().strip().casefold()
+            matches = [name for name in commands if term in name.casefold()]
+            results.delete(0, "end")
+            if matches:
+                results.insert("end", *matches)
+                results.selection_set(0)
+                results.activate(0)
+                empty.pack_forget()
+            else:
+                empty.pack(anchor="w", padx=12, pady=(0, 12))
+
+        def choose(_=None):
+            selection = results.curselection()
+            if selection:
+                self.cmd_var.set(results.get(selection[0]) + " ")
+                win.destroy()
+                self._focus_command()
+                self.cmd_entry.icursor("end")
+            return "break"
+
+        def focus_results(_):
+            if results.size():
+                results.focus_set()
+            return "break"
+
+        query.trace_add("write", update)
+        update()
+        entry.bind("<Down>", focus_results)
+        win.bind("<Return>", choose)
+        results.bind("<Double-Button-1>", choose)
+        win.bind("<Escape>", lambda e: win.destroy())
+        entry.focus_set()
+        return "break"
 
     # ---------------------------------------------------------- style helpers
     def _style(self):
@@ -587,7 +718,7 @@ class Companion(tk.Tk):
                                      highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT)
         self.drum_canvas.pack(fill="x", pady=6)
         self.drum_canvas.bind("<Button-1>", lambda e: self._drum_click(e, False))
-        self.drum_canvas.bind("<Button-3>", lambda e: self._drum_click(e, True))
+        desktop.bind_context(self.drum_canvas, lambda e: self._drum_click(e, True))
         self.drum_canvas.bind("<Configure>", lambda e: self._draw_drums())
         self.drum_canvas.bind("<FocusIn>", lambda e: self._draw_drums())
         self.drum_canvas.bind("<FocusOut>", lambda e: self._draw_drums())
@@ -637,6 +768,7 @@ class Companion(tk.Tk):
         self.drum_canvas.focus_set()
         self.drum_focus = (r, i)
         self._change_drum_step(r, i, right)
+        return "break"
 
     def _drum_key(self, event):
         if not self.grid_data:
@@ -1272,24 +1404,17 @@ class Companion(tk.Tk):
         row(0, "Text and UI size")
         cur = float(self.s.get("ui_scale") or 1.0)
         scale_var = tk.StringVar(value=min(UI_SCALES, key=lambda x: abs(x[1] - cur))[0])
-        ttk.Combobox(body, textvariable=scale_var, values=[n for n, _ in UI_SCALES], state="readonly", width=18).grid(
-            row=0, column=1, sticky="w", padx=(10, 0))
+        scale_box = ttk.Combobox(body, textvariable=scale_var, values=[n for n, _ in UI_SCALES],
+                                 state="readonly", width=18)
+        scale_box.grid(row=0, column=1, sticky="w", padx=(10, 0))
         row(1, "Accent color")
         accent_var = tk.StringVar(value=self.s.get("accent") or "Orange")
         sw_row = tk.Frame(body, bg=BG)
         sw_row.grid(row=1, column=1, sticky="w", padx=(10, 0))
-        sws = {}
-
-        def pick(n):
-            accent_var.set(n)
-            for k, w in sws.items():
-                w.configure(highlightbackground=FG if k == n else BG)
-        for name, (col, _hi) in ACCENTS.items():
-            w = tk.Frame(sw_row, bg=col, width=20, height=20, highlightthickness=2, cursor="hand2")
-            w.pack(side="left", padx=(0, 5))
-            w.bind("<ButtonRelease-1>", lambda e, n=name: pick(n))
-            sws[name] = w
-        pick(accent_var.get())
+        ttk.Combobox(sw_row, textvariable=accent_var, values=list(ACCENTS), state="readonly", width=12).pack(side="left")
+        swatch = tk.Frame(sw_row, bg=ACCENTS[accent_var.get()][0], width=20, height=20)
+        swatch.pack(side="left", padx=6)
+        accent_var.trace_add("write", lambda *_: swatch.configure(bg=ACCENTS[accent_var.get()][0]))
         row(2, "Exports folder")
         exp_var = tk.StringVar(value=self.s.get("export_dir") or EXPORT_DIR)
         ef = tk.Frame(body, bg=BG)
@@ -1322,9 +1447,11 @@ class Companion(tk.Tk):
             win.destroy()
         btns = tk.Frame(win, bg=BG)
         btns.pack(fill="x", padx=16, pady=(0, 14))
-        ttk.Button(btns, text="Save", style="Accent.TButton", command=save).pack(side="right")
-        ttk.Button(btns, text="Cancel", command=win.destroy).pack(side="right", padx=6)
+        ok = ttk.Button(btns, text="Save", style="Accent.TButton", command=save)
+        cancel = ttk.Button(btns, text="Cancel", command=win.destroy)
+        desktop.pack_buttons(ok, cancel)
         win.bind("<Escape>", lambda e: win.destroy())
+        scale_box.focus_set()
         return win
 
     def _toggle_top(self):
@@ -1343,7 +1470,8 @@ class Companion(tk.Tk):
                       genre=self.genre_var.get(), bars_per_chord=int(self.bpc_var.get()),
                       chord_rhythm=self.crh_var.get(), sevenths=self.sev_var.get())
         if not self.embedded:
-            self.s["geometry"] = self.geometry()
+            self._remember_placement()
+            self.s["geometry"] = self._normal_geometry
         try:
             save_settings(self.s)
         except OSError as exc:

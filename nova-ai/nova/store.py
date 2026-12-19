@@ -50,6 +50,8 @@ CREATE INDEX IF NOT EXISTS ix_items_kind ON items(kind);
 CREATE TABLE IF NOT EXISTS chunks(
     id INTEGER PRIMARY KEY, path TEXT, idx INTEGER, text TEXT, mtime REAL, embedding BLOB);
 CREATE INDEX IF NOT EXISTS ix_chunks_path ON chunks(path);
+CREATE TABLE IF NOT EXISTS chat_sources(
+    conv_id INTEGER NOT NULL, path TEXT NOT NULL, PRIMARY KEY(conv_id,path));
 CREATE TABLE IF NOT EXISTS kv(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS preferences(
     key TEXT PRIMARY KEY, label TEXT NOT NULL, value TEXT NOT NULL, updated REAL NOT NULL);
@@ -563,6 +565,7 @@ class Store:
     def delete_conv(self, conv_id):
         with self.lock:
             self.db.execute("DELETE FROM messages WHERE conv_id=?", (conv_id,))
+            self.db.execute("DELETE FROM chat_sources WHERE conv_id=?", (conv_id,))
             self.db.execute("DELETE FROM conversations WHERE id=?", (conv_id,))
 
     def add_message(self, conv_id, role, content):
@@ -888,6 +891,7 @@ class Store:
         params = (path_prefix, len(directory), directory)
         with self.lock:
             ids = [r[0] for r in self.query("SELECT id FROM chunks WHERE " + where, params)]
+            self.execute("DELETE FROM chat_sources WHERE " + where, params)
             self.execute("DELETE FROM chunks WHERE " + where, params)
             self.execute("DELETE FROM kv WHERE key LIKE 'study-session:%' AND value IN (SELECT path FROM study WHERE " + where + ")", params)
             self.execute("DELETE FROM study WHERE " + where, params)

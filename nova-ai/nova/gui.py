@@ -641,7 +641,7 @@ class Transcript:
         self.welcome_intro.grid(row=1, column=0, columnspan=2, sticky="ew", padx=4, pady=(4, 20))
         cards = [
             ("doctor", "Check PC health", "Review hardware and system status.", lambda: self.win.send("/pc")),
-            ("workspace-attach", "Analyze a file", "Inspect a project, archive or executable.", self.win.analyze_file),
+            ("workspace-attach", "Attach files", "Discuss notes or inspect a project, archive or executable.", self.win.analyze_file),
             ("create", "Make a picture", "Generate an image locally, no credits.", lambda: self.win.fill_input("/image ")),
             ("plus", "Save an idea", "Capture a thought, task or note for later.",
              lambda: self.win.fill_input("/idea ")),
@@ -1015,7 +1015,7 @@ class NovaWindow:
                                          highlightcolor=ACCENT)
         box.grid(row=3, column=0, columnspan=2, sticky="ew", padx=20)
         box.grid_columnconfigure(1, weight=1)
-        self.attach_button = FlatButton(box, "Analyze file", self.analyze_file, "ghost", font=f["small_b"],
+        self.attach_button = FlatButton(box, "Attach files", self.analyze_file, "ghost", font=f["small_b"],
                                         padx=6, pady=4, icon="workspace-attach")
         self.attach_button.grid(row=0, column=0, sticky="s", padx=(8, 0), pady=8)
         for button, key in zip((*self.header_actions, self.attach_button), ("b", "comma", "d", "e", None)):
@@ -2176,9 +2176,9 @@ class NovaWindow:
 
     # ------------------------------------------------------------ files
     def analyze_file(self):
-        p = filedialog.askopenfilename(parent=self.root, title="Pick a file for KaiYou to analyze / decompile")
-        if p:
-            self.import_files([p])
+        paths = filedialog.askopenfilenames(parent=self.root, title="Attach text to chat or analyze other files")
+        if paths:
+            self.import_files(paths)
 
     def import_files(self, paths):
         paths = [p for p in paths if p and os.path.isfile(p)]
@@ -2187,9 +2187,12 @@ class NovaWindow:
             return
         self.toast(f"Importing {len(paths)} file(s)…")
 
+        from nova import brief, markdown_import
+
         def go():
-            return [self.svc.import_file(p) for p in paths]
-        self.bg(go, then=lambda dests: [self.send(f"/decompile {d}") for d in (dests or []) if d])
+            return [p if os.path.splitext(p)[1].lower() in markdown_import.EXTENSIONS
+                    else self.svc.import_file(p) for p in paths]
+        self.bg(go, then=lambda dests: [self.send(brief.attachment(d)) for d in (dests or []) if d])
 
     # ------------------------------------------------------------ timers
     @staticmethod
@@ -2602,6 +2605,10 @@ class NovaWindow:
                 old = [None]
 
                 def proc(h, msg, wp, lp, old=old):
+                    if msg == getattr(self, "tray_event", -1):
+                        if lp in (0x0202, 0x0405):  # left release or balloon click
+                            self.q.put(("restore", None))
+                        return 0
                     if msg == WM_DROPFILES:
                         try:
                             count = shell32.DragQueryFileW(wp, 0xFFFFFFFF, None, 0)
@@ -2624,7 +2631,8 @@ class NovaWindow:
                 shell32.DragAcceptFiles(hwnd, True)
                 self._dnd.append((hwnd, old[0], cb, setwl))
         except Exception:
-            self._dnd = []
+            # Retain any callback that has already been registered with Windows.
+            return
 
     def _win_cleanup(self):
         if not IS_WIN:

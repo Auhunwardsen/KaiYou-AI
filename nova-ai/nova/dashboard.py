@@ -2,7 +2,7 @@
 KaiYou Learning Dashboard - a native window (tkinter) that shows what KaiYou is learning, live,
 and lets you steer it: focus on a topic for a set time, learn/absorb now, pause, change the bandwidth share.
 
-Open it with /dashboard in the chat, the Dashboard icon, or Ctrl+D.
+Open it with /dashboard in chat, the Dashboard icon, or Ctrl/Cmd+D.
 Data is read in-process; anything slow runs on a background thread so the window never freezes.
 Refreshes every 4 s only while the window is open and not minimized.
 """
@@ -14,14 +14,11 @@ import threading
 import time
 import tkinter as tk
 from collections import Counter
-from tkinter import filedialog, ttk
+from tkinter import filedialog, font, ttk
 
 from nova import absorb, polite, webmind
-from nova import config, center, learn
+from nova import config, center, learn, theme, winplace, winstyle
 
-BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, GOOD, BAD = ("#101216", "#1b1e24", "#141519", "#ececf1", "#abb4c4",
-                                                    "#ff994d", "#3ecf6e", "#ff5d5d")
-BTN, BTN_HI = "#2b3039", "#2f323b"
 DURATIONS = [("15 min", 15), ("30 min", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480)]
 REFRESH_MS = 4000
 
@@ -72,21 +69,29 @@ class LearningDashboard:
         self.q = queue.Queue()
         self.busy = False
         w = self.win = tk.Toplevel(root)
+        self.colors = theme.active()
+        self.font_family = theme.pick_font(font.families(w), theme.UI_FONTS)
         w.title("KaiYou - Learning Dashboard")
-        w.configure(bg=BG)
-        w.geometry("1050x730")
-        w.minsize(720, 570)
+        w.configure(bg=self.colors["BG"])
+        w.geometry(winplace.format_geometry(self.px(1050), self.px(730)))
+        w.minsize(self.px(720), self.px(570))
         self._style()
         self._build()
-        try:
-            from nova import winstyle
-            w.after(50, lambda: winstyle.apply(w, BG, "#2a2c34", TEXT))
-        except Exception:
-            pass
+        w.after(50, self._style_titlebar)
         w.protocol("WM_DELETE_WINDOW", self.close)
         w.bind("<Escape>", lambda e: self.close())
         self.refresh(heavy=True)
         self._poll()
+
+    def px(self, value):
+        return round(value * winplace.ui_scale(self.win))
+
+    def _style_titlebar(self):
+        c = self.colors
+        state = self.win.state()
+        if winstyle.apply(self.win, c["BG"], c["BORDER"], c["TEXT"], dark=c["MODE"] == "dark"):
+            if state in ("iconic", "zoomed", "withdrawn"):
+                self.win.state(state)
 
     # ------------------------------------------------------------ layout
     def _style(self):
@@ -100,42 +105,55 @@ class LearningDashboard:
         st.layout("Dash.Treeview.Heading", [("Dash.cell", {"sticky": "nswe", "children": [
             ("Treeheading.padding", {"sticky": "nswe", "children": [
             ("Treeheading.text", {"sticky": "nswe"})]})]})])
-        st.configure("Dash.Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
-                     borderwidth=0, rowheight=39, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL,
-                     font=("Segoe UI", 10))
-        st.configure("Dash.Treeview.Heading", background=BTN, foreground=MUTED, relief="flat",
-                     borderwidth=0, padding=(2, 8), font=("Segoe UI", 9, "bold"))
-        st.map("Dash.Treeview", background=[("selected", "#493427")], foreground=[("selected", TEXT)])
+        c = self.colors
+        st.configure("Dash.Treeview", background=c["PANEL"], fieldbackground=c["PANEL"], foreground=c["TEXT"],
+                     borderwidth=0, rowheight=self.px(39), bordercolor=c["PANEL"], lightcolor=c["PANEL"], darkcolor=c["PANEL"],
+                     font=(self.font_family, 10))
+        st.configure("Dash.Treeview.Heading", background=self.colors["ICBG"], foreground=self.colors["MUTED"], relief="flat",
+                     borderwidth=0, padding=(self.px(2), self.px(8)), font=(self.font_family, 9, "bold"))
+        st.map("Dash.Treeview", background=[("selected", self.colors["ACCENT_BG"])], foreground=[("selected", self.colors["TEXT"])])
         st.layout("Dash.TNotebook", [("Frame.border", {"sticky": "nswe"})])
         st.layout("Dash.TNotebook.Tab", [])
-        st.configure("Dash.TNotebook", background=BG, borderwidth=0, tabmargins=0)
-        self.win.option_add("*TCombobox*Listbox.background", PANEL2)
-        self.win.option_add("*TCombobox*Listbox.foreground", TEXT)
+        st.configure("Dash.TNotebook", background=self.colors["BG"], borderwidth=0, tabmargins=0)
+        for name in ("Dash.TCombobox", "Dash.TSpinbox"):
+            st.configure(name, fieldbackground=c["PANEL2"], background=c["PANEL2"], foreground=c["TEXT"],
+                         arrowcolor=c["TEXT"], bordercolor=c["BORDER"], padding=self.px(theme.SPACE["xs"]))
+            st.map(name, fieldbackground=[("readonly", c["PANEL2"])], foreground=[("readonly", c["TEXT"])],
+                   selectbackground=[("readonly", c["ACCENT_BG"])], selectforeground=[("readonly", c["TEXT"])])
+        st.configure("Dash.Horizontal.TProgressbar", background=c["ACCENT"], troughcolor=c["PANEL2"])
+        st.configure("Dash.Vertical.TScrollbar", background=c["SCROLL"], troughcolor=c["PANEL2"],
+                     arrowcolor=c["TEXT"])
 
-    def _label(self, parent, text, size=10, fg=TEXT, bold=False, **kw):
-        return tk.Label(parent, text=text, bg=parent["bg"], fg=fg, anchor="w",
-                        font=("Segoe UI", size, "bold" if bold else "normal"), **kw)
+    def _label(self, parent, text, size=10, fg=None, bold=False, **kw):
+        return tk.Label(parent, text=text, bg=parent["bg"], fg=fg or self.colors["TEXT"], anchor="w",
+                        font=(self.font_family, size, "bold" if bold else "normal"), **kw)
 
     def _card(self, parent, title):
-        f = tk.Frame(parent, bg=PANEL)
-        self._label(f, title, 12, TEXT, True).pack(fill="x", padx=16, pady=(12, 8))
-        body = tk.Frame(f, bg=PANEL)
+        f = tk.Frame(parent, bg=self.colors["PANEL"])
+        self._label(f, title, 12, self.colors["TEXT"], True).pack(fill="x", padx=16, pady=(12, 8))
+        body = tk.Frame(f, bg=self.colors["PANEL"])
         body.pack(fill="both", expand=True, padx=16, pady=(0, 14))
         return f, body
 
     def _btn(self, parent, text, cmd, accent=False):
-        return tk.Button(parent, text=text, bg=ACCENT if accent else BTN, fg="#21140b" if accent else TEXT,
-                         activebackground="#ffb67c" if accent else BTN_HI,
-                         activeforeground="#17100a" if accent else TEXT, relief="flat", bd=0,
-                         font=("Segoe UI", 10, "bold"), padx=13, pady=6, cursor="hand2", command=cmd)
+        c = self.colors
+        button = tk.Button(parent, text=text, bg=c["ACCENT"] if accent else c["ICBG"],
+                           fg=c["ON_ACCENT"] if accent else c["TEXT"],
+                           activebackground=c["ACCENT_HI"] if accent else c["HOVER"],
+                           activeforeground=c["ON_ACCENT"] if accent else c["TEXT"], relief="flat", bd=0,
+                           font=(self.font_family, 10, "bold"), padx=self.px(13), pady=self.px(6),
+                           cursor="hand2", command=cmd, takefocus=True, highlightthickness=1,
+                           highlightbackground=parent["bg"], highlightcolor=c["TEXT"])
+        button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
+        return button
 
     def _table(self, parent, cols, height=4):
         table = ttk.Treeview(parent, style="Dash.Treeview", columns=[c[0] for c in cols],
                              show="headings", height=height, selectmode="browse")
         for key, name, width in cols:
             table.heading(key, text=name, anchor="w")
-            table.column(key, width=width, minwidth=50, stretch=key in ("task", "what", "p"))
-        bar = ttk.Scrollbar(parent, command=table.yview)
+            table.column(key, width=self.px(width), minwidth=self.px(50), stretch=key in ("task", "what", "p"))
+        bar = ttk.Scrollbar(parent, style="Dash.Vertical.TScrollbar", command=table.yview)
         def scroll(lo, hi):
             bar.set(lo, hi)
             if float(lo) <= 0 and float(hi) >= 1:
@@ -151,100 +169,102 @@ class LearningDashboard:
         self.refresh_ms, self.worker_filter, self.sort_order = REFRESH_MS, "All", "Priority"
         self.accent_widgets = []
         self.hub = None
-        outer = self.outer = tk.Frame(w, bg=BG)
+        outer = self.outer = tk.Frame(w, bg=self.colors["BG"])
         outer.pack(fill="both", expand=True, padx=24, pady=18)
-        head = tk.Frame(outer, bg=BG)
+        head = tk.Frame(outer, bg=self.colors["BG"])
         head.pack(fill="x")
-        logo = self.logo = tk.Canvas(head, width=40, height=40, bg=BG, highlightthickness=0)
+        logo = self.logo = tk.Canvas(head, width=self.px(40), height=self.px(40), bg=self.colors["BG"], highlightthickness=0)
         logo.pack(side="left", padx=(0, 12))
         for x, h in enumerate((12, 26, 38, 20, 30, 12)):
-            logo.create_line(5 + x*6, 20-h/2, 5+x*6, 20+h/2, fill=ACCENT, width=4, capstyle="round")
-        self.heading = self._label(head, "Command Center", 19, TEXT, True)
+            x = self.px(5 + x * 6)
+            logo.create_line(x, self.px(20 - h / 2), x, self.px(20 + h / 2), fill=self.colors["ACCENT"],
+                             width=self.px(4), capstyle="round")
+        self.heading = self._label(head, "Command Center", 19, self.colors["TEXT"], True)
         self.heading.pack(side="left")
-        self.summary = self._label(head, "Checking status...", 10, MUTED, True)
+        self.summary = self._label(head, "Checking status...", 10, self.colors["MUTED"], True)
         self.summary.pack(side="right")
-        nav = self.nav = tk.Frame(outer, bg=BG)
+        nav = self.nav = tk.Frame(outer, bg=self.colors["BG"])
         nav.pack(fill="x", pady=(14, 0))
         self.tabs = ttk.Notebook(outer, style="Dash.TNotebook")
         self.tabs.pack(fill="both", expand=True, pady=(14, 0))
-        self.center, library, self.controls, history = [tk.Frame(self.tabs, bg=BG) for _ in range(4)]
+        self.center, library, self.controls, history = [tk.Frame(self.tabs, bg=self.colors["BG"]) for _ in range(4)]
         self.history = history
         self._nav = {}
         for page, title in ((self.center, "Overview"), (library, "Knowledge"), (self.controls, "Learning controls"),
                             (history, "Activity")):
             self.tabs.add(page)
-            block = tk.Frame(nav, bg=BG)
+            block = tk.Frame(nav, bg=self.colors["BG"])
             block.pack(side="left", padx=(0, 20))
             button = self._btn(block, title, lambda p=page: self.tabs.select(p))
-            button.configure(bg=BG, padx=4)
+            button.configure(bg=self.colors["BG"], padx=4)
             button.pack()
-            line = tk.Frame(block, height=3, bg=BG)
+            line = tk.Frame(block, height=3, bg=self.colors["BG"])
             line.pack(fill="x")
             self._nav[str(page)] = (button, line)
         def select(event=None):
             for name, (button, line) in self._nav.items():
                 active = name == self.tabs.select()
-                button.configure(fg=ACCENT if active else MUTED)
-                line.configure(bg=ACCENT if active else BG)
+                button.configure(fg=self.colors["ACCENT"] if active else self.colors["MUTED"])
+                line.configure(bg=self.colors["ACCENT"] if active else self.colors["BG"])
         self.tabs.bind("<<NotebookTabChanged>>", select)
         select()
-        stats = self.stats = tk.Frame(self.center, bg=BG)
+        stats = self.stats = tk.Frame(self.center, bg=self.colors["BG"])
         stats.pack(fill="x", pady=(0, 14))
         self.metrics = []
-        for i, (title, color) in enumerate((("Workers", ACCENT), ("Knowledge base", "#85c5ff"),
-                                             ("Local model", "#79ddbe"))):
+        for i, (title, color) in enumerate((("Workers", self.colors["ACCENT"]), ("Knowledge base", self.colors["LINK"]),
+                                             ("Local model", self.colors["GOOD"]))):
             stats.columnconfigure(i, weight=1, uniform="metric")
-            card = tk.Frame(stats, bg=PANEL)
+            card = tk.Frame(stats, bg=self.colors["PANEL"])
             card.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 6, 0 if i == 2 else 6))
             tk.Frame(card, bg=color, width=3).pack(side="left", fill="y")
-            self._label(card, title, 10, MUTED, True).pack(fill="x", padx=15, pady=(12, 0))
-            value = self._label(card, "Loading", 17, TEXT, True)
+            self._label(card, title, 10, self.colors["MUTED"], True).pack(fill="x", padx=15, pady=(12, 0))
+            value = self._label(card, "Loading", 17, self.colors["TEXT"], True)
             value.pack(fill="x", padx=15)
-            detail = self._label(card, "", 9, MUTED)
+            detail = self._label(card, "", 9, self.colors["MUTED"])
             detail.pack(fill="x", padx=15, pady=(0, 12))
             self.metrics.append((value, detail))
         block, body = self._card(self.center, "Worker status")
         self.worker_panel = block
         block.pack(fill="both", expand=True)
         self._worker_message = "Checking worker reports..."
-        self.worker_detail = self._label(body, self._worker_message, 10, MUTED)
+        self.worker_detail = self._label(body, self._worker_message, 10, self.colors["MUTED"])
         self.worker_detail.pack(side="bottom", fill="x", pady=(10, 0))
         self.workers = self._table(body, [("source", "Worker", 120), ("state", "Status", 100),
                                           ("task", "Latest update", 290), ("age", "Updated", 100)])
-        for state, color in (("running", ACCENT), ("busy", ACCENT), ("stale", BAD), ("blocked", BAD),
-                             ("invalid", BAD), ("queued", MUTED)):
+        for state, color in (("running", self.colors["ACCENT"]), ("busy", self.colors["ACCENT"]), ("stale", self.colors["BAD"]), ("blocked", self.colors["BAD"]),
+                             ("invalid", self.colors["BAD"]), ("queued", self.colors["MUTED"])):
             self.workers.tag_configure(state, foreground=color)
         self.workers.bind("<<TreeviewSelect>>", self._detail)
-        foot = tk.Frame(self.center, bg=BG)
+        foot = tk.Frame(self.center, bg=self.colors["BG"])
         foot.pack(fill="x", pady=(12, 0))
-        self.pill_state = self._label(foot, "", 10, MUTED)
+        self.pill_state = self._label(foot, "", 10, self.colors["MUTED"])
         self.pill_state.pack(side="left", fill="x", expand=True)
         self._btn(foot, "Refresh", lambda: self.refresh(True)).pack(side="right")
         search_button = self._btn(foot, "Search knowledge", lambda: self.hub.navigate("library") if self.hub else self.tabs.select(library), True)
         self.accent_widgets.append(search_button)
         search_button.pack(side="right", padx=10)
 
-        search = tk.Frame(library, bg=PANEL, padx=14, pady=12)
+        search = tk.Frame(library, bg=self.colors["PANEL"], padx=14, pady=12)
         search.pack(fill="x")
-        self.query = tk.Entry(search, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat", font=("Segoe UI", 11))
+        self.query = tk.Entry(search, bg=self.colors["BG"], fg=self.colors["TEXT"], insertbackground=self.colors["ACCENT"], relief="flat", font=(self.font_family, 11))
         self.query.pack(side="left", fill="x", expand=True, ipady=7)
         self.query.bind("<Return>", self._search)
         self._btn(search, "Search local files", self._search, True).pack(side="left", padx=(10, 0))
         self._btn(search, "Clear", self._clear_search).pack(side="left", padx=(8, 0))
-        imports = tk.Frame(library, bg=PANEL, padx=14, pady=8)
+        imports = tk.Frame(library, bg=self.colors["PANEL"], padx=14, pady=8)
         imports.pack(fill="x", pady=(0, 12))
         self.import_buttons = (
             self._btn(imports, "Import note files…", self._choose_markdown),
             self._btn(imports, "Import note folder…", lambda: self._choose_markdown(folder=True)),
         )
         for button in self.import_buttons:
-            button.configure(takefocus=True, highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
+            button.configure(takefocus=True, highlightthickness=1, highlightbackground=self.colors["PANEL"], highlightcolor=self.colors["TEXT"])
             button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
             button.pack(side="left", padx=(0, 8))
-        self.result = tk.Text(library, bg=PANEL, fg=TEXT, padx=16, pady=12, relief="flat", height=5,
-                              font=("Segoe UI", 10), wrap="word", state="disabled", spacing3=5)
+        self.result = tk.Text(library, bg=self.colors["PANEL"], fg=self.colors["TEXT"], padx=16, pady=12, relief="flat", height=5,
+                              font=(self.font_family, 10), wrap="word", state="disabled", spacing3=5)
         self.result.pack(fill="both", expand=True)
-        self.result.tag_configure("title", foreground=ACCENT, font=("Segoe UI", 11, "bold"))
+        self.result.tag_configure("title", foreground=self.colors["ACCENT"], font=(self.font_family, 11, "bold"))
         self._search_id = 0
         self._searching = False
         self._knowledge_body = ""
@@ -253,7 +273,7 @@ class LearningDashboard:
         # Keep the original text-widget API for integrations.
         self.learned = self.result
         self._library = library
-        lower = tk.Frame(library, bg=BG)
+        lower = tk.Frame(library, bg=self.colors["BG"])
         lower.pack(fill="both", expand=True, pady=(12, 0))
         sc, sb = self._card(lower, "Web topics")
         sc.pack(side="left", fill="both", expand=True, padx=(0, 6))
@@ -263,56 +283,56 @@ class LearningDashboard:
         self.recent = self._table(rb, [("what", "Source", 195), ("when", "Updated", 98)], 2)
         focus, fb = self._card(self.controls, "Focus on a topic")
         focus.pack(fill="x")
-        row = tk.Frame(fb, bg=PANEL)
+        row = tk.Frame(fb, bg=self.colors["PANEL"])
         row.pack(fill="x")
-        self.topic = tk.Entry(row, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat", font=("Segoe UI", 11))
+        self.topic = tk.Entry(row, bg=self.colors["BG"], fg=self.colors["TEXT"], insertbackground=self.colors["ACCENT"], relief="flat", font=(self.font_family, 11))
         self.topic.pack(side="left", fill="x", expand=True, ipady=7)
         self.topic.insert(0, "e.g. vocal mixing")
         self.topic.bind("<FocusIn>", lambda e: self.topic.get().startswith("e.g.") and self.topic.delete(0, "end"))
         self.topic.bind("<Return>", lambda e: self.start_focus())
-        self.dur = ttk.Combobox(row, values=[d[0] for d in DURATIONS], width=10, state="readonly")
+        self.dur = ttk.Combobox(row, style="Dash.TCombobox", values=[d[0] for d in DURATIONS], width=10, state="readonly")
         self.dur.set("2 hours")
         self.dur.pack(side="left", padx=10)
         self._btn(row, "Start", self.start_focus, True).pack(side="left")
         self._btn(row, "Stop", self.stop_focus).pack(side="left", padx=(6, 0))
-        self.focus_lbl = self._label(fb, "", fg=MUTED)
+        self.focus_lbl = self._label(fb, "", fg=self.colors["MUTED"])
         self.focus_lbl.pack(fill="x", pady=8)
-        self.focus_bar = ttk.Progressbar(fb, maximum=100)
+        self.focus_bar = ttk.Progressbar(fb, style="Dash.Horizontal.TProgressbar", maximum=100)
         self.focus_bar.pack(fill="x")
         controls, cb = self._card(self.controls, "Web learning")
         controls.pack(fill="x", pady=12)
-        self.pill_budget = self._label(cb, "", fg=MUTED)
+        self.pill_budget = self._label(cb, "", fg=self.colors["MUTED"])
         self.pill_budget.pack(fill="x", pady=(0, 8))
-        row = tk.Frame(cb, bg=PANEL)
+        row = tk.Frame(cb, bg=self.colors["PANEL"])
         row.pack(fill="x")
         self.pause_btn = self._btn(row, "Pause web learning", self.toggle_web)
         self.pause_btn.pack(side="left")
         self._btn(row, "Learn now", lambda: self._job("Learning", lambda: webmind.learn_cycle(force=True))).pack(side="left", padx=8)
-        self._label(row, "Bandwidth %", fg=MUTED).pack(side="left", padx=6)
-        self.share = ttk.Spinbox(row, from_=0.1, to=10, increment=0.1, width=5, command=self.set_share)
+        self._label(row, "Bandwidth %", fg=self.colors["MUTED"]).pack(side="left", padx=6)
+        self.share = ttk.Spinbox(row, style="Dash.TSpinbox", from_=0.1, to=10, increment=0.1, width=5, command=self.set_share)
         self.share.pack(side="left")
-        self._label(row, "Link Mbps", fg=MUTED).pack(side="left", padx=5)
-        self.link = ttk.Spinbox(row, from_=1, to=100000, width=7, command=self.set_share)
+        self._label(row, "Link Mbps", fg=self.colors["MUTED"]).pack(side="left", padx=5)
+        self.link = ttk.Spinbox(row, style="Dash.TSpinbox", from_=1, to=100000, width=7, command=self.set_share)
         self.link.pack(side="left")
         for field in (self.link, self.share):
             field.bind("<Return>", lambda e: self.set_share())
             field.bind("<FocusOut>", lambda e: self.set_share())
-        self.rate_label = self._label(cb, "", fg=MUTED)
+        self.rate_label = self._label(cb, "", fg=self.colors["MUTED"])
         self.rate_label.pack(anchor="w", pady=4)
         local, row = self._card(self.controls, "Local inbox")
         local.pack(fill="x")
         self._btn(row, "Open folder", self.open_inbox).pack(side="left", padx=(0, 8))
         self._btn(row, "Absorb files", lambda: self._job("Absorbing", lambda: absorb.cycle(force=True)), True).pack(side="left")
         study_button = self._btn(row, "Study notes…", self._open_study)
-        study_button.configure(takefocus=True, highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
+        study_button.configure(takefocus=True, highlightthickness=1, highlightbackground=self.colors["PANEL"], highlightcolor=self.colors["TEXT"])
         study_button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
         study_button.pack(side="left", padx=(8, 0))
-        self.ctrl_lbl = self._label(self.controls, "", fg=MUTED, wraplength=620, justify="left")
+        self.ctrl_lbl = self._label(self.controls, "", fg=self.colors["MUTED"], wraplength=620, justify="left")
         self.ctrl_lbl.pack(fill="x", pady=10)
-        self.act = tk.Text(history, bg=PANEL, fg=TEXT, relief="flat", font=("Segoe UI", 10), height=6,
+        self.act = tk.Text(history, bg=self.colors["PANEL"], fg=self.colors["TEXT"], relief="flat", font=(self.font_family, 10), height=6,
                            wrap="word", padx=16, pady=14, state="disabled", spacing3=8)
-        self.act.tag_configure("src", foreground=ACCENT)
-        self.act.tag_configure("muted", foreground=MUTED)
+        self.act.tag_configure("src", foreground=self.colors["ACCENT"])
+        self.act.tag_configure("muted", foreground=self.colors["MUTED"])
         self.act.pack(fill="both", expand=True)
         self._refreshing = False
         self._pending = False
@@ -410,7 +430,7 @@ class LearningDashboard:
         if self.busy:
             return
         self.busy = True
-        self.ctrl_lbl.configure(text=f"{label}...", fg=ACCENT)
+        self.ctrl_lbl.configure(text=f"{label}...", fg=self.colors["ACCENT"])
 
         def work():
             try:
@@ -522,7 +542,7 @@ class LearningDashboard:
                         self._render(msg[2], msg[1])
                         self.last_render = time.time()
                     except Exception as exc:
-                        self.summary.configure(text=f"Refresh failed ({type(exc).__name__}). Retrying...", fg=BAD)
+                        self.summary.configure(text=f"Refresh failed ({type(exc).__name__}). Retrying...", fg=self.colors["BAD"])
                         import logging
                         logging.getLogger("nova").exception("Dashboard refresh failed")
                 elif msg[0] == "markdown":
@@ -543,7 +563,7 @@ class LearningDashboard:
                         txt = absorb._summarize(res).replace("\n", "  ")[:220]
                     else:
                         txt = str(res)[:200]
-                    self.ctrl_lbl.configure(text=f"{msg[1]} done: {txt}", fg=MUTED)
+                    self.ctrl_lbl.configure(text=f"{msg[1]} done: {txt}", fg=self.colors["MUTED"])
                     self.refresh(heavy=True)
         except queue.Empty:
             pass
@@ -556,11 +576,11 @@ class LearningDashboard:
         st, web, (ok, why) = d.get("status", {}), d.get("web", {}), d.get("polite", (True, ""))
         working = st.get("working_on")
         if working:
-            self.pill_state.configure(text=working, fg=ACCENT)
+            self.pill_state.configure(text=working, fg=self.colors["ACCENT"])
         elif st and ok:
-            self.pill_state.configure(text="Ready to learn (PC is free)", fg=GOOD)
+            self.pill_state.configure(text="Ready to learn (PC is free)", fg=self.colors["GOOD"])
         else:
-            self.pill_state.configure(text=why if st else "KaiYou status unavailable", fg=MUTED)
+            self.pill_state.configure(text=why if st else "KaiYou status unavailable", fg=self.colors["MUTED"])
         if "sources" in d:
             sources = d["sources"]
             self._sources = None if sources is None else sorted(sources, key=lambda row: -row[2])
@@ -599,10 +619,10 @@ class LearningDashboard:
                 fs = subs.get("Focus", {"learned": 0, "total": 1})
                 pct = 100 * (1 - left / max(1, f["minutes"] * 60))
                 self.focus_lbl.configure(text=f"Focused on {f['topic']}: {left / 60:.0f} min left · "
-                                              f"{fs['learned']}/{max(1, fs['total'])} pages learned", fg=ACCENT)
+                                              f"{fs['learned']}/{max(1, fs['total'])} pages learned", fg=self.colors["ACCENT"])
                 self.focus_bar["value"] = pct
             else:
-                self.focus_lbl.configure(text="No active focus. Start a topic to request a web learning session.", fg=MUTED)
+                self.focus_lbl.configure(text="No active focus. Start a topic to request a web learning session.", fg=self.colors["MUTED"])
                 self.focus_bar["value"] = 0
             self.subs.delete(*self.subs.get_children())
             for name in ["Focus", "Music", "PC", "You", "Sources"]:
@@ -630,7 +650,7 @@ class LearningDashboard:
         mode = "Manual" if not self.refresh_ms else "Live"
         if worker_errors or not st:
             mode = "Partial status" if st or reports else "Status unavailable"
-        self.summary.configure(fg=GOOD if st and not worker_errors else BAD, text=f"{mode} / {checked}")
+        self.summary.configure(fg=self.colors["GOOD"] if st and not worker_errors else self.colors["BAD"], text=f"{mode} / {checked}")
         self._worker_message = (
             "Could not read " + ", ".join(worker_errors).lower() + "." if worker_errors else
             "Select a worker for its latest update." if reports else "No worker updates reported."
@@ -689,16 +709,17 @@ class LearningDashboard:
 class MarkdownStudyPanel:
     def __init__(self, dashboard):
         self.dashboard = dashboard
+        self.colors = dashboard.colors
         self.busy = False
         self.actions = []
-        self.win = tk.Toplevel(dashboard.win, bg=BG)
+        self.win = tk.Toplevel(dashboard.win, bg=self.colors["BG"])
         self.win.title("Study notes")
-        self.win.geometry("680x480")
-        self.win.minsize(555, 375)
+        self.win.geometry(winplace.format_geometry(dashboard.px(680), dashboard.px(480)))
+        self.win.minsize(dashboard.px(555), dashboard.px(375))
         self.win.protocol("WM_DELETE_WINDOW", self.win.withdraw)
         self.win.bind("<Escape>", lambda event: (self.win.withdraw(), "break")[1])
 
-        imports = tk.Frame(self.win, bg=BG)
+        imports = tk.Frame(self.win, bg=self.colors["BG"])
         imports.pack(fill="x", padx=14, pady=(12, 0))
         self.import_buttons = tuple(
             self.button(imports, label, lambda f=folder: dashboard._choose_markdown(folder=f, parent=self.win))
@@ -706,10 +727,10 @@ class MarkdownStudyPanel:
         )
         self.actions.append(self.button(imports, "Run team", lambda: self.submit("team")))
         self.actions.append(self.button(imports, "Shared notes", lambda: self.submit("shared")))
-        self.import_status = dashboard._label(self.win, "", fg=MUTED, justify="left", wraplength=510)
+        self.import_status = dashboard._label(self.win, "", fg=self.colors["MUTED"], justify="left", wraplength=510)
         self.show_import_status()
 
-        browser = tk.Frame(self.win, bg=BG)
+        browser = tk.Frame(self.win, bg=self.colors["BG"])
         browser.pack(fill="x", padx=14, pady=(8, 0))
         self.books = self.button(browser, "Books", lambda: self.submit_page("books"))
         self.actions.append(self.books)
@@ -720,7 +741,7 @@ class MarkdownStudyPanel:
         self.actions.append(self.button(browser, "Open book", lambda: self.submit_number("book")))
         self.actions.append(self.button(browser, "Study topic", lambda: self.submit_number("topic")))
 
-        review = tk.Frame(self.win, bg=BG)
+        review = tk.Frame(self.win, bg=self.colors["BG"])
         review.pack(fill="x", padx=14, pady=(6, 8))
         self.actions.append(self.button(review, "Review", lambda: self.submit_page("review")))
         for label, command in (("Check", "check"), ("Watch edits", "watch"), ("Stop watching", "unwatch")):
@@ -729,7 +750,7 @@ class MarkdownStudyPanel:
         self.page = self.entry(review, width=4)
         self.page.pack(side="left", ipady=3)
 
-        answer = tk.Frame(self.win, bg=BG)
+        answer = tk.Frame(self.win, bg=self.colors["BG"])
         answer.pack(fill="x", side="bottom", padx=14, pady=(8, 12))
         dashboard._label(answer, "Your answer").pack(side="left", padx=(0, 8))
         self.answer = self.entry(answer)
@@ -737,28 +758,28 @@ class MarkdownStudyPanel:
         self.answer.bind("<Return>", lambda event: (self.submit_answer(), "break")[1])
         self.actions.append(self.button(answer, "Answer", self.submit_answer))
 
-        output = tk.Frame(self.win, bg=PANEL)
+        output = tk.Frame(self.win, bg=self.colors["PANEL"])
         output.pack(fill="both", expand=True, padx=14)
-        scroll = ttk.Scrollbar(output)
+        scroll = ttk.Scrollbar(output, style="Dash.Vertical.TScrollbar")
         scroll.pack(side="right", fill="y")
-        self.output = tk.Text(output, bg=PANEL, fg=TEXT, padx=12, pady=10, wrap="word", relief="flat",
-                              font=("Segoe UI", 11), yscrollcommand=scroll.set, takefocus=True,
-                              highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
+        self.output = tk.Text(output, bg=self.colors["PANEL"], fg=self.colors["TEXT"], padx=12, pady=10, wrap="word", relief="flat",
+                              font=(self.dashboard.font_family, 11), yscrollcommand=scroll.set, takefocus=True,
+                              highlightthickness=1, highlightbackground=self.colors["PANEL"], highlightcolor=self.colors["TEXT"])
         self.output.pack(fill="both", expand=True)
         scroll.configure(command=self.output.yview)
         self.display("Choose Books to find imported Markdown or text notes. Enter a book number and choose Open book.")
 
     def button(self, parent, label, action):
         button = self.dashboard._btn(parent, label, action)
-        button.configure(takefocus=True, highlightthickness=1, highlightbackground=BG, highlightcolor=TEXT)
+        button.configure(takefocus=True, highlightthickness=1, highlightbackground=self.colors["BG"], highlightcolor=self.colors["TEXT"])
         button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
         button.pack(side="left", padx=(0, 6))
         return button
 
     def entry(self, parent, **options):
-        return tk.Entry(parent, bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat",
-                        font=("Segoe UI", 11), highlightthickness=1, highlightbackground=PANEL,
-                        highlightcolor=TEXT, **options)
+        return tk.Entry(parent, bg=self.colors["PANEL"], fg=self.colors["TEXT"], insertbackground=self.colors["TEXT"], relief="flat",
+                        font=(self.dashboard.font_family, 11), highlightthickness=1, highlightbackground=self.colors["PANEL"],
+                        highlightcolor=self.colors["TEXT"], **options)
 
     def show_import_status(self):
         dashboard = self.dashboard

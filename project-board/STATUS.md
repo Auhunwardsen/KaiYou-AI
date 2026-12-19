@@ -2,7 +2,7 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**48 of 48 completed** · 0 running · 0 blocked · 0 queued
+**55 of 55 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,6 +10,13 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Windows verification | Codex | 852 passed and 22 skipped in isolated suite. 25 focused tests passed after integration. Windows Hub relaunched into Project Monitor. | 2026-12-19T20:41:58Z |
+| Native command menu | Codex | Windows Hub menu opened Project Monitor directly. Dynamic menu rebuilt twice with stable counts. | 2026-12-19T20:40:24Z |
+| Hub file drops, tray and saved panes | Codex | Windows tray registration, both drop handlers and pane save verified. Physical file drops and notifications require manual validation. | 2026-12-19T20:40:24Z |
+| Chat attachments and replies | Codex | Local Ollama summarized a synthetic Markdown note and returned the exact requested reference number on follow-up. | 2026-12-19T20:38:46Z |
+| Editor and CS2 Studio | Creative | 50 tests passed, four GUI checks skipped. Skin Studio widths reset on reopen. | 2026-12-19T20:36:08Z |
+| Hub theme and window placement | Hub | Hub launched on Windows. 34 focused checks passed, one skipped. | 2026-12-19T20:36:07Z |
+| FL Companion | Music | 9 tests passed plus isolated native Tk and copied-folder checks. | 2026-12-19T20:36:07Z |
 | Native project monitor and release | Coordinator | Final extracted release verified: 296 checksums and all core imports; 126 commands; 117 integrated tests passed, 5 headless skips; 11 board tests passed; source release approved. | 2026-12-19T06:24:36Z |
 | FL Companion reliability | 6.2 Sol medium | Seven focused tests plus real virtual-Tk smoke passed. Actual beat audio and samples rendered; notes remain project-specific and watcher-pipe EOF saves and exits cleanly. Windows watcher mocked. | 2026-12-19T06:24:18Z |
 | Core regression and safety | 6.2 Sol medium | 47 updated core tests passed. Original baseline plus exact reruns: 627 distinct tests passed (incl. 10 virtual display tests); one optional torch test skipped. | 2026-12-19T06:24:18Z |

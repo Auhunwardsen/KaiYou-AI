@@ -78,18 +78,35 @@ def main():
     import tkinter as tk
     from tkinter import ttk
 
+    from nova import theme, uikit, winplace, winstyle
+
+    winplace.dpi_aware()
     root = tk.Tk()
     root.title("KaiYou Profiles")
+    colors = theme.active()
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure("TFrame", background=colors["BG"])
+    style.configure("TLabel", background=colors["BG"], foreground=colors["TEXT"])
+    style.configure("TButton", background=colors["ICBG"], foreground=colors["TEXT"])
+    style.map("TButton", background=[("active", colors["HOVER"])])
+    style.configure("TCombobox", fieldbackground=colors["PANEL"], foreground=colors["TEXT"],
+                    background=colors["PANEL2"], arrowcolor=colors["TEXT"])
+    root.option_add("*TCombobox*Listbox.background", colors["PANEL"])
+    root.option_add("*TCombobox*Listbox.foreground", colors["TEXT"])
+    root.after(50, lambda: winstyle.apply(root, colors["BG"], colors["BORDER"], colors["TEXT"],
+                                         dark=colors["MODE"] == "dark"))
     root.resizable(True, False)
-    root.minsize(390, 160)
-    panel = ttk.Frame(root, padding=18)
+    scale = winplace.ui_scale(root)
+    root.minsize(round(390 * scale), round(160 * scale))
+    panel = ttk.Frame(root, padding=round(theme.SPACE["lg"] * scale))
     panel.pack(fill="both", expand=True)
     value = tk.StringVar(value=EXISTING)
     ttk.Label(panel, text="Choose a profile or type a new name").pack(anchor="w")
     choice = ttk.Combobox(panel, textvariable=value, width=40)
     choice.pack(fill="x", pady=(6, 8))
     message = tk.StringVar()
-    feedback = ttk.Label(panel, textvariable=message, wraplength=335)
+    feedback = ttk.Label(panel, textvariable=message, wraplength=round(335 * scale))
     feedback.pack(fill="x")
 
     def launch(event=None):
@@ -106,7 +123,12 @@ def main():
         choice.configure(values=[EXISTING, *list_profiles(os.environ)])
     except (OSError, ValueError) as exc:
         message.set(str(exc))
-    ttk.Button(panel, text="Open KaiYou", command=launch).pack(anchor="e", pady=(10, 0))
+    buttons = ttk.Frame(panel)
+    buttons.pack(fill="x", pady=(round(theme.SPACE["md"] * scale), 0))
+    open_button = ttk.Button(buttons, text="Open KaiYou", command=launch)
+    cancel = ttk.Button(buttons, text="Cancel", command=root.destroy)
+    uikit.pack_buttons(open_button, cancel, gap=round(theme.SPACE["sm"] * scale))
+    cancel.bind("<Return>", lambda event: (root.destroy(), "break")[1])
     root.bind("<Return>", launch)
     root.bind("<Escape>", lambda event: root.destroy())
     choice.focus_set()

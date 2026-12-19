@@ -384,6 +384,62 @@
       "title": "Independent integration review and approval",
       "owner": "Astra medium",
       "updated": "2026-12-19T06:23:09Z"
+    },
+    {
+      "id": "desktop-hub",
+      "status": "done",
+      "detail": "Hub launched on Windows. 34 focused checks passed, one skipped.",
+      "title": "Hub theme and window placement",
+      "owner": "Hub",
+      "updated": "2026-12-19T20:36:07Z"
+    },
+    {
+      "id": "desktop-menu",
+      "status": "done",
+      "detail": "Windows Hub menu opened Project Monitor directly. Dynamic menu rebuilt twice with stable counts.",
+      "title": "Native command menu",
+      "owner": "Codex",
+      "updated": "2026-12-19T20:40:24Z"
+    },
+    {
+      "id": "desktop-creative",
+      "status": "done",
+      "detail": "50 tests passed, four GUI checks skipped. Skin Studio widths reset on reopen.",
+      "title": "Editor and CS2 Studio",
+      "owner": "Creative",
+      "updated": "2026-12-19T20:36:08Z"
+    },
+    {
+      "id": "desktop-fl",
+      "status": "done",
+      "detail": "9 tests passed plus isolated native Tk and copied-folder checks.",
+      "title": "FL Companion",
+      "owner": "Music",
+      "updated": "2026-12-19T20:36:07Z"
+    },
+    {
+      "id": "desktop-brief",
+      "status": "done",
+      "detail": "Local Ollama summarized a synthetic Markdown note and returned the exact requested reference number on follow-up.",
+      "title": "Chat attachments and replies",
+      "owner": "Codex",
+      "updated": "2026-12-19T20:38:46Z"
+    },
+    {
+      "id": "desktop-check",
+      "status": "done",
+      "detail": "852 passed and 22 skipped in isolated suite. 25 focused tests passed after integration. Windows Hub relaunched into Project Monitor.",
+      "title": "Windows verification",
+      "owner": "Codex",
+      "updated": "2026-12-19T20:41:58Z"
+    },
+    {
+      "id": "desktop-system",
+      "status": "done",
+      "detail": "Windows tray registration, both drop handlers and pane save verified. Physical file drops and notifications require manual validation.",
+      "title": "Hub file drops, tray and saved panes",
+      "owner": "Codex",
+      "updated": "2026-12-19T20:40:24Z"
     }
   ]
 }
