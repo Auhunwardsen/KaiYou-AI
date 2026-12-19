@@ -48,6 +48,7 @@ GOOD, BAD, LINK = _P["GOOD"], _P["BAD"], _P["LINK"]
 SCROLL, SCROLL_HI, LITE_FG = _P["SCROLL"], _P["SCROLL_HI"], _P["LITE_FG"]
 DANGER_BG, DANGER_FG, DANGER_HI = _P["DANGER_BG"], _P["DANGER_FG"], _P["DANGER_HI"]
 THEME_MODE = "dark"  # "dark" or "light": what is actually in use
+SP = theme.SPACE      # spacing scale: xs 4, sm 8, md 12, lg 16, xl 24
 
 # Accent choices (Settings -> Appearance): see nova/theme.py
 ACCENTS = theme.ACCENTS
@@ -917,7 +918,7 @@ class NovaWindow:
         sb.grid_propagate(False)
         sb.pack_propagate(False)
         top = tk.Frame(sb, bg=PANEL)
-        top.pack(fill="x", padx=16, pady=(14, 12))
+        top.pack(fill="x", padx=SP["lg"], pady=(SP["lg"], SP["md"]))
         tk.Label(top, text="KaiYou", bg=PANEL, fg=TEXT, font=f["logo"]).pack(anchor="w")
         new_chat = FlatButton(top, "＋  New chat", self.new_chat, "accent", font=f["ui_b"], padx=12, pady=7,
                               anchor="w")
@@ -931,9 +932,9 @@ class NovaWindow:
             b.grid(row=n // 3, column=n % 3, sticky="ew", padx=2, pady=2)
             tabs.grid_columnconfigure(n % 3, weight=1, uniform="tabs")
             self.tab_btns[key] = b
-        tk.Frame(sb, bg=BORDER, height=1).pack(fill="x", padx=16, pady=(10, 8))
+        tk.Frame(sb, bg=BORDER, height=1).pack(fill="x", padx=SP["lg"], pady=(10, SP["sm"]))
         self.sidebar_title = tk.Label(sb, bg=PANEL, fg=MUTED, font=f["small_b"], anchor="w")
-        self.sidebar_title.pack(fill="x", padx=17, pady=(0, 7))
+        self.sidebar_title.pack(fill="x", padx=SP["lg"], pady=(0, SP["sm"]))
 
         self.chat_panel = tk.Frame(sb, bg=PANEL)
         self.conv_list, cwrap = self._listbox(self.chat_panel)
@@ -943,10 +944,10 @@ class NovaWindow:
         self.conv_list.bind("<Delete>", lambda e: self._conv_delete(self._sel(self.conv_list)))
         ip = self.item_panel = tk.Frame(sb, bg=PANEL)
         self.search = PEntry(ip, "Search…", font=f["ui"], bg=PANEL2)
-        self.search.pack(fill="x", padx=8, pady=(0, 6), ipady=3)
+        self.search.pack(fill="x", padx=(14, 8), pady=(0, 6), ipady=3)
         self.search.bind("<KeyRelease>", lambda e: self._debounce("search", 250, self.reload_items))
         self.item_list, iwrap = self._listbox(ip)
-        iwrap.pack(fill="both", expand=True, padx=(8, 4))
+        iwrap.pack(fill="both", expand=True, padx=(14, 8))
         il = self.item_list
         il.bind("<Double-Button-1>", lambda e: self.edit_item())
         il.bind("<Return>", lambda e: self.edit_item())
@@ -955,11 +956,11 @@ class NovaWindow:
         il.bind("<Button-1>", self._item_click, add="+")
         il.bind("<Button-3>", self._item_menu)
         self.add_entry = PEntry(ip, "+ Add…", font=f["ui"], bg=PANEL2)
-        self.add_entry.pack(fill="x", padx=8, pady=(6, 2), ipady=3)
+        self.add_entry.pack(fill="x", padx=(14, 8), pady=(6, 2), ipady=3)
         self.add_entry.bind("<Return>", lambda e: self.add_item())
         self.item_hint = tk.Label(ip, text="", bg=PANEL, fg=MUTED, font=f["small"], justify="left", anchor="w",
                                   wraplength=236)
-        self.item_hint.pack(fill="x", padx=10, pady=(2, 8))
+        self.item_hint.pack(fill="x", padx=SP["lg"], pady=(2, SP["sm"]))
 
         ap = self.act_panel = tk.Frame(sb, bg=PANEL)
         self.act_text = tk.Text(ap, bg=PANEL, fg=SOFT, bd=0, highlightthickness=0, wrap="word", font=f["small"],
@@ -982,7 +983,7 @@ class NovaWindow:
         head = tk.Frame(main, bg=BG)
         head.grid(row=0, column=0, columnspan=2, sticky="ew")
         header_content = tk.Frame(head, bg=BG)
-        header_content.pack(fill="x", padx=15, pady=10)
+        header_content.pack(fill="x", padx=SP["lg"], pady=10)
         self.sidebar_button = FlatButton(header_content, "Sidebar", self.toggle_sidebar, "bare",
                                          font=f["small_b"], padx=8, pady=5, icon="workspace-sidebar")
         self.sidebar_button.pack(side="left")
@@ -1002,7 +1003,7 @@ class NovaWindow:
         self.tr.sb.grid(row=1, column=1, sticky="ns")
 
         quick = self.quick = tk.Frame(main, bg=BG)
-        quick.grid(row=2, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, 7))
+        quick.grid(row=2, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, SP["sm"]))
         self.quick_buttons = []
         self.quick_columns = 0
         for c in QUICK:
@@ -1034,9 +1035,10 @@ class NovaWindow:
         self.send_btn = FlatButton(box, "Send", self._send_or_stop, "accent", font=f["ui_b"],
                                    padx=12, pady=4, icon="workspace-send")
         self.send_btn.grid(row=0, column=3, sticky="s", padx=(3, 8), pady=8)
+        self._button_tip(self.send_btn, lambda: "Stop" if self.streaming else "Send (Enter)", compact_only=True)
         self.composer_help = tk.Label(main, text="Enter to send · Shift+Enter for a new line", bg=BG, fg=MUTED,
                                       font=f["small"], anchor="w")
-        self.composer_help.grid(row=4, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, 9))
+        self.composer_help.grid(row=4, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, SP["sm"]))
         main.bind("<Configure>", self._layout_composer)
 
         # slash-command palette (overlay frame above the input)
@@ -1052,7 +1054,7 @@ class NovaWindow:
         bar.grid(row=1, column=0, columnspan=3, sticky="ew")
         self.st_dot = tk.Label(bar, text="●", bg=PANEL2, fg=MUTED, font=f["small"])
         self.st_dot.pack(side="left", padx=(10, 3), pady=3)
-        self.st_model = tk.Label(bar, text="connecting…", bg=PANEL2, fg=SOFT, font=f["small"])
+        self.st_model = tk.Label(bar, text="Connecting to Ollama…", bg=PANEL2, fg=SOFT, font=f["small"])
         self.st_model.pack(side="left")
         self.st_lite = tk.Label(bar, text=" LITE ", bg=ACCENT, fg=LITE_FG, font=f["small_b"])
         self.st_alerts = FlatButton(bar, "", self.show_alerts, "accent", font=f["small_b"], padx=5, pady=0)
@@ -1063,6 +1065,9 @@ class NovaWindow:
         for w in (self.st_dot, self.st_model, self.st_lite, self.st_counts):
             w.configure(cursor="hand2")
             w.bind("<Button-1>", lambda e: self.open_settings())
+        for w in (self.st_model, self.st_counts):  # hover: text brightens, so it reads as clickable
+            w.bind("<Enter>", lambda e, w=w: (setattr(w, "_fg0", w.cget("fg")), w.configure(fg=TEXT)))
+            w.bind("<Leave>", lambda e, w=w: w.configure(fg=getattr(w, "_fg0", None) or w.cget("fg")))
         self.st_toast = tk.Label(bar, text="", bg=PANEL2, fg=ACCENT_HI, font=f["small_b"], cursor="hand2")
         self.st_toast.pack(side="right", padx=10)
         self.st_toast.bind("<Button-1>", self._toast_click)
@@ -1143,8 +1148,9 @@ class NovaWindow:
         compact = event.width < 570
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
-            for button in (*self.header_actions, self.attach_button):
+            for button in (*self.header_actions, self.attach_button, self.send_btn):
                 button.configure(compound="none" if compact else "left")
+            self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
         margin = max(16, (event.width - Transcript.MAXW) // 2)
         for widget in (self.quick, self.input_wrap, self.composer_help):
             widget.grid_configure(padx=margin)
@@ -1164,7 +1170,8 @@ class NovaWindow:
     def _listbox(self, master):
         wrap = tk.Frame(master, bg=PANEL)
         lb = tk.Listbox(wrap, bg=PANEL, fg=SOFT, selectbackground=ACCENT_BG, selectforeground=TEXT, bd=0,
-                        highlightthickness=0, activestyle="none", font=self.fonts["ui"], exportselection=False)
+                        highlightthickness=1, highlightbackground=PANEL, highlightcolor=ACCENT,  # ring shows focus
+                        activestyle="none", font=self.fonts["ui"], exportselection=False)
         sc = ttk.Scrollbar(wrap, orient="vertical", command=lb.yview, style="Side.Vertical.TScrollbar")
         lb.configure(yscrollcommand=sc.set)
         lb.pack(side="left", fill="both", expand=True)
@@ -1608,8 +1615,9 @@ class NovaWindow:
                 return
         if self.sidebar_w is not None:
             self._apply_sidebar_width()
-        if (e.width < 700) != getattr(self, "_narrow", None):
+        if (e.width < 700) != getattr(self, "_narrow", None) or e.width // 60 != getattr(self, "_wbucket", None):
             self._narrow = e.width < 700
+            self._wbucket = e.width // 60
             self._apply_status(self.status_data)
         if e.width < 640 and self.sidebar_on and not self._auto_hidden:
             self.sidebar.grid_remove()
@@ -1641,12 +1649,21 @@ class NovaWindow:
                                             "todo": "a todo"}[kind] + " (Enter)"
             self.search.clear()
             self.add_entry.clear()
-            self.item_hint.configure(text="Double-click to edit · Del deletes"
-                                     + (" · Space or click the box to tick" if kind == "todo" else ""))
+            self.item_hint.configure(text=self._item_hint_text(kind))
             self.reload_items()
 
     def refresh_convs(self):
-        self.bg(self.svc.conversations, then=self._fill_convs)
+        if not self.convs and self.conv_list.size() == 0:
+            self._list_note(self.conv_list, "Loading chats…")
+        self.bg(self.svc.conversations, then=self._fill_convs,
+                err=lambda e: self._list_note(self.conv_list, "Couldn't load chats. Try again in a moment."))
+
+    @staticmethod
+    def _list_note(lb, text):
+        """One muted line in a list: loading, empty or error text."""
+        lb.delete(0, "end")
+        lb.insert("end", "  " + text)
+        lb.itemconfigure(0, fg=MUTED)
 
     def _fill_convs(self, convs):
         self.convs = list(convs or [])
@@ -1662,8 +1679,7 @@ class NovaWindow:
             lb.selection_set(sel)
             lb.see(sel)
         if not self.convs:
-            lb.insert("end", "  No chats yet")
-            lb.itemconfigure(0, fg=MUTED)
+            self._list_note(lb, "No chats yet. Type below to start one.")
 
     def _sel(self, lb):
         s = lb.curselection()
@@ -1714,7 +1730,15 @@ class NovaWindow:
         if self.kind is None:
             return
         kind = self.kind
-        self.bg(self.svc.items, kind, self.search.value().strip(), then=lambda r, k=kind: self._fill_items(k, r))
+        if self.item_list.size() == 0:
+            self._list_note(self.item_list, "Loading…")
+        self.bg(self.svc.items, kind, self.search.value().strip(), then=lambda r, k=kind: self._fill_items(k, r),
+                err=lambda e, k=kind: self._items_failed(k))
+
+    def _items_failed(self, kind):
+        if kind == self.kind:
+            self._list_note(self.item_list, "Couldn't load this list.")
+            self.item_hint.configure(text="Couldn't load this list. Check the status bar, then switch tabs to try again.")
 
     def _fill_items(self, kind, items):
         if kind != self.kind:
@@ -1729,10 +1753,21 @@ class NovaWindow:
             lb.insert("end", txt[:200])
             if kind == "todo" and it.get("done"):
                 lb.itemconfigure("end", fg=MUTED)
+        hint = self._item_hint_text(kind)
         if not self.items:
-            lb.insert("end", "  No matches" if self.search.value() else "  Nothing here yet")
-            lb.itemconfigure(0, fg=MUTED)
+            if self.search.value():
+                self._list_note(lb, "No matches")
+                hint = "Nothing matches your search. Clear the search box to see everything."
+            else:
+                self._list_note(lb, "Nothing here yet")
+                hint = "Nothing here yet. Type in the box below and press Enter to add one."
+        self.item_hint.configure(text=hint)
         lb.yview_moveto(y)
+
+    @staticmethod
+    def _item_hint_text(kind):
+        return ("Double-click to edit · Del deletes"
+                + (" · Space or click the box to tick" if kind == "todo" else ""))
 
     def _cur_item(self, idx=None):
         i = self._sel(self.item_list) if idx is None else idx
@@ -1827,7 +1862,8 @@ class NovaWindow:
         on = bool(s.get("ollama"))
         self.st_dot.configure(fg=GOOD if on else BAD)
         model = s.get("model") or "?"
-        self.st_model.configure(text=(f"Ollama online · {model}" if on else f"Ollama offline · {model}")
+        self.st_model.configure(text=(f"Ollama online · {model}" if on else
+                                      f"Ollama offline · {model}" + ("" if getattr(self, "_narrow", False) else " · start Ollama to chat"))
                                 + ("  · learning…" if s.get("learning") else ""))
         if s.get("lite"):
             if not self.st_lite.winfo_ismapped():
@@ -1845,8 +1881,10 @@ class NovaWindow:
         else:
             self.st_alerts.pack_forget()
         wo = s.get("working_on")
-        if wo:
-            self.st_work.configure(text=f"● {wo}"[:90])
+        # the right-hand text only gets what room is left; in a very narrow window it is left out, not half cut off
+        room = min(90, (self.root.winfo_width() - 360) // 7) if self.root.winfo_width() > 1 else 90
+        if wo and room >= 14:
+            self.st_work.configure(text=f"● {wo}"[:room])
         else:
             self.st_work.configure(text="")
         c = s.get("counts") or {}
@@ -1869,11 +1907,21 @@ class NovaWindow:
             return
         fn = getattr(self.svc, "activity", None)
         if callable(fn):
-            self.bg(fn, 100, then=self._fill_activity)
+            if not self.act_text.get("1.0", "end-1c").strip():
+                self._act_note("Loading activity…")
+            self.bg(fn, 100, then=self._fill_activity,
+                    err=lambda e: self._act_note("Couldn't load activity. It retries while this tab is open."))
         else:
             self._fill_activity([])
         if self.sidebar_on:
             self._act_job = self.root.after(3000, self.refresh_activity)
+
+    def _act_note(self, text):
+        t = self.act_text
+        t.configure(state="normal")
+        t.delete("1.0", "end")
+        t.insert("end", text, "time")
+        t.configure(state="disabled")
 
     def _fill_activity(self, rows):
         t = self.act_text
@@ -2022,9 +2070,13 @@ class NovaWindow:
             for n, sw in swatches.items():
                 sw.configure(highlightbackground=TEXT if n == name else PANEL)
         for name, (col, _hi, _bg) in ACCENTS.items():
-            sw = tk.Frame(acc_row, bg=col, width=22, height=22, highlightthickness=2, cursor="hand2")
+            sw = tk.Frame(acc_row, bg=col, width=22, height=22, highlightthickness=2, highlightcolor=LINK,
+                          cursor="hand2", takefocus=1)
             sw.pack(side="left", padx=(0, 6))
             sw.bind("<ButtonRelease-1>", lambda e, n=name: pick_accent(n))
+            for key in ("<Return>", "<space>"):  # reachable and choosable from the keyboard
+                sw.bind(key, lambda e, n=name: (pick_accent(n), "break")[1])
+            self._button_tip(sw, name)
             swatches[name] = sw
         pick_accent(accent_var.get())
         label(13, "Theme")
@@ -2189,18 +2241,35 @@ class NovaWindow:
                                 font=self.fonts["small_b"], icon=icon, icon_px=px, compound="none", padx=4, pady=4)
             button.pack(side=side, pady=1, padx=4, fill="x")
             self._button_tip(button, tip, key=keys.get(action))
-        for icon, tip, action in self.RAIL:
-            make(icon, tip, action)
-        make("settings", "Settings", "settings", side="bottom")
+            return button
+        self._rail_bottom = make("settings", "Settings", "settings", side="bottom")  # first, so it keeps its place in a short window
+        self._rail_top = [make(icon, tip, action) for icon, tip, action in self.RAIL]
+        self._rail_shown = len(self._rail_top)
+        rail.bind("<Configure>", self._fit_rail)
+
+    def _fit_rail(self, event):
+        """In a short window show as many rail buttons as fit (the rest stay reachable from the command palette)
+        instead of letting the bottom ones be cut off."""
+        room = event.height - (self._rail_bottom.winfo_reqheight() + 2) - 4
+        fit = 0
+        for button in self._rail_top:
+            room -= button.winfo_reqheight() + 2
+            if room < 0:
+                break
+            fit += 1
+        if fit != self._rail_shown:
+            self._rail_shown = fit
+            for i, button in enumerate(self._rail_top):
+                button.pack_forget()
+            for button in self._rail_top[:fit]:
+                button.pack(side="top", pady=1, padx=4, fill="x")
 
     def _button_tip(self, button, text, compact_only=False, key=None, shift=False):
         """Hover/focus tooltip with the action and its shortcut. With compact_only the tip shows only while the
         button has no visible label, unless it has a shortcut worth showing."""
-        text = uikit.tip(text, key, shift)
-
         def show(_event):
             if not compact_only or key or button.cget("compound") == "none":
-                self._show_tip(button, text)
+                self._show_tip(button, uikit.tip(text() if callable(text) else text, key, shift))
 
         for event in ("<Enter>", "<FocusIn>"):
             button.bind(event, show, add="+")

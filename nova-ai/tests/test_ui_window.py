@@ -136,3 +136,58 @@ def test_theme_choice_applies_and_saves():
             win.close()
     finally:
         gui.apply_theme({})
+
+
+def _until(win, cond, secs=3.0):
+    end = time.time() + secs
+    while time.time() < end:
+        win.root.update()
+        if cond():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_polish_states_focus_and_small_window():
+    """NovaWindow polish: empty/error texts, visible focus rings, short window keeps Settings, compact composer."""
+    _skip_unless_tk()
+    os.environ["NOVA_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    from nova import gui
+    win, svc = _make()
+    try:
+        # visible keyboard focus: lists and the splitter draw a ring in the accent color when focused
+        for lb in (win.conv_list, win.item_list):
+            assert int(lb.cget("highlightthickness")) >= 1 and lb.cget("highlightcolor") == gui.ACCENT
+        assert win.splitter.cget("takefocus") in ("1", 1)
+        # empty list says what to do next
+        win.show_tab("memory")
+        win.search.set_value("zzzz-no-such-text")
+        win.reload_items()
+        assert _until(win, lambda: win.item_list.get(0).strip() == "No matches"), win.item_list.get(0)
+        assert "Clear the search" in win.item_hint.cget("text")
+        win.search.clear()
+        win.reload_items()
+        assert _until(win, lambda: "Produces trap" in win.item_list.get(0))
+        assert "Double-click to edit" in win.item_hint.cget("text")
+        # error text when the service fails
+        def boom(*a, **k):
+            raise RuntimeError("down")
+        svc.conversations = boom
+        win.show_tab(None)
+        assert _until(win, lambda: "Couldn't load chats" in win.conv_list.get(0)), win.conv_list.get(0)
+        # short and narrow window: Settings stays reachable, composer goes compact, nothing crashes
+        win.root.geometry("420x400+40+40")
+        _pump(win, 0.6)
+        assert win.rail.winfo_height() > 1
+        bottom = win._rail_bottom
+        assert bottom.winfo_ismapped() and bottom.winfo_y() + bottom.winfo_height() <= win.rail.winfo_height()
+        assert 0 < win._rail_shown < len(win._rail_top)
+        for b in win._rail_top[:win._rail_shown]:
+            assert b.winfo_y() + b.winfo_height() <= bottom.winfo_y() + 1
+        assert win.send_btn.cget("compound") == "none" and win.input_hint.cget("text") == "Message…"
+        win.root.geometry("1100x750+40+40")
+        _pump(win, 0.6)
+        assert win._rail_shown == len(win._rail_top) and win.send_btn.cget("compound") == "left"
+        assert not win.errors, win.errors
+    finally:
+        win.close()
