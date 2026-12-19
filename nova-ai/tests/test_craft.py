@@ -3,12 +3,13 @@ import hashlib, io, json, os, sys, tempfile, unittest, zipfile
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
-def make_zip(ver):
+def make_zip(ver, evil=False):
     b = io.BytesIO()
     with zipfile.ZipFile(b, "w") as z:
         z.writestr(f"filmcraft-{ver}/filmcraft.exe", b"MZ fake exe " + ver.encode())
         z.writestr(f"filmcraft-{ver}/README.txt", "hi")
-        z.writestr("../evil.txt", "zip slip")
+        if evil:
+            z.writestr("../evil.txt", "zip slip")
     return b.getvalue()
 
 
@@ -27,11 +28,12 @@ class CraftTests(unittest.TestCase):
         self.craft = craft
         self.ver = "0.9.0"
         self.bad_sum = False
+        self.evil = False
 
         def fake(req, timeout=20):
             url = req.full_url
             zname = f"filmcraft-{self.ver}-windows-x64-portable.zip"
-            data = make_zip(self.ver)
+            data = make_zip(self.ver, self.evil)
             if "api.github.com" in url:
                 return Resp(json.dumps({"tag_name": "v" + self.ver, "html_url": "https://x", "assets": [
                     {"name": zname, "browser_download_url": "https://dl/" + zname, "size": len(data)},
@@ -61,6 +63,14 @@ class CraftTests(unittest.TestCase):
         self.assertTrue(any("FilmCraft" in e["desc"] for e in journal.listing()))
         c.run("craft", "remove filmcraft yes")
         self.assertFalse(c.installed("filmcraft"))
+
+    def test_hostile_zip_refused(self):
+        self.evil = True
+        with self.assertRaises(ValueError):
+            "".join(self.craft.install("filmcraft", yes=True))
+        self.assertFalse(self.craft.installed("filmcraft"))
+        self.assertFalse(os.path.exists(os.path.join(self.craft._root(), "evil.txt")))
+        self.assertFalse(os.path.exists(os.path.join(self.craft._root(), "filmcraft", "0.9.0.partial")))
 
     def test_bad_checksum_refused(self):
         self.bad_sum = True

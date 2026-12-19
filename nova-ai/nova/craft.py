@@ -12,7 +12,6 @@ How it stays safe and reversible (same rule as the user's Blackhole engine: veri
   * Every install / update / removal is recorded in the change journal - /revert undoes it.
   * Removal moves the folder to ~/KaiYou/quarantine (empty it with /quarantine empty yes).
 """
-import hashlib
 import json
 import os
 import re
@@ -21,9 +20,8 @@ import subprocess
 import sys
 import time
 import urllib.request
-import zipfile
 
-from nova import config, journal
+from nova import config, journal, safe_archive
 
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
@@ -31,6 +29,7 @@ OWNER = "storytold"
 API = "https://api.github.com/repos/{owner}/{repo}/releases/latest"
 UA = "KaiYou-Craft/1.0 (+local assistant)"
 MAX_ZIP = 2 * 1024 ** 3
+MAX_UNPACKED = 6 * 1024 ** 3
 
 APPS = {
     "filmcraft": ("FilmCraft", "Non-linear video editor: timeline, trims, color, effects, audio mixer, captions"),
@@ -123,44 +122,10 @@ def _checksum_for(sums_text, filename):
 
 
 def _download(url, dest, expected_size=0):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    h = hashlib.sha256()
-    n = 0
-    with _urlopen(req, timeout=60) as r, open(dest, "wb") as f:
-        while True:
-            b = r.read(1024 * 256)
-            if not b:
-                break
-            n += len(b)
-            if n > MAX_ZIP:
-                raise ValueError("download too large")
-            h.update(b)
-            f.write(b)
+    got, n = safe_archive.download(url, dest, MAX_ZIP, UA, opener=lambda req, timeout: _urlopen(req, timeout=timeout))
     if expected_size and n != expected_size:
         raise ValueError(f"size mismatch ({n} vs {expected_size})")
-    return h.hexdigest()
-
-
-def _safe_extract(zpath, dest):
-    with zipfile.ZipFile(zpath) as z:
-        root = os.path.realpath(dest)
-        total = 0
-        for info in z.infolist():
-            name = info.filename.replace("\\", "/")
-            if name.startswith("/") or ".." in name.split("/") or ":" in name:
-                continue
-            total += info.file_size
-            if total > 6 * 1024 ** 3:
-                raise ValueError("archive expands too large")
-            target = os.path.realpath(os.path.join(dest, name))
-            if not target.startswith(root):
-                continue
-            if info.is_dir():
-                os.makedirs(target, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with z.open(info) as src, open(target, "wb") as out:
-                shutil.copyfileobj(src, out)
+    return got
 
 
 def find_exe(folder, app, cli=False):
@@ -228,7 +193,11 @@ def install(app, yes=False, reason="install"):
         tmp_dest = dest + ".partial"
         shutil.rmtree(tmp_dest, ignore_errors=True)
         os.makedirs(tmp_dest)
-        _safe_extract(zpath, tmp_dest)
+        try:
+            safe_archive.extract(zpath, tmp_dest, MAX_UNPACKED)
+        except ValueError:
+            shutil.rmtree(tmp_dest, ignore_errors=True)
+            raise
         if not find_exe(tmp_dest, app):
             shutil.rmtree(tmp_dest, ignore_errors=True)
             yield "The package has no app executable - nothing installed."

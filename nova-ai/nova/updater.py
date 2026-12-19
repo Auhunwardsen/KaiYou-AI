@@ -25,13 +25,15 @@ import time
 import urllib.request
 import zipfile
 
-from nova import __version__, config
+from nova import __version__, config, safe_archive
 
 APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../nova-ai
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 DEFAULT_SOURCE = "Auhunwardsen/KaiYou-AI"  # the project's public repo; any fork can set update_source
 MAX_DOWNLOAD = 400 * 1024 * 1024
+MAX_UNPACKED = 1024 * 1024 * 1024  # a release unpacks to ~100 MB; leave generous room
+MAX_FILES = 50000
 SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "tests", "screens"}
 _SOURCE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$")
 
@@ -189,27 +191,11 @@ def backup_app(root=APP_ROOT):
     return dest
 
 
-def _safe_extract(zpath, dest):
-    """Extract refusing absolute paths, '..' and links (zip-slip)."""
-    dest = os.path.realpath(dest)
-    with zipfile.ZipFile(zpath) as z:
-        for info in z.infolist():
-            name = info.filename.replace("\\", "/")
-            if name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in name.split("/"):
-                raise ValueError(f"unsafe path in update archive: {name}")
-            if (info.external_attr >> 16) & 0o170000 == 0o120000:
-                raise ValueError(f"link in update archive: {name}")
-            target = os.path.realpath(os.path.join(dest, name))
-            if not (target == dest or target.startswith(dest + os.sep)):
-                raise ValueError(f"unsafe path in update archive: {name}")
-        z.extractall(dest)
-
-
 def restore(backup_zip, root=APP_ROOT):
     """Put an app backup back. Files the backup doesn't have are left alone."""
     if not os.path.isfile(backup_zip):
         raise FileNotFoundError(backup_zip)
-    _safe_extract(backup_zip, root)
+    safe_archive.extract(backup_zip, root, MAX_UNPACKED, MAX_FILES)
     return root
 
 
@@ -231,18 +217,7 @@ def _sha256(path):
 
 
 def _download(url, dest):
-    req = urllib.request.Request(url, headers={"User-Agent": f"KaiYou/{__version__}"})
-    n = 0
-    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
-        while True:
-            chunk = r.read(1 << 20)
-            if not chunk:
-                break
-            n += len(chunk)
-            if n > MAX_DOWNLOAD:
-                raise ValueError("update download is larger than 400 MB; refusing")
-            f.write(chunk)
-    return n
+    return safe_archive.download(url, dest, MAX_DOWNLOAD, f"KaiYou/{__version__}")[1]
 
 
 def _overlay(stage_root, root, moved_dir):
@@ -307,7 +282,7 @@ def apply(st, validate, journal=None, root=APP_ROOT):
                 return
             yield "- Checksum verified.\n"
         stage = os.path.join(work, "stage")
-        _safe_extract(zpath, stage)
+        safe_archive.extract(zpath, stage, MAX_UNPACKED, MAX_FILES)
         stage_root = find_app_root(stage)
         if not stage_root:
             yield "- App: the release ZIP doesn't contain a KaiYou app folder. Not installed.\n"

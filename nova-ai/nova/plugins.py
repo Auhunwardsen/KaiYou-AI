@@ -40,7 +40,7 @@ import traceback
 import urllib.request
 import zipfile
 
-from . import __version__, config
+from . import __version__, config, safe_archive
 
 log = logging.getLogger("nova")
 
@@ -324,54 +324,6 @@ def format_flags(flags, limit=25):
 
 
 # ---------------------------------------------------------------- fetching
-def _safe_extract(zpath, dest):
-    """Extract a zip with zip-slip / size / symlink protection."""
-    total = 0
-    os.makedirs(dest, exist_ok=True)
-    dest_abs = os.path.abspath(dest)
-    with zipfile.ZipFile(zpath) as z:
-        infos = z.infolist()
-        if len(infos) > MAX_FILES:
-            raise ValueError(f"too many files ({len(infos)})")
-        for info in infos:
-            name = info.filename.replace("\\", "/")
-            if name.startswith("/") or re.match(r"^[A-Za-z]:", name) or ".." in name.split("/"):
-                raise ValueError(f"unsafe path in zip: {info.filename}")
-            if (info.external_attr >> 16) & 0o170000 == 0o120000:
-                continue  # skip symlinks
-            target = os.path.abspath(os.path.join(dest, name))
-            if not (target == dest_abs or target.startswith(dest_abs + os.sep)):
-                raise ValueError(f"unsafe path in zip: {info.filename}")
-            total += info.file_size
-            if total > MAX_BYTES:
-                raise ValueError("plugin is larger than 50 MB unpacked")
-            if info.is_dir():
-                os.makedirs(target, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with z.open(info) as src, open(target, "wb") as out:
-                shutil.copyfileobj(src, out, 65536)
-
-
-def _download(url, dest):
-    """HTTPS download with a 50 MB cap; urllib follows redirects. Returns sha256."""
-    if not url.lower().startswith("https://"):
-        raise ValueError("only https:// downloads are allowed")
-    req = urllib.request.Request(url, headers={"User-Agent": f"KaiYou-plugin-manager/{__version__}"})
-    h, total = hashlib.sha256(), 0
-    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
-        while True:
-            block = r.read(65536)
-            if not block:
-                break
-            total += len(block)
-            if total > MAX_BYTES:
-                raise ValueError("download is larger than 50 MB")
-            h.update(block)
-            f.write(block)
-    return h.hexdigest()
-
-
 def resolve_source(src):
     """-> (kind, location, display_name). kind: git | zip_url | zip_file | dir"""
     s = src.strip().strip('"').strip("'")
@@ -417,14 +369,14 @@ def fetch(src, staging):
     elif kind in ("zip_url", "zip_file"):
         zpath = os.path.join(staging, "download.zip")
         if kind == "zip_url":
-            info["sha256"] = _download(loc, zpath)
+            info["sha256"] = safe_archive.download(loc, zpath, MAX_BYTES, f"KaiYou-plugin-manager/{__version__}")[0]
         else:
             if os.path.getsize(loc) > MAX_BYTES:
                 raise ValueError("zip is larger than 50 MB")
             shutil.copyfile(loc, zpath)
             with open(zpath, "rb") as f:
                 info["sha256"] = hashlib.sha256(f.read()).hexdigest()
-        _safe_extract(zpath, raw)
+        safe_archive.extract(zpath, raw, MAX_BYTES, MAX_FILES)
     else:  # plain local folder
         shutil.copytree(loc, raw, ignore=shutil.ignore_patterns(".git", "__pycache__"), symlinks=False)
     if _tree_size(raw) > MAX_BYTES or len(_files(raw)) > MAX_FILES:
