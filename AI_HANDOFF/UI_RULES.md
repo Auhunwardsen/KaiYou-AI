@@ -11,8 +11,8 @@ running the app on macOS or Linux. "Missing" means no code for it was found.
 | Rule | Status |
 |---|---|
 | Left sidebar for navigation and files, work area in the center, collapsible right panel for properties | Partial: rail and sidebar exist; no right panel |
-| Draggable splitters between panes | Missing: pane widths are fixed |
-| Remember size, position, monitor and open/closed panels | Partial: main window size, position, maximized and sidebar are saved; check that a saved position on a disconnected monitor is pulled back on screen |
+| Draggable splitters between panes | Partial: the sidebar edge drags and its width is saved; the icon rail is fixed and there is no right panel |
+| Remember size, position, monitor and open/closed panels | Partial: main window size, position, maximized and sidebar are saved, and a position on a missing monitor is pulled back on screen (logic tested, not tried with real monitors) |
 | Crisp at 125% and 150% scaling, 4K and ultrawide | Partial: text scale setting and DPI awareness mode 1 (system); moving between monitors with different scaling is untested |
 
 ## 2. Follow each operating system
@@ -20,20 +20,20 @@ running the app on macOS or Linux. "Missing" means no code for it was found.
 | Rule | Status |
 |---|---|
 | Native close/minimize/maximize controls and a standard top menu bar for global commands | Partial: native controls; menu bar missing |
-| Cmd on macOS, Ctrl on Windows and Linux, from one shared helper | Missing: only `Control-` bindings |
-| Dialog buttons in the platform's order (macOS: Cancel on the left of the main button; Windows: Cancel on the right) | Missing: one fixed order |
+| Cmd on macOS, Ctrl on Windows and Linux, from one shared helper | Partial: `nova/uikit.py`, used by the main window; Editor, Skin Studio and the hub still bind Ctrl only |
+| Dialog buttons in the platform's order (macOS: Cancel on the left of the main button; Windows: Cancel on the right) | Partial: done for main window dialogs; Editor and Skin Studio unchanged |
 | Native file pickers and file drag and drop | Partial: drag and drop is Windows only |
 | Tray icon for background work | Missing |
-| Follow the system light/dark theme, with a manual override | Missing: dark only |
+| Follow the system light/dark theme, with a manual override | Partial: main window and its dialogs (`nova/theme.py`); Editor, Dashboard and Skin Studio stay dark |
 
 ## 3. Keyboard and precision
 
 | Rule | Status |
 |---|---|
 | Tab moves between controls, arrows move in lists, Esc closes dialogs | To check window by window |
-| Searchable command palette on Ctrl/Cmd+K | Partial: the palette and Ctrl+K exist; add Ctrl/Cmd+Shift+P |
+| Searchable command palette on Ctrl/Cmd+K | Partial: Ctrl/Cmd+Shift+P opens the palette; Ctrl/Cmd+K puts the cursor in the message box |
 | Right-click menus on items | Partial: conversation and item lists |
-| Tooltips on icon-only buttons with the action and its shortcut, e.g. "Export (Ctrl+E)" | Partial: tooltips exist; shortcuts not shown everywhere |
+| Tooltips on icon-only buttons with the action and its shortcut, e.g. "Export (Ctrl+E)" | Done for the main window |
 
 ## 4. Framework
 
@@ -53,6 +53,8 @@ running the app on macOS or Linux. "Missing" means no code for it was found.
 6. Check at 100%, 125% and 150% scaling and at the smallest allowed window size.
 
 ## 6. Build order
+
+Steps 1, 2 and 4 are built for the main window (2026-12-19). Step 3 is next; its registry (T-06) is ready.
 
 1. Shortcut helper (Ctrl/Cmd), tooltips with shortcuts, dialog button order. Small, and everything else uses them.
 2. Splitters, saved pane widths, off-screen window recovery.

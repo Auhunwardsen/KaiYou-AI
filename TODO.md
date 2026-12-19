@@ -1,10 +1,10 @@
 # KaiYou TODO
 
-A living list. Add, reorder, or tick items (`- [x]`) as they are done. Nothing here is implemented yet.
+A living list. Add, reorder, or tick items (`- [x]`) as they are done. Ticked items are built; the rest are planned.
 Paths are relative to `nova-ai/`. Timings were measured on 2026-12-18 on an RTX 3080 / i7 PC, so treat
 them as rough guides; every change must stay universal (any CPU, AMD/Intel/NVIDIA/no GPU, Windows/macOS/Linux).
 
-Last checked against the code: 2026-12-18 (commit 757ab9c). Every item below still applies.
+Last checked against the code: 2026-12-19.
 
 ## Skin Studio
 
@@ -31,29 +31,29 @@ Last checked against the code: 2026-12-18 (commit 757ab9c). Every item below sti
 
 Measured hot spots first, then smaller ones.
 
-- [ ] `nova/skins.py` `render_3d`: per-triangle bounding-box rasterizing generates every pixel of each box
+- [x] `nova/skins.py` `render_3d`: per-triangle bounding-box rasterizing generates every pixel of each box
       (~80% of a frame). Options: scanline spans per triangle, int32 index arrays instead of int64, and skip
       triangles under one pixel early. Part done: the `lexsort` + `unique` z-buffer is now one integer sort.
-- [ ] `nova/skins.py` `parse_obj`: ~280 ms for a 59k-triangle Valve model in pure Python. Parse with numpy
+- [ ] `nova/skins.py` `parse_obj` (a numpy version saved only 4-5% and was dropped; the `.npz` cache is untried): ~280 ms for a 59k-triangle Valve model in pure Python. Parse with numpy
       (`np.loadtxt`-style on the v/vt/f lines) and cache the parsed mesh as `.npz` next to the workshop zip.
-- [ ] `nova/skins.py` `uv_wire` / `islands_mask`: one Python call per edge / triangle (110k edges ~70 ms).
+- [x] `nova/skins.py` `uv_wire` / `islands_mask`: one Python call per edge / triangle (110k edges ~70 ms).
       Batch the drawing (one `ImageDraw.line` call per chunk of segments) or rasterize with numpy.
-- [ ] `nova/finish_library.py` `_field`: a Python loop over every pixel of a 384x384 field (147k iterations).
+- [x] `nova/finish_library.py` `_field`: a Python loop over every pixel of a 384x384 field (147k iterations).
       Vectorize with numpy (meshgrid + the same formula), Pillow fallback unchanged.
 - [x] `nova/skins.py` `composite`: `alpha.point(lambda ...)` per layer with opacity < 1. Use a precomputed
       256-entry lookup table (`alpha.point(table)`), which is the C path in Pillow.
 - [x] `nova/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
       Build one 32 px tile and expand it with `Image.resize(..., NEAREST)` or numpy `tile` (O(1) Python calls).
-- [ ] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
+- [x] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
       validate it. Cache the member list keyed by the archive's size and mtime. Part done: the last two parsed
       models are kept in memory.
 - [x] `nova/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
       every query. Keep a per-tag numpy index (updated on insert) so tagged search stays a single vector op.
       Done: int32 tag codes next to the matrix; mask step 8.3 ms -> 0.02 ms at 200k rows.
-- [ ] `nova/selfrepair.py` `tree_hash` / `make_stage`: hashes every `.py` file and copies the whole tree per
+- [ ] `nova/selfrepair.py` `make_stage` (file hashes are cached now; hard-linking is still open): hashes every `.py` file and copies the whole tree per
       attempt. Cache file hashes by (size, mtime) and hard-link unchanged files into the testing copy where the
       filesystem allows it (fall back to copy).
-- [ ] `nova/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
+- [x] `nova/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
       sampler (or psutil's non-blocking `cpu_percent(None)`) and read the latest value.
 - [x] `nova/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"
       flag or the archive path in its own indexed column.
@@ -64,26 +64,26 @@ Measured hot spots first, then smaller ones.
 
 Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
 
-- [ ] Shared shortcut helper (Cmd on macOS, Ctrl elsewhere), shortcuts in tooltips, platform dialog button order.
-- [ ] Draggable splitters, saved pane widths, and pull a window back when its monitor is gone.
+- [x] Shared shortcut helper (Cmd on macOS, Ctrl elsewhere), shortcuts in tooltips, platform dialog button order.
+- [x] Draggable splitters, saved pane widths, and pull a window back when its monitor is gone.
 - [ ] Top menu bar built from the capability registry (T-06).
-- [ ] Light theme, and follow the system theme.
+- [x] Light theme, and follow the system theme.
 - [ ] Collapsible right-hand panel, then a tray icon.
 
 ## Shared code (from `dev/MODULE_MAP.md`)
 
 - [x] One strict ZIP unpacker and one downloader for `craft`, `plugins` and `updater` (`nova/safe_archive.py`).
-- [ ] One `creations_dir` and one `_run`, then the 11 copies of `_r` together with T-06.
+- [x] One `creations_dir` and one `_run`, then the 11 copies of `_r` together with T-06.
 
 ## Lighter impact while gaming or making music
 
-- [ ] Self-repair test runs: run only the tests that import the changed modules first (fast fail), then the
+- [x] Self-repair test runs: run only the tests that import the changed modules first (fast fail), then the
       full suite, so a stopped run wastes less CPU.
-- [ ] 3D preview: lower the drag-frame size automatically when a frame takes longer than ~60 ms, and pause
+- [x] 3D preview: lower the drag-frame size automatically when a frame takes longer than ~60 ms, and pause
       rendering while the window is minimized or hidden.
 - [ ] Background learning: skip embedding work when on battery saver, not only on battery.
-- [ ] Battery check on macOS and Linux (`polite.on_battery` only works on Windows).
-- [ ] Borderless-fullscreen detection on Linux (X11 `_NET_WM_STATE_FULLSCREEN`) and macOS. Today only the
+- [x] Battery check on macOS and Linux (`polite.on_battery` only works on Windows).
+- [ ] (Linux X11 done, macOS open) Borderless-fullscreen detection on Linux (X11 `_NET_WM_STATE_FULLSCREEN`) and macOS. Today only the
       GPU-load check covers games there.
 
 ## Still open from earlier work

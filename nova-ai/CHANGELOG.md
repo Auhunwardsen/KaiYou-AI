@@ -9,6 +9,16 @@
 - The default keep-alive is 10 minutes (was still 30 on new profiles), so VRAM is free sooner for games.
 - Skin Studio: layer opacity uses a lookup table and the canvas checkerboard builds one row and repeats it. The result is pixel-identical.
 
+- Light theme and a System / Dark / Light setting (shown after a restart). Dark stays the default look. Editor, Dashboard and Skin Studio are still dark only.
+- The sidebar can be dragged wider or narrower and remembers its width. A window saved on a monitor that is gone moves back on screen. Small windows keep Settings and the message box usable.
+- Shortcuts use Cmd on macOS and Ctrl elsewhere and are shown in tooltips. Ctrl/Cmd+Shift+P opens the command palette. Dialog buttons follow each system's order.
+- `/help <words>` finds commands from plain words and only suggests them. New `/ask`, `/status` and `/system`. Existing commands work as before.
+- Agent engine: task order, limits, cancel, loop protection and waiting while the owner is busy, with read-only tools only. Built (mocked), not connected to the app yet.
+- Skin Studio: 3D preview about 30% faster with identical output, smaller drag frames on slow PCs, nothing rendered while the window is hidden, faster UV lines. Finish patterns are made about 3 to 9 times faster.
+- The check for whether background work may run no longer blocks for 0.4 seconds each time.
+- Battery use is also detected on macOS and Linux, and fullscreen apps on Linux with X11. Tested with sample data only.
+- Self-repair runs the tests of changed modules first, and the full test suite still decides. The Workshop archive is checked only when it changes.
+
 ## 1.5.1 (Dec 19, 2026): stability and reliability pass
 
 - New profiles keep background web learning off until explicitly enabled. Existing saved choices are preserved.

@@ -56,7 +56,7 @@ Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now
 ### Going forward
 
 - Work on `development`. Merge into `main` only when tests and `verify.py` pass.
-- Next planned work is in `dev/task_ledger.json` (T-02 is done, see `dev/MODULE_MAP.md`; T-06 is next; T-04/T-05 agent runtime; T-06/T-07 registry).
+- Next planned work is in `dev/task_ledger.json` (T-07 is next; T-04 still has to be connected to the app).
 - Optional: add a GitHub Actions workflow that runs the tests and `verify.py` on every push. There is no CI yet.
 - Never put tokens or passwords in the repo. If one leaks, revoke it.
 
@@ -107,9 +107,9 @@ Fast-forward `main` to `development` (see Part 1). Add a small GitHub Actions wo
 | Task | What | Status |
 |---|---|---|
 | T-02 | Dependency and module map; reconcile the original TODO against real 1.5.1 source; find duplication | done: `dev/MODULE_MAP.md` |
-| T-04 | Agent supervisor, logical roles, local model reuse (contracts exist, no execution yet) | in progress |
-| T-05 | Bounded delegation, dependencies, budgets, cancellation, loop prevention | queued |
-| T-06 | Capability registry and unified intent routing, keeping legacy commands working | queued |
+| T-04 | Agent supervisor, logical roles, local model reuse | in progress: engine built (mocked), not connected to the app |
+| T-05 | Bounded delegation, dependencies, budgets, cancellation, loop prevention | done (mocked) |
+| T-06 | Capability registry and unified intent routing, keeping legacy commands working | done |
 | T-07 | Shared infrastructure: project and asset formats, event exchange | queued |
 
 Order: T-02 first (it tells T-06 and T-07 what to merge), then T-06, T-07, then finish T-04 and T-05. Foreground responsiveness always wins over background agents; requested parallelism is an upper bound, not a promise.
@@ -155,7 +155,7 @@ Crop to the mask, generate at the model's size, blend back (inpainting and upsca
 
 - Small, well-tested tasks can go to a local model through `dev/local_worker.py`, with every diff reviewed.
   Development only. Results and model options: `dev/LOCAL_MODELS.md`.
-- UI work follows `AI_HANDOFF/UI_RULES.md`. The shortcut helper and splitters can start now; the menu bar waits for T-06.
+- UI work follows `AI_HANDOFF/UI_RULES.md`. The shortcut helper, sidebar splitter and light theme are built; the menu bar is next.
 
 ### 5. AI-core gaps (what KaiYou's AI itself is missing)
 

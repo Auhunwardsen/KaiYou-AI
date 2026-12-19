@@ -2,7 +2,7 @@
   "project": "KaiYou Suite",
   "source_baseline": "1.5.1",
   "checkpoint": 1,
-  "resume_task": "T-06",
+  "resume_task": "T-07",
   "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
   "tasks": [
     {
@@ -35,23 +35,23 @@
       "status": "in_progress",
       "owner": null,
       "objective": "Design and implement the built-in agent supervisor, logical roles, and local model reuse.",
-      "evidence": "Structure-only contracts and role catalog added under nova-ai/nova/agent_runtime, including optional user-added roles and resource ceilings; 3 focused tests pass. No runtime execution, model pool, dynamic workers, or orchestration is implemented."
+      "evidence": "Supervisor, shared model pool, read-only gateway and LLM executor built in nova-ai/nova/agent_runtime and tested with a simulated model only (tests/test_agent_runtime_engine.py). Still open: connect to the app, use the T-06 registry in gateway.lookup_capability, try with a real Ollama."
     },
     {
       "task_id": "T-05",
       "priority": "P0",
-      "status": "queued",
+      "status": "done",
       "owner": null,
       "objective": "Implement bounded delegation, task dependencies, budgets, cancellation, and loop prevention.",
-      "evidence": null
+      "evidence": "Dependencies, bounded and inherited budgets, depth and task limits, cancel of child tasks, timeouts, repeat-call and ancestor loop detection, saved state. Built (mocked): tests/test_agent_runtime_engine.py, plus tests/test_agent_runtime_contracts.py."
     },
     {
       "task_id": "T-06",
       "priority": "P0",
-      "status": "queued",
+      "status": "done",
       "owner": null,
       "objective": "Create a validated capability registry and unified intent routing while preserving legacy commands.",
-      "evidence": null
+      "evidence": "nova/capabilities.py (validated registry) and nova/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
     },
     {
       "task_id": "T-07",
@@ -63,21 +63,101 @@
     }
   ],
   "roadmap": [
-    {"id": "R-01", "priority": "P0", "status": "in_progress", "objective": "Baseline and architecture"},
-    {"id": "R-02", "priority": "P0", "status": "queued", "objective": "Unified interface"},
-    {"id": "R-03", "priority": "P0", "status": "queued", "objective": "Shared application infrastructure"},
-    {"id": "R-04", "priority": "P0", "status": "in_progress", "objective": "Built-in agent engine"},
-    {"id": "R-05", "priority": "P1", "status": "queued", "objective": "Self-learning"},
-    {"id": "R-06", "priority": "P1", "status": "queued", "objective": "Model evolution"},
-    {"id": "R-07", "priority": "P0", "status": "queued", "objective": "Repair and reliability"},
-    {"id": "R-08", "priority": "P0", "status": "queued", "objective": "Resource optimization"},
-    {"id": "R-09", "priority": "P1", "status": "queued", "objective": "Game Studio foundation"},
-    {"id": "R-10", "priority": "P1", "status": "queued", "objective": "Creative application integration"},
-    {"id": "R-11", "priority": "P1", "status": "queued", "objective": "Gameplay engineering"},
-    {"id": "R-12", "priority": "P2", "status": "queued", "objective": "Worlds and rendering"},
-    {"id": "R-13", "priority": "P1", "status": "queued", "objective": "Performance laboratory"},
-    {"id": "R-14", "priority": "P1", "status": "queued", "objective": "Deployment center"},
-    {"id": "R-15", "priority": "P1", "status": "queued", "objective": "Knowledge compendium"},
-    {"id": "R-16", "priority": "P0", "status": "queued", "objective": "Security and release"}
+    {
+      "id": "R-01",
+      "priority": "P0",
+      "status": "in_progress",
+      "objective": "Baseline and architecture"
+    },
+    {
+      "id": "R-02",
+      "priority": "P0",
+      "status": "queued",
+      "objective": "Unified interface"
+    },
+    {
+      "id": "R-03",
+      "priority": "P0",
+      "status": "queued",
+      "objective": "Shared application infrastructure"
+    },
+    {
+      "id": "R-04",
+      "priority": "P0",
+      "status": "in_progress",
+      "objective": "Built-in agent engine"
+    },
+    {
+      "id": "R-05",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Self-learning"
+    },
+    {
+      "id": "R-06",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Model evolution"
+    },
+    {
+      "id": "R-07",
+      "priority": "P0",
+      "status": "queued",
+      "objective": "Repair and reliability"
+    },
+    {
+      "id": "R-08",
+      "priority": "P0",
+      "status": "queued",
+      "objective": "Resource optimization"
+    },
+    {
+      "id": "R-09",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Game Studio foundation"
+    },
+    {
+      "id": "R-10",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Creative application integration"
+    },
+    {
+      "id": "R-11",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Gameplay engineering"
+    },
+    {
+      "id": "R-12",
+      "priority": "P2",
+      "status": "queued",
+      "objective": "Worlds and rendering"
+    },
+    {
+      "id": "R-13",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Performance laboratory"
+    },
+    {
+      "id": "R-14",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Deployment center"
+    },
+    {
+      "id": "R-15",
+      "priority": "P1",
+      "status": "queued",
+      "objective": "Knowledge compendium"
+    },
+    {
+      "id": "R-16",
+      "priority": "P0",
+      "status": "queued",
+      "objective": "Security and release"
+    }
   ]
 }

@@ -18,8 +18,8 @@ through strings are not seen.
 
 | Copies | Suggestion |
 |---|---|
-| `_run` in `hwprofile` and `vramwatch` | `vramwatch` uses the one in `hwprofile` |
-| `creations_dir` in `model3d` and `videogen` | One shared function |
+| `_run` in `hwprofile` and `vramwatch` | **Done 2026-12-19**: `vramwatch` uses the one in `hwprofile` |
+| `creations_dir` in `model3d` and `videogen` | **Done 2026-12-19**: `model3d` uses the one in `videogen` |
 | Four functions in `icons.py` and two in `winstyle.py`, in both nova and fl-companion | Keep for now: FL Companion runs on its own. Share them if T-07 adds a common package |
 
 ## Same job, written separately
@@ -28,7 +28,7 @@ through strings are not seen.
 |---|---|---|
 | Unpacking ZIPs safely (`_safe_extract`) | `craft`, `plugins`, `updater` | **Done 2026-12-19** in `safe_archive.py`. Before, the rules differed: `updater` has no limit on unpacked size, `craft` skips bad paths silently while the others refuse the file. One strict function with a size limit |
 | Downloading to a file (`_download`) | `craft`, `plugins`, `updater` | Merge with the size limit as an argument. Only `plugins` insists on https itself. `labs._download` is a speed test, not a copy |
-| Building a command answer (`_r`) | 11 modules | One helper, best done with T-06 |
+| Building a command answer (`_r`) | 11 modules | **Done 2026-12-19** in `replies.py`; `powertools` keeps its own |
 | Running PowerShell (`_ps`), readable sizes (`_human`), folder size (`_tree_size`), file-safe names (`_slug`), `_num` | 3 or 4 modules each | Merge when the module is being changed anyway; compare behaviour first |
 
 `run`, `on_idle`, `main` and `install` repeat by design: they are the interface each command module offers.
@@ -40,7 +40,7 @@ through strings are not seen.
 - Partly done: `valve_models.build()` already keeps the last two parsed models in memory. The ZIP is still opened
   and checked on every call.
 - The other open speed, gaming, Skin Studio and UI items were searched for and no implementation was found.
-- New gap: `polite.on_battery()` only works on Windows, so laptops on macOS and Linux never pause for battery.
+- Closed 2026-12-19: `polite.on_battery()` now covers macOS and Linux too (tested with sample data only).
 
 ## What this means for the next tasks
 
