@@ -34,6 +34,8 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
+from nova import uikit
+
 IS_WIN = sys.platform == "win32"
 
 # ---- palette (matches the FL Companion app) --------------------------------
@@ -421,9 +423,12 @@ def ask_text(parent, title, prompt, initial="", multiline=False, font=None):
         res["v"] = get()
         top.destroy()
         return "break"
-    FlatButton(row, "Save", ok, "accent", font=font).pack(side="right")
-    FlatButton(row, "Cancel", top.destroy, "ghost", font=font).pack(side="right", padx=6)
-    w.bind("<Control-Return>" if multiline else "<Return>", ok)
+    uikit.pack_buttons(FlatButton(row, "Save", ok, "accent", font=font),
+                       FlatButton(row, "Cancel", top.destroy, "ghost", font=font))
+    if multiline:
+        uikit.accel(w, "Return", ok)
+    else:
+        w.bind("<Return>", ok)
     top.bind("<Escape>", lambda e: top.destroy())
     _center(top, parent)
     w.focus_set()
@@ -447,8 +452,8 @@ def ask_yes(parent, title, message, font=None, yes="Delete") -> bool:
     def ok(_e=None):
         res["v"] = True
         top.destroy()
-    FlatButton(row, yes, ok, "danger", font=font).pack(side="right")
-    FlatButton(row, "Cancel", top.destroy, "ghost", font=font).pack(side="right", padx=6)
+    uikit.pack_buttons(FlatButton(row, yes, ok, "danger", font=font),
+                       FlatButton(row, "Cancel", top.destroy, "ghost", font=font))
     top.bind("<Return>", ok)
     top.bind("<Escape>", lambda e: top.destroy())
     _center(top, parent)
@@ -539,7 +544,7 @@ class Transcript:
             self.t.tag_bind(tag, "<Enter>", lambda e: self.t.configure(cursor="hand2"))
             self.t.tag_bind(tag, "<Leave>", lambda e: self.t.configure(cursor="arrow"))
         self.t.bind("<Configure>", self._on_resize)
-        self.t.bind("<Control-a>", lambda e: (self.t.tag_add("sel", "1.0", "end-1c"), "break")[1])
+        uikit.accel(self.t, "a", lambda e: (self.t.tag_add("sel", "1.0", "end-1c"), "break")[1])
 
     def _tag(self, name, l1, l2, **kw):
         if l1 is not None:
@@ -923,8 +928,10 @@ class NovaWindow:
         top = tk.Frame(sb, bg=PANEL)
         top.pack(fill="x", padx=16, pady=(14, 12))
         tk.Label(top, text="KaiYou", bg=PANEL, fg=TEXT, font=f["logo"]).pack(anchor="w")
-        FlatButton(top, "＋  New chat", self.new_chat, "accent", font=f["ui_b"], padx=12, pady=7,
-                   anchor="w").pack(fill="x", pady=(12, 0))
+        new_chat = FlatButton(top, "＋  New chat", self.new_chat, "accent", font=f["ui_b"], padx=12, pady=7,
+                              anchor="w")
+        new_chat.pack(fill="x", pady=(12, 0))
+        self._button_tip(new_chat, "New chat", key="n")
         tabs = tk.Frame(sb, bg=PANEL)
         tabs.pack(fill="x", padx=14)
         self.tab_btns = {}
@@ -1017,8 +1024,8 @@ class NovaWindow:
         self.attach_button = FlatButton(box, "Analyze file", self.analyze_file, "ghost", font=f["small_b"],
                                         padx=6, pady=4, icon="workspace-attach")
         self.attach_button.grid(row=0, column=0, sticky="s", padx=(8, 0), pady=8)
-        for button in (*self.header_actions, self.attach_button):
-            self._button_tip(button, button.cget("text").strip(), compact_only=True)
+        for button, key in zip((*self.header_actions, self.attach_button), ("b", "comma", "d", "e", None)):
+            self._button_tip(button, button.cget("text").strip(), compact_only=True, key=key)
         self.inp = tk.Text(box, height=1, wrap="word", bg=PANEL, fg=TEXT, insertbackground=ACCENT, relief="flat",
                            font=f["body"], bd=0, highlightthickness=0, padx=8, pady=12, undo=True, maxundo=50,
                            selectbackground=ACCENT_BG, selectforeground=TEXT)
@@ -1027,8 +1034,10 @@ class NovaWindow:
         self.input_hint.bind("<Button-1>", lambda e: self._focus_input())
         self.inp.bind("<FocusIn>", lambda e: (box.configure(highlightbackground=ACCENT), self._autogrow()), add="+")
         self.inp.bind("<FocusOut>", lambda e: (box.configure(highlightbackground=BORDER), self._autogrow()), add="+")
-        FlatButton(box, "Commands", self.open_palette_button, "ghost", font=f["small_b"], padx=8, pady=6).grid(
-            row=0, column=2, sticky="s", pady=8)
+        commands_button = FlatButton(box, "Commands", self.open_palette_button, "ghost", font=f["small_b"], padx=8,
+                                     pady=6)
+        commands_button.grid(row=0, column=2, sticky="s", pady=8)
+        self._button_tip(commands_button, "Command palette", key="p", shift=True)
         self.send_btn = FlatButton(box, "Send", self._send_or_stop, "accent", font=f["ui_b"],
                                    padx=12, pady=4, icon="workspace-send")
         self.send_btn.grid(row=0, column=3, sticky="s", padx=(3, 8), pady=8)
@@ -1109,17 +1118,15 @@ class NovaWindow:
     def _bind_keys(self):
         # widget-level bindings (with "break") beat Tk's emacs-style class bindings (Ctrl+K/N/B in Text/Entry)
         for w in (self.root, self.inp, self.search, self.add_entry, self.conv_list, self.item_list, self.tr.t):
-            w.bind("<Control-k>", lambda e: self._focus_input())
-            w.bind("<Control-K>", lambda e: self._focus_input())
-            w.bind("<Control-n>", lambda e: (self.new_chat(), "break")[1])
-            w.bind("<Control-N>", lambda e: (self.new_chat(), "break")[1])
-            w.bind("<Control-b>", lambda e: (self.toggle_sidebar(), "break")[1])
-            w.bind("<Control-B>", lambda e: (self.toggle_sidebar(), "break")[1])
-            w.bind("<Control-comma>", lambda e: (self.open_settings(), "break")[1])
+            uikit.accel(w, "k", lambda e: self._focus_input())
+            uikit.accel(w, "n", lambda e: (self.new_chat(), "break")[1])
+            uikit.accel(w, "b", lambda e: (self.toggle_sidebar(), "break")[1])
+            uikit.accel(w, "comma", lambda e: (self.open_settings(), "break")[1])
+            uikit.accel(w, "p", lambda e: (self.open_palette_button(), "break")[1], shift=True)
         for widget in ((self.root, self.inp) if self.hosted else (self.root,)):
             widget.bind("<Escape>", lambda e: self._escape(), add="+")
-            widget.bind("<Control-d>", lambda e: (self.open_dashboard(), "break")[1], add="+")
-            widget.bind("<Control-e>", lambda e: (self.open_editor(None), "break")[1], add="+")
+            uikit.accel(widget, "d", lambda e: (self.open_dashboard(), "break")[1], add="+")
+            uikit.accel(widget, "e", lambda e: (self.open_editor(None), "break")[1], add="+")
 
     def _input_binds(self):
         i = self.inp
@@ -2039,10 +2046,10 @@ class NovaWindow:
 
         btns = tk.Frame(top, bg=PANEL)
         btns.grid(row=22, column=0, columnspan=2, sticky="e", pady=(12, 0))
-        FlatButton(btns, "Cancel", top.destroy, "ghost", font=f["ui"]).pack(side="right", padx=(6, 0))
-        FlatButton(btns, "Save", save, "accent", font=f["ui_b"]).pack(side="right")
+        uikit.pack_buttons(FlatButton(btns, "Save", save, "accent", font=f["ui_b"]),
+                           FlatButton(btns, "Cancel", top.destroy, "ghost", font=f["ui"]))
         top.bind("<Escape>", lambda e: top.destroy())
-        top.bind("<Control-Return>", save)
+        uikit.accel(top, "Return", save)
         top._save = save  # used by tests
         top._rows = rows
         _center(top, self.root)
@@ -2108,18 +2115,24 @@ class NovaWindow:
         self._rail_tip = None
         px = icons.size(24)
 
+        keys = {"chat": "k", "dashboard": "d", "editor": "e", "settings": "comma"}
+
         def make(icon, tip, action, side="top"):
             button = FlatButton(rail, tip, lambda: (self._hide_tip(), self._rail_action(action)), "rail",
                                 font=self.fonts["small_b"], icon=icon, icon_px=px, compound="none", padx=4, pady=4)
             button.pack(side=side, pady=1, padx=4, fill="x")
-            self._button_tip(button, tip)
+            self._button_tip(button, tip, key=keys.get(action))
         for icon, tip, action in self.RAIL:
             make(icon, tip, action)
         make("settings", "Settings", "settings", side="bottom")
 
-    def _button_tip(self, button, text, compact_only=False):
+    def _button_tip(self, button, text, compact_only=False, key=None, shift=False):
+        """Hover/focus tooltip with the action and its shortcut. With compact_only the tip shows only while the
+        button has no visible label, unless it has a shortcut worth showing."""
+        text = uikit.tip(text, key, shift)
+
         def show(_event):
-            if not compact_only or button.cget("compound") == "none":
+            if not compact_only or key or button.cget("compound") == "none":
                 self._show_tip(button, text)
 
         for event in ("<Enter>", "<FocusIn>"):
@@ -2155,7 +2168,12 @@ class NovaWindow:
         tip.wm_overrideredirect(True)
         tip.configure(bg=BORDER)
         tk.Label(tip, text=text, bg=PANEL, fg=TEXT, font=self.fonts["small"], padx=8, pady=4).pack(padx=1, pady=1)
-        tip.geometry(f"+{widget.winfo_rootx() + widget.winfo_width() + 6}+{widget.winfo_rooty() + 6}")
+        tip.update_idletasks()
+        x, y = widget.winfo_rootx() + widget.winfo_width() + 6, widget.winfo_rooty() + 6
+        if x + tip.winfo_reqwidth() > widget.winfo_screenwidth():  # no room on the right: show below, kept on screen
+            x = max(0, min(widget.winfo_rootx(), widget.winfo_screenwidth() - tip.winfo_reqwidth()))
+            y = widget.winfo_rooty() + widget.winfo_height() + 4
+        tip.geometry(f"+{x}+{y}")
 
     def _hide_tip(self):
         if self._rail_tip is not None:
