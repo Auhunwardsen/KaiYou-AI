@@ -1496,6 +1496,53 @@ def drag_scale_after(scale, frame_ms):
     return scale
 
 
+def _span_pixels(idx, x0, x1, x2, y0, y1, y2, xmin, xmax, ymin, ymax):
+    """Candidate pixels (tri, px, py) of the triangles `idx`: for each pixel row of a triangle's box only the
+    columns the triangle can reach (its horizontal extent around the row, with a margin that covers the inside
+    test's tolerance), in the same order as walking the whole box, so the picked pixels are identical to testing
+    every pixel of the box but far fewer are generated."""
+    rows = ymax[idx] - ymin[idx] + 1
+    nrows = int(rows.sum())
+    rtri = np.repeat(idx, rows)
+    first = np.repeat(np.cumsum(rows) - rows, rows)
+    py = ymin[rtri] + (np.arange(nrows, dtype=np.int64) - first)
+    ext = np.maximum(np.maximum(np.maximum(x0, x1), x2) - np.minimum(np.minimum(x0, x1), x2),
+                     np.maximum(np.maximum(y0, y1), y2) - np.minimum(np.minimum(y0, y1), y2))
+    m = (0.3 + 2e-4 * ext)[rtri]  # slack in pixels: the inside test accepts barycentric weights down to -1e-4
+    s0, s1 = py + (0.5 - m), py + (0.5 + m)
+    lo = np.full(nrows, np.inf)
+    hi = np.full(nrows, -np.inf)
+    xs, ys = (x0[rtri], x1[rtri], x2[rtri]), (y0[rtri], y1[rtri], y2[rtri])
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        xa, xb, ya, yb = xs[i], xs[j], ys[i], ys[j]
+        dy = yb - ya
+        flat = np.abs(dy) < 1e-9
+        inv = 1.0 / np.where(flat, 1.0, dy)
+        t0, t1 = (s0 - ya) * inv, (s1 - ya) * inv
+        ta = np.clip(np.where(flat, 0.0, np.minimum(t0, t1)), 0.0, 1.0)
+        tb = np.clip(np.where(flat, 1.0, np.maximum(t0, t1)), 0.0, 1.0)
+        hit = np.where(flat, (ya >= s0) & (ya <= s1), (np.maximum(t0, t1) >= 0.0) & (np.minimum(t0, t1) <= 1.0))
+        xa_ = xa + ta * (xb - xa)
+        xb_ = xa + tb * (xb - xa)
+        lo = np.where(hit, np.minimum(lo, np.minimum(xa_, xb_)), lo)
+        hi = np.where(hit, np.maximum(hi, np.maximum(xa_, xb_)), hi)
+    ok = np.isfinite(lo) & np.isfinite(hi)
+    lo = np.where(ok, lo, 0.0)
+    hi = np.where(ok, hi, -1.0)
+    # pixel centres are at px + 0.5; keep the box limits as before
+    pl = np.maximum(np.ceil(lo - 0.5 - m).astype(np.int64), xmin[rtri])
+    ph = np.minimum(np.floor(hi - 0.5 + m).astype(np.int64), xmax[rtri])
+    cnt = np.where(ok, np.maximum(ph - pl + 1, 0), 0)
+    total = int(cnt.sum())
+    if total == 0:
+        return rtri[:0], rtri[:0], rtri[:0]
+    tri = np.repeat(rtri, cnt)
+    pyy = np.repeat(py, cnt)
+    start = np.repeat(np.cumsum(cnt) - cnt, cnt)
+    px = np.repeat(pl, cnt) + (np.arange(total, dtype=np.int64) - start)
+    return tri, px, pyy
+
+
 def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=None, pearl_scale=0.0, cull=False):
     """Orthographic z-buffered render with a PIL RGB texture or reusable HxWx3 float RGB array and simple shading, fully
     vectorized with numpy. Returns a PIL RGB image.
@@ -1550,11 +1597,9 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=N
         keep = cnt <= np.percentile(cnt, 99)
         idx, cnt = idx[keep], cnt[keep]
         total = int(cnt.sum())
-    tri = np.repeat(idx, cnt)
-    start = np.repeat(np.cumsum(cnt) - cnt, cnt)
-    local = np.arange(total, dtype=np.int64) - start
-    px = xmin[tri] + local % bw[tri]
-    py = ymin[tri] + local // bw[tri]
+    tri, px, py = _span_pixels(idx, x0, x1, x2, y0, y1, y2, xmin, xmax, ymin, ymax)
+    if tri.size == 0:
+        return Image.fromarray(out, "RGB")
     fx, fy = px.astype(np.float32) + 0.5, py.astype(np.float32) + 0.5
     a = area[tri]
     w0 = ((x1[tri] - fx) * (y2[tri] - fy) - (x2[tri] - fx) * (y1[tri] - fy)) / a

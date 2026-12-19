@@ -190,6 +190,60 @@ class SkinEngineTests(unittest.TestCase):
         shown.request(force=True)
         self.assertIsNotNone(shown._req3)
 
+    def test_span_pixels_pick_exactly_the_pixels_the_whole_box_would(self):
+        """The row spans must keep every pixel the old whole-box walk accepted (same order), for slivers, huge,
+        off-screen, flat and tiny triangles."""
+        S = self.S
+        np = S.np
+        if np is None:
+            self.skipTest("numpy not installed")
+        rng = np.random.RandomState(7)
+        w, h = 90, 60
+        pts = []
+        for _ in range(900):
+            kind = rng.randint(0, 5)
+            if kind == 0:
+                pts.append(rng.uniform(-20, 110, 6))                      # ordinary, partly off-screen
+            elif kind == 1:
+                c = rng.uniform(0, 90, 2); d = rng.uniform(-60, 60, 2)
+                pts.append(np.array([c[0], c[1], c[0] + d[0], c[1] + d[1], c[0] + d[0] + 0.01, c[1] + d[1] - 0.01]))  # sliver
+            elif kind == 2:
+                pts.append(rng.uniform(-3000, 3000, 6))                   # huge
+            elif kind == 3:
+                y = rng.uniform(0, 60); pts.append(np.array([5, y, 40, y, 20, y + rng.uniform(-3, 3)]))  # nearly flat
+            else:
+                c = rng.uniform(0, 80, 2); pts.append(np.array([c[0], c[1], c[0] + 0.4, c[1] + 0.2, c[0] + 0.1, c[1] + 0.5]))
+        P = np.array(pts, dtype=np.float32)
+        x0, y0, x1, y1, x2, y2 = (P[:, i] for i in range(6))
+        area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+        xmin = np.clip(np.floor(np.minimum(np.minimum(x0, x1), x2)), 0, w - 1).astype(np.int64)
+        xmax = np.clip(np.ceil(np.maximum(np.maximum(x0, x1), x2)), 0, w - 1).astype(np.int64)
+        ymin = np.clip(np.floor(np.minimum(np.minimum(y0, y1), y2)), 0, h - 1).astype(np.int64)
+        ymax = np.clip(np.ceil(np.maximum(np.maximum(y0, y1), y2)), 0, h - 1).astype(np.int64)
+        idx = np.nonzero(np.abs(area) > 1e-9)[0]
+
+        def inside(tri, px, py):
+            fx, fy = px.astype(np.float32) + 0.5, py.astype(np.float32) + 0.5
+            a = area[tri]
+            w0 = ((x1[tri] - fx) * (y2[tri] - fy) - (x2[tri] - fx) * (y1[tri] - fy)) / a
+            w1 = ((x2[tri] - fx) * (y0[tri] - fy) - (x0[tri] - fx) * (y2[tri] - fy)) / a
+            w2 = 1.0 - w0 - w1
+            return (w0 >= -1e-4) & (w1 >= -1e-4) & (w2 >= -1e-4)
+
+        bw, bh = xmax - xmin + 1, ymax - ymin + 1
+        cnt = bw[idx] * bh[idx]
+        tri = np.repeat(idx, cnt)
+        local = np.arange(int(cnt.sum())) - np.repeat(np.cumsum(cnt) - cnt, cnt)
+        bx, by = xmin[tri] + local % bw[tri], ymin[tri] + local // bw[tri]
+        keep = inside(tri, bx, by)
+        want = list(zip(tri[keep].tolist(), bx[keep].tolist(), by[keep].tolist()))
+        t2, px, py = S._span_pixels(idx, x0, x1, x2, y0, y1, y2, xmin, xmax, ymin, ymax)
+        keep2 = inside(t2, px, py)
+        got = list(zip(t2[keep2].tolist(), px[keep2].tolist(), py[keep2].tolist()))
+        self.assertGreater(len(want), 1000)
+        self.assertEqual(got, want)
+        self.assertLess(len(t2), len(tri) * 0.8)  # and it really generates fewer pixels
+
     def test_dilation_bleeds_edge_colors(self):
         S, Image = self.S, self.Image
         mesh = S.parse_obj(self.obj)
