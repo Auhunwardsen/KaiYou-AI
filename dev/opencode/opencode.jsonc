@@ -36,7 +36,7 @@
     { "action": "external_directory", "resource": "*", "effect": "deny" }
   ],
   // The lead plans and hands out work; the others do it. They share one loaded model, and none may start more agents.
-  // dev/run_assignments.py stops a run after 16 helpers, not counting the handoff manager. No agent has a terminal: the runner runs the tests.
+  // dev/run_assignments.py stops a run after 16 helpers (10 under high load), not counting the handoff manager. No agent has a terminal: the runner runs the tests.
   "agents": {
     "lead": {
       "description": "Splits a task and hands the parts to helpers",

@@ -49,7 +49,7 @@ def test_only_the_lead_starts_helpers():
     for name, agent in agents.items():
         allowed = {p["resource"] for p in agent.get("permissions", []) if p["action"] == "subagent"}
         assert allowed == ({"finder", "coder", "tester", "checker"} if name == "lead" else set())
-    assert r.MAX_HELPERS == 16
+    assert (r.load_guard.NORMAL, r.load_guard.REDUCED) == (16, 10)
 
 
 def test_removed_test_lines():
@@ -163,3 +163,21 @@ def test_only_one_runner(tmp_path):
                 pass
     with r.worker_status.locked("run", 0, str(tmp_path)):
         pass
+
+
+def test_high_load_lowers_the_limit():
+    now, load = [0], {"processor": 99, "memory": 50}
+    guard = r.load_guard.Guard(lambda: dict(load), lambda: now[0])
+
+    def after(checks):
+        for _ in range(checks):
+            now[0] += r.load_guard.EVERY
+            guard.check()
+        return guard.limit
+    assert after(2) == 16
+    load["processor"] = 20
+    assert after(1) == 16  # a short peak does not count
+    load["memory"] = 95
+    assert after(2) == 16 and after(1) == 10 and "memory 95%" in guard.why
+    load["memory"] = 10
+    assert after(5) == 10  # stays low until the run ends

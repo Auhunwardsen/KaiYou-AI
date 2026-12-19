@@ -102,12 +102,14 @@ def task_row(run, done, todo):
         ended = None if now else d.get("time")
         steps.append({"text": t["title"] + (f"  ({d['review']})" if d.get("review") and not now else ""), "state": state,
                       "started": run.get("started") if now else ended - d.get("seconds", 0) if ended else None, "ended": ended})
+    used = f"{run['helpers']} of {run['limit']} helpers used" + (f" ({run['load']})" if run.get("load") else "") if run.get(
+        "limit") else ""
     passed = sum(d.get("state") == "ready" for d in done.values())
     state = {"running": "working", "lost": "quiet"}.get(run.get("state"), "finished")
     return {"key": "main", "name": "All assignments", "model": "", "state": state,
             "doing": run.get("step", "") if state == "working" else str(run.get("result") or "Nothing is running"),
             "since": None, "started": run.get("started"), "ended": None if state == "working" else run.get("ended"),
-            "tokens": 0, "context": 0, "task": run.get("task", ""), "said": f"{passed} of {len(todo)} assignments passed their tests",
+            "tokens": 0, "context": 0, "task": run.get("task", ""), "said": f"{passed} of {len(todo)} assignments passed their tests" + (f". {used}" if used else ""),
             "count": 0, "errors": 0, "files": [], "steps": steps[::-1], "background": []}
 
 

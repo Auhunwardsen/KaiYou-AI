@@ -25,6 +25,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "nova-ai")]
 import handoff  # noqa: E402
+import load_guard  # noqa: E402
 import local_worker  # noqa: E402
 import work_log  # noqa: E402
 import worker_status  # noqa: E402
@@ -32,7 +33,7 @@ from nova import polite, selfrepair  # noqa: E402
 
 MODEL = "qwen3.5-9b-agent"
 REVIEW_MODEL = "qwen3.8:27b"
-MAX_HELPERS = 16  # owner's limit for one run of this script; the handoff manager is extra
+GUARD = load_guard.Guard()  # owner's limit: 16 helpers for one run, 10 under high load; the handoff manager is extra
 TOOL_WORDS = {"read": "Reading", "edit": "Editing", "write": "Writing", "grep": "Searching", "glob": "Searching",
               "subagent": "Starting"}
 
@@ -44,6 +45,10 @@ def opencode():
         sys.exit("OpenCode is not installed: npm install -g @opencode/cli")
     exe = os.path.join(os.path.dirname(found), "node_modules", "@opencode", "cli", "bin", "opencode.exe")
     return exe if os.path.isfile(exe) else found
+
+
+def limit_text():
+    return f"reached the limit of {GUARD.limit} helpers" + (f" ({GUARD.why})" if GUARD.why else "")
 
 
 def may_change(task, name):
@@ -104,13 +109,14 @@ def ask(tree, prompt, run, where, minutes, agent="lead", said=None):
                     said.append(str((event.get("part") or {}).get("text") or ""))
                 if words and event["part"]["tool"] == "subagent" and not words[1]:
                     run.helpers += 1
-                    limit = f"reached the limit of {MAX_HELPERS} helpers" if run.helpers > MAX_HELPERS else None
+                    limit = limit_text() if run.helpers > GUARD.limit else None
                 if words:
                     run.data["steps"].append({"text": words[0], "state": "failed" if words[1] else "done",
                                               "started": time.time(), "ended": time.time()})
                     run.update(step=f"{where}: {words[0]}", steps=run.data["steps"][-60:])
             except (queue.Empty, ValueError):
                 pass
+            run.data.update(helpers=run.helpers, limit=GUARD.check(), load=GUARD.why)
             why = run.beat() or polite.user_busy() or limit or ("took too long" if time.time() > end else None)
             if why and proc.poll() is None:
                 return why
@@ -233,7 +239,7 @@ def do_task(tree, task, where, helpers):
     try:
         state, result, text = work(tree, task, run, where)
         files, commit, text = keep_or_undo(tree, task, run, state)
-        if state == "ready" and run.helpers < MAX_HELPERS:
+        if state == "ready" and run.helpers < GUARD.limit:
             opinion, halt = review(tree, task, run, text)
         if state != "stopped" and not halt:
             note, halt = describe(tree, task, run, state, result, text)
@@ -292,8 +298,8 @@ def run_all(tree, only, taking_over):
         if worker_status.stop_requested():
             print("Stopped from the monitor")
             return
-        if helpers >= MAX_HELPERS:
-            print(f"Reached the limit of {MAX_HELPERS} helpers. Press Continue list for the rest")
+        if helpers >= GUARD.limit:
+            print(f"Stopped: {limit_text()}. Press Continue list for the rest")
             break
         run, state, halt = do_task(tree, task, f"{number} of {len(todo)}", helpers)
         helpers = run.helpers

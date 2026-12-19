@@ -16,7 +16,8 @@ OpenCode 2.6.4 (`npm install -g @opencode/cli`, MIT) runs a lead, finder, coder,
     echo /opencode.jsonc>> (the repository's .git/info/exclude)
 
 `run_assignments.py` gives the team one task at a time, runs the tests with a hidden check, commits what passes and
-undoes the rest. It stops at 16 helpers per run and refuses changed or deleted test lines. The handoff manager, not
+undoes the rest. It stops at 16 helpers per run, or 10 when `load_guard.py` sees 30 seconds of high processor, memory,
+graphics memory or graphics temperature readings, and refuses changed or deleted test lines. The handoff manager, not
 counted in the 16, then updates `LOCAL_WORK.md` and `LIVE_HANDOFF.md`. Daily use is in [README.md](README.md).
 
 Helpers take turns. Measured on the RTX 3080 10 GB with the 9B: one at a time 52 tokens/s in total, two at once 47,
