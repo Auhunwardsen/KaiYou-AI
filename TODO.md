@@ -24,6 +24,8 @@ Last checked against the code: 2026-12-18 (commit 757ab9c). Every item below sti
 - [ ] GPU 3D viewer for full-speed orbiting (needs an extra library such as an OpenGL binding; keep the
       current CPU renderer as the fallback).
 - [ ] Stickers / decals placed directly on the 3D model.
+- [ ] A universal texture and material tool for other games and 3D work, separate from Skin Studio, which stays CS2
+      only. Parked by the owner on 2026-12-19: do not start without their yes.
 
 ## Speed and lighter impact (algorithms)
 

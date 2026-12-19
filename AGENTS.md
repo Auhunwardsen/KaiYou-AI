@@ -16,6 +16,8 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 8. Local coding models are development helpers only and never run with KaiYou.
 9. Say what was tested and what was not. Never claim a check that did not run.
 10. No tokens, passwords, emails or personal paths in the repo.
+11. Skin Studio is strictly for CS2. Do not make it work for other games or general 3D work; a universal tool is a
+    separate idea for later (see `TODO.md`).
 
 ## Where things are
 
