@@ -22,8 +22,9 @@ Set by the owner. They apply to the app, to KaiYou's own AI and to anyone workin
 1. **Closed means closed.** Closing KaiYou stops everything it started: workers, encoders, test runs, downloads and an
    Ollama server it launched. It never stops an Ollama that was already running or that another program is using, or a
    program it opened for the user.
-2. **Learning after closing is a choice.** It is planned as a switch that starts off. When on, one small learner stays
-   with a tray icon that says what it is doing and offers Pause and Quit. Quit stops everything.
+2. **Learning after closing is a choice.** The switch starts off. When on, one small learner stays (one per profile)
+   with a tray icon that says what it is doing and offers Pause and Quit. Quit stops everything. Without a visible icon
+   it does not run.
 3. **The learner stays light.** It pauses for games, audio work, battery and a busy PC, and has limits on processor,
    memory, internet and disk use.
 4. **No bloat.** Memory, caches, logs, backups and test copies each have a size limit and clean up after themselves.

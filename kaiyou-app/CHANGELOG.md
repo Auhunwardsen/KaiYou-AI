@@ -8,6 +8,10 @@
   Update shortcuts that point into `nova-ai`.
 - Closing KaiYou now stops the Ollama server if KaiYou started it and no other program has a model loaded. Before, that
   server kept running. Generation workers, encoders, decompilers and self-test runs are stopped too (`owned.py`).
+- The Hub now lets Blackhole absorb new inbox files by itself when the PC is free. Since 1.3 it only did so on request.
+  The work stops when a game or audio program starts, and text in the inbox can be used in chat answers.
+- New switch, off by default: View > Keep learning after closing (Windows). A small learner stays in the tray and offers
+  Open, Pause and Quit.
 - If KaiYou crashes or is ended by force, its helper processes end too. An Ollama server it had started is recognized at
   the next start and stopped on the next normal close.
 - Fixed the tray icon being removed twice when the Hub closes, and a Skin Studio 3D timer that outlived its window.

@@ -19,8 +19,9 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 3. Snapshot and undo for learning.
 4. "I am not sure" when nothing relevant was found.
 5. Larger answer evaluation, run before each release. It comes first, because item 6 is judged by it.
-6. Links between related items, so memory works as one connected network ([AI.md](AI.md)).
-7. The switch for learning after the window closes.
+6. Links between related items, built on what Blackhole and HexBin store, so memory works as one connected network
+   ([AI.md](AI.md)).
+7. The switch for learning after the window closes: built, try the real tray icon.
 
 ## Then: 1.8, studios
 

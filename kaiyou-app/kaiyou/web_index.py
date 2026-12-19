@@ -58,6 +58,24 @@ def _read(path, expected):
     return [prefix + chunk for chunk in brain.chunk_text(content, size=brain.CHUNK_SIZE - len(prefix))]
 
 
+def is_web_page(path):
+    """True for a page the web learner saved, wherever the inbox is indexed from."""
+    folder = os.path.join(absorb.inbox(), "web")
+    return os.path.normcase(os.path.dirname(os.path.abspath(path))) == os.path.normcase(os.path.abspath(folder))
+
+
+def passages(path):
+    """A saved page's passages, each with its untrusted label and source. Empty if it is not a valid saved page."""
+    path = Path(path)
+    try:
+        info = path.lstat()
+        if not _plain(info, stat.S_ISREG) or not 0 < info.st_size <= MAX_FILE_BYTES:
+            return []
+        return _read(path, info)
+    except (OSError, UnicodeError):
+        return []
+
+
 def refresh(svc):
     """Index a small batch of new or changed sources as part of idle learning."""
     if _paused(svc.store) or svc.brain._stop.is_set() or not _SCAN_LOCK.acquire(blocking=False):

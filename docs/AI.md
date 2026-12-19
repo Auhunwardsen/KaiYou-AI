@@ -42,6 +42,19 @@ A link grows when two items help the same accepted answer or task, fades when un
 size limit. Search follows strong links one step. It ships only if `dev/answer_eval.py` scores better with links than
 without, at no noticeable cost in speed. Web items may not strengthen links by themselves, so a bad page cannot spread.
 
+## Blackhole and HexBin in the network
+
+The owner's engine is the network's long-term memory, not an extra. New parts build on it and do not replace it.
+
+| Part | Job | State |
+| --- | --- | --- |
+| Blackhole (`absorb.py`) | Takes in inbox files, stores each once, compressed and checked, and keeps tested recipes for this PC | Runs by itself when idle, in the Hub and after closing |
+| HexBin (`webmind.py`) | Fetches approved pages within the daily limit and keeps verified monthly files | Runs when web learning is on |
+| Links table | Connects items by their Blackhole or HexBin source, so a link always leads back to stored, checked content | Planned |
+
+Rule for the links: they point to what the engine stores and never copy it. The engine files stay unedited; KaiYou adds
+to them from `absorb.py` and `webmind.py`.
+
 ## When it runs
 
 | State | What runs |
@@ -49,7 +62,8 @@ without, at no noticeable cost in speed. Web items may not strengthen links by t
 | Open and in use | Chat first. Background work waits |
 | Open and idle | One learning step at a time, if the PC is free |
 | Game, audio work, battery or busy PC | Learning pauses and the model leaves graphics memory |
-| Closed | Nothing. Learning after closing is planned as a switch that starts off |
+| Closed | Nothing, unless the user switched on **View > Keep learning after closing** (Windows) |
+| Closed, switch on | One small process (`learner.py`, about 36 MB) with a tray icon: Open, Pause, Quit. Same idle steps and the same waiting for games. It never starts Ollama, so steps that need a model wait until one runs. It does not start with Windows |
 
 ## Who decides what
 

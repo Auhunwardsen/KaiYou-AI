@@ -1204,8 +1204,11 @@ class Brain:
                         job["files_done"] += 1
                         continue
                     from .markdown_import import EXTENSIONS, read_passages
+                    from . import web_index
                     study = None
-                    if os.path.splitext(f)[1].lower() in EXTENSIONS:
+                    if web_index.is_web_page(f):  # keep the untrusted label and source on every passage
+                        chunks = web_index.passages(f)
+                    elif os.path.splitext(f)[1].lower() in EXTENSIONS:
                         from pathlib import Path
                         try:
                             chunks, mtime, study = read_passages(Path(f), with_outline=True)
