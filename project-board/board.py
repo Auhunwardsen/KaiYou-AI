@@ -48,6 +48,9 @@ def validate(board):
             raise ValueError(f"{task_id}: invalid status")
         for field, limit in LIMITS.items():
             value = task[field]
+            # JSON escapes can produce text that cannot be passed to Tk or written as UTF-8.
+            if re.search(r"[\x00\ud800-\udfff]", value):
+                raise ValueError(f"{task_id}: invalid text in {field}")
             if len(value) > limit or (field != "detail" and not value.strip()):
                 raise ValueError(f"{task_id}: invalid {field} (limit {limit} characters)")
         updated = task["updated"]
@@ -72,7 +75,10 @@ def read_board(path=PROGRESS):
         payload = stream.read(MAX_BYTES + 1)
     if len(payload) > MAX_BYTES:
         raise ValueError("progress file exceeds its size limit")
-    return validate(json.loads(payload.decode("utf-8"), object_pairs_hook=unique_keys))
+    try:
+        return validate(json.loads(payload.decode("utf-8"), object_pairs_hook=unique_keys))
+    except RecursionError as exc:
+        raise ValueError("progress file is nested too deeply") from exc
 
 
 @contextmanager
@@ -125,7 +131,7 @@ def publish_overview(path, board):
 
     tasks = board["tasks"]
     counts = {key: sum(task["status"] == key for task in tasks) for key in STATUSES}
-    rows = ["# KaiYou 1.3 production", "",
+    rows = ["# KaiYou production", "",
             "[Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)", "",
             f"**{counts['done']} of {len(tasks)} completed** · {counts['running']} running · {counts['blocked']} blocked · {counts['queued']} queued", "",
             "Updated on each board command. Reopen this preview if your editor caches it.", ""]

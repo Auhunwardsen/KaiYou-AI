@@ -47,6 +47,32 @@ def _engine():
     return blackhole
 
 
+ZIP_MEMBERS = "name LIKE '%.zip/%'"
+ZIP_QUERY = "SELECT f.id, f.name FROM zip_members z CROSS JOIN files f ON f.id = z.id ORDER BY z.id"  # CROSS JOIN pins the order: walk the small table
+
+
+def ensure_zip_index(db):
+    """A side table listing only the files stored from inside ZIPs, so "list the ZIP members" reads just those
+    rows instead of scanning every file the memory has ever stored (a LIKE '%.zip/%' pattern cannot use any
+    index). Triggers keep it current; the first run fills it once. It lives in the memory file next to the
+    engine's own tables; the engine code is untouched and ignores it."""
+    try:
+        fresh = not db.execute("SELECT 1 FROM sqlite_master WHERE name='zip_members'").fetchone()
+        db.execute("CREATE TABLE IF NOT EXISTS zip_members(id INTEGER PRIMARY KEY)")
+        db.execute(f"CREATE TRIGGER IF NOT EXISTS zip_members_ai AFTER INSERT ON files WHEN new.{ZIP_MEMBERS} "
+                   "BEGIN INSERT OR IGNORE INTO zip_members(id) VALUES(new.id); END")
+        db.execute("CREATE TRIGGER IF NOT EXISTS zip_members_ad AFTER DELETE ON files "
+                   "BEGIN DELETE FROM zip_members WHERE id=old.id; END")
+        if fresh:
+            db.execute(f"INSERT OR IGNORE INTO zip_members(id) SELECT id FROM files WHERE {ZIP_MEMBERS}")
+        db.commit()
+    except Exception:
+        try:
+            db.rollback()
+        except Exception:
+            pass
+
+
 def _install_extensions():
     """KaiYou's fixes for the issues found in the Blackhole verification report, applied as subclasses/hooks
     at import time. The engine files on disk stay exactly as the user wrote them."""
@@ -56,6 +82,10 @@ def _install_extensions():
     import genesis
 
     class FixedMemory(autonomous.Memory):
+        def __init__(self, path, *args, **kw):
+            super().__init__(path, *args, **kw)
+            ensure_zip_index(self.db)
+
         def absorb(self, path):
             """Fix: going back to an earlier version of a ZIP raised 'name already exists'. Its members are already
             stored (content-addressed), so just point the source at that version again."""
@@ -69,8 +99,10 @@ def _install_extensions():
                 digest = h.hexdigest()
                 name = str(rp)
                 label = name + "@" + digest + rp.suffix
-                like = label.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"
-                if self.db.execute("SELECT 1 FROM files WHERE name LIKE ? ESCAPE '\\' LIMIT 1", (like,)).fetchone():
+                # Range scan on the UNIQUE(name) index: every member of this ZIP version starts with label + "/".
+                # (A LIKE pattern cannot use that index, so it read the whole table.)
+                low, high = label + "/", label + "0"
+                if self.db.execute("SELECT 1 FROM files WHERE name >= ? AND name < ? LIMIT 1", (low, high)).fetchone():
                     old = self.db.execute("SELECT digest FROM learned WHERE source=?", (name,)).fetchone()
                     if old and old[0] == digest:
                         return None
@@ -197,7 +229,10 @@ def analyze_zip_media(g, limit=20):
     done = []
     m = _memory()
     try:
-        rows = m.db.execute("SELECT id, name FROM files WHERE name LIKE '%.zip/%'").fetchall()
+        try:
+            rows = m.db.execute(ZIP_QUERY).fetchall()
+        except Exception:  # side table could not be made (read-only file): fall back to the scan
+            rows = m.db.execute(f"SELECT id, name FROM files WHERE {ZIP_MEMBERS}").fetchall()
         for ident, name in rows:
             if len(done) >= limit:
                 break

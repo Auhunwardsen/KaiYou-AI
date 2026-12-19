@@ -1,0 +1,154 @@
+import importlib.machinery
+import importlib.util
+import io
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+
+COMPANION = Path(__file__).resolve().parents[2] / "fl-companion"
+
+
+def load_module(name, filename):
+    loader = importlib.machinery.SourceFileLoader(name, str(COMPANION / filename))
+    spec = importlib.util.spec_from_loader(name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def companion(monkeypatch, tmp_path):
+    pytest.importorskip("tkinter")
+    monkeypatch.syspath_prepend(str(COMPANION))
+    monkeypatch.setenv("KAIYOU_FL_HOME", str(tmp_path))
+    return load_module("test_fl_window", "companion.pyw")
+
+
+def test_simultaneous_exports_preserve_every_file(companion, tmp_path):
+    payloads = [f"export {index}".encode() for index in range(8)]
+    target = tmp_path / "Melody.mid"
+    target.write_bytes(b"earlier melody")
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        paths = list(pool.map(lambda payload: companion.write_export(target, payload), payloads))
+    assert target.read_bytes() == b"earlier melody"
+    assert len(set(paths)) == len(payloads)
+    assert [Path(path).read_bytes() for path in paths] == payloads
+
+
+def test_beat_and_pack_names_keep_prior_exports(companion, tmp_path, monkeypatch):
+    from datetime import datetime
+
+    class FixedClock:
+        @staticmethod
+        def now():
+            return datetime(2026, 1, 2, 15, 0)
+
+    commands = companion.cmds
+    monkeypatch.setattr(commands, "datetime", FixedClock)
+    monkeypatch.setattr(commands.synth, "make", lambda *args, **kwargs: [0.2])
+    state = {"export_dir": str(tmp_path)}
+
+    import render
+
+    monkeypatch.setattr(render, "render_beat", lambda *args, **kwargs: [0.3])
+    first_beat, _, _ = commands.build_beat(state)
+    original = Path(first_beat, "2 Melody.mid").read_bytes()
+    second_beat, _, _ = commands.build_beat(state)
+    assert first_beat != second_beat
+    assert Path(first_beat, "2 Melody.mid").read_bytes() == original
+    assert Path(second_beat, "0 Beat preview.wav").read_bytes().startswith(b"RIFF")
+    first_pack = commands.build_pack(state, count=1)
+    second_pack = commands.build_pack(state, count=1)
+    assert first_pack != second_pack
+    assert len(list(Path(first_pack).glob("*/*.wav"))) == len(commands.synth.SOUND_TYPES)
+
+
+def test_settings_recover_bad_fields_and_keep_last_complete_copy(companion, monkeypatch):
+    path = Path(companion.SETTINGS_FILE)
+    path.write_text(json.dumps({"key": "H", "mood": [], "bpm": 145, "geometry": "bogus", "close_with_fl": False}),
+                    encoding="utf-8")
+    settings = companion.load_settings()
+    assert settings["key"] == "A" and settings["mood"] == "Dark / Trap" and settings["geometry"] == ""
+    assert settings["bpm"] == 145 and settings["close_with_fl"] is False
+    original = path.read_text(encoding="utf-8")
+
+    def fail_replace(*args):
+        raise PermissionError("locked settings")
+
+    monkeypatch.setattr(companion.os, "replace", fail_replace)
+    with pytest.raises(PermissionError):
+        companion.save_settings(settings)
+    assert path.read_text(encoding="utf-8") == original
+    assert list(path.parent.iterdir()) == [path]
+
+
+def test_switching_session_saves_edits_and_loads_target(companion):
+    class Notes:
+        text = ""
+
+        def get(self, *args):
+            return self.text
+
+    notes_dir = Path(companion.NOTES_DIR)
+    notes_dir.mkdir()
+    first = notes_dir / "First.md"
+    second = notes_dir / "Second.md"
+    first.write_text("First takes", encoding="utf-8")
+    second.write_text("Second takes\n", encoding="utf-8")
+    notes = Notes()
+    win = SimpleNamespace(project="First", notes_box=notes, _active_notes_path=None, _active_notes_text="",
+                          notes_status=SimpleNamespace(configure=lambda **kwargs: None),
+                          _set_text=lambda widget, text: setattr(widget, "text", text))
+    win.proj_var = SimpleNamespace(get=lambda: win.project)
+    win._notes_path = lambda: companion.Companion._notes_path(win)
+    win._save_notes = lambda: companion.Companion._save_notes(win)
+    companion.Companion._switch_notes(win)
+    assert notes.text == "First takes"
+    notes.text = "First takes\nNew mix notes"
+    win.project = "Second"
+    companion.Companion._switch_notes(win)
+    assert notes.text == "Second takes\n"
+    assert first.read_text(encoding="utf-8") == "First takes\nNew mix notes"
+    assert second.read_text(encoding="utf-8") == "Second takes\n"
+    notes.text = ""
+    assert win._save_notes()
+    assert second.read_text(encoding="utf-8") == ""
+
+
+def test_freeform_commands_keep_apostrophes_and_invalid_options_report_errors(companion, tmp_path):
+    output = []
+    state = {"export_dir": str(tmp_path / "Exports"), "bpm": 140, "key": "A"}
+    win = SimpleNamespace(nb=SimpleNamespace(select=lambda tab: None), tabs={"Assistant": None},
+                          _out=lambda text, *args: output.append(text), _state=lambda: state)
+    companion.Companion.run_command(win, "/idea Don't mute the intro")
+    assert "Don't mute the intro" in (tmp_path / "Ideas.md").read_text(encoding="utf-8")
+    companion.Companion.run_command(win, '/beat "drill')
+    assert output[-1].startswith("Error:")
+
+
+@pytest.mark.parametrize("should_close", [True, False])
+def test_watcher_requests_graceful_close_and_tracks_existing_companion(monkeypatch, should_close):
+    watcher = load_module("test_fl_watcher", "watcher.pyw")
+    stdin = io.BytesIO()
+    launches = []
+    running_sequence = iter([True, False, True])
+
+    def launch(*args, **kwargs):
+        launches.append(kwargs)
+        return SimpleNamespace(poll=lambda: None, stdin=stdin)
+
+    monkeypatch.setattr(watcher, "single_instance", object)
+    monkeypatch.setattr(watcher, "fl_running", lambda: next(running_sequence))
+    monkeypatch.setattr(watcher, "close_with_fl", lambda: should_close)
+    monkeypatch.setattr(watcher.subprocess, "Popen", launch)
+    monkeypatch.setattr(watcher.time, "sleep", lambda seconds: None)
+    with pytest.raises(StopIteration):
+        watcher.main()
+    assert len(launches) == 1
+    assert launches[0]["stdin"] == watcher.subprocess.PIPE
+    assert launches[0]["env"]["KAIYOU_FL_WATCHER_PIPE"] == "1"
+    assert stdin.closed == should_close

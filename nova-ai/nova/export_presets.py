@@ -20,6 +20,7 @@ import sys
 import time
 
 from nova import powertools as pt
+from nova import timebase as tb
 
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 BELOW_NORMAL = 0x00004000 if sys.platform == "win32" else 0
@@ -65,12 +66,27 @@ AUDIO_PRESETS = {"WAV 48 kHz / 24-bit": ("wav", ["-c:a", "pcm_s24le", "-ar", "48
 
 
 def _fps_value(fps):
-    if not fps:
-        return None
-    if "/" in str(fps):
-        a, b = str(fps).split("/")
-        return float(a) / float(b)
-    return float(fps)
+    """Frame rate as a float, for bitrate math only (frame math uses the exact Fraction from nova.timebase)."""
+    fr = tb.parse_rate(fps)
+    return float(fr) if fr else None
+
+
+def _src_rate(meta):
+    """The source frame rate as an exact Fraction (29.97 -> 30000/1001), or None."""
+    return tb.parse_rate((pt._vs(meta) or {}).get("fps"))
+
+
+def trim_args(meta, rng, dur):
+    """-> (start_str, length_str, length_seconds) for -ss / -t. With a known frame rate the In/Out points are snapped
+    to whole frames with exact fraction math, so a trim late in a long file lands on the right frame."""
+    rate = _src_rate(meta)
+    t_in, t_out = rng or (0.0, dur)
+    t_out = t_out or dur
+    if rng and rate:
+        _fi, _fo, start, length = tb.snap_range(t_in, t_out, rate)
+        return tb.time_str(start), tb.time_str(length), float(length)
+    length = max(0.1, (t_out - t_in) if t_out else dur)
+    return f"{t_in:.3f}", f"{length:.3f}", length
 
 
 def _src_fps(meta):
@@ -108,18 +124,16 @@ def build(src, settings, meta=None):
     meta = meta or pt._probe(src)
     s = dict(settings)
     dur = float(meta.get("duration") or 0)
-    t_in, t_out = s.get("range") or (0.0, dur)
-    t_out = t_out or dur
-    length = max(0.1, (t_out - t_in) if t_out else dur)
+    ss, tt, length = trim_args(meta, s.get("range"), dur)
     v = pt._vs(meta) or {}
     a = pt._as(meta)
     notes = []
 
     # frame rate (exact rational strings; optional platform cap)
-    fps = s.get("fps")
+    fps = tb.rate_str(s.get("fps"))  # always "num/den" or an integer string, never a float
     src_fps = _src_fps(meta)
     if not fps and s.get("fps_cap") and src_fps and src_fps > s["fps_cap"] + 0.5:
-        fps = str(s["fps_cap"])
+        fps = tb.rate_str(s["fps_cap"])
         notes.append(f"Frame rate capped at {s['fps_cap']} fps for this platform.")
     out_fps = _fps_value(fps) or src_fps or 30
 
@@ -205,7 +219,7 @@ def build(src, settings, meta=None):
         aenc = ["-af", "loudnorm=I=-14:TP=-1:LRA=11"] + aenc
         notes.append("Audio normalized to -14 LUFS / -1 dBTP")
 
-    args = ["-ss", f"{t_in:.3f}", "-i", src, "-t", f"{length:.3f}", "-map", "0:v:0", "-map", "0:a:0?",
+    args = ["-ss", ss, "-i", src, "-t", tt, "-map", "0:v:0", "-map", "0:a:0?",
             "-vf", ",".join(filters)] + venc + aenc
     out = out_path(src, s.get("label") or codec, ext)
     return args, out, length, notes
@@ -216,10 +230,9 @@ def build_audio(src, preset, settings=None, meta=None):
     s = settings or {}
     ext, enc = AUDIO_PRESETS[preset]
     dur = float(meta.get("duration") or 0)
-    t_in, t_out = s.get("range") or (0.0, dur)
-    length = max(0.1, (t_out or dur) - t_in)
+    ss, tt, length = trim_args(meta, s.get("range"), dur)
     af = ["-af", "loudnorm=I=-14:TP=-1:LRA=11"] if s.get("loudnorm") else []
-    return (["-ss", f"{t_in:.3f}", "-i", src, "-t", f"{length:.3f}", "-vn", "-map", "0:a:0"] + af + enc,
+    return (["-ss", ss, "-i", src, "-t", tt, "-vn", "-map", "0:a:0"] + af + enc,
             out_path(src, preset, ext), length, [])
 
 

@@ -85,8 +85,8 @@ EVIDENCE = {
         "impact": "High if you hear crackles, none otherwise",
     },
     "power": {
-        "title": "Use a performance power plan while producing/gaming",
-        "proof": "Balanced lets the CPU drop to low clocks between bursts. On a desktop i7-13700K the measurable gain is small "
+        "title": "Use a performance power plan while working or gaming",
+        "proof": "Balanced lets the CPU drop to low clocks between bursts. On one desktop test PC (i7-13700K) the measurable gain was small "
                  "and not proven by a study - treat it as optional. It is free and fully reversible.",
         "how": "/optimize apply yes switches to High performance. /power balanced switches back.",
         "undo": "/power balanced yes",
@@ -853,6 +853,6 @@ def run(name, args=""):
         text = scan(focus)
         return {"text": text, "needs_confirm": False, "confirm_cmd": None,
                 "llm_followup": "Summarize this PC scan in 3 short bullet points: the single most valuable fix first, "
-                                "keep the user's music production (FL Studio) in mind, and don't invent numbers."}
+                                "mention music or audio only if the scan focus is music, and don't invent numbers."}
     except Exception as e:
         return {"text": f"Optimizer error: {e}", "needs_confirm": False, "confirm_cmd": None}

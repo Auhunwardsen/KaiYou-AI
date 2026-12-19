@@ -13,6 +13,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+from collections import Counter
 from tkinter import filedialog, ttk
 
 from nova import absorb, polite, webmind
@@ -23,6 +24,21 @@ BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, GOOD, BAD = ("#101216", "#1b1e24", "#141
 BTN, BTN_HI = "#2b3039", "#2f323b"
 DURATIONS = [("15 min", 15), ("30 min", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480)]
 REFRESH_MS = 4000
+
+
+def _read_worker_reports(service):
+    jobs = getattr(service, "guide_workers", None)
+    sources = {"Worker files": center.reports}
+    if jobs is not None:
+        sources["Guide workers"] = jobs.reports
+
+    rows, unavailable = [], []
+    for source, read in sources.items():
+        try:
+            rows.extend((f"{source}:{row[0]}", row) for row in read())
+        except Exception:
+            unavailable.append(source)
+    return rows, unavailable
 
 
 def _ago(ts):
@@ -145,7 +161,7 @@ class LearningDashboard:
             logo.create_line(5 + x*6, 20-h/2, 5+x*6, 20+h/2, fill=ACCENT, width=4, capstyle="round")
         self.heading = self._label(head, "Command Center", 19, TEXT, True)
         self.heading.pack(side="left")
-        self.summary = self._label(head, "Connecting", 10, GOOD, True)
+        self.summary = self._label(head, "Checking status...", 10, MUTED, True)
         self.summary.pack(side="right")
         nav = self.nav = tk.Frame(outer, bg=BG)
         nav.pack(fill="x", pady=(14, 0))
@@ -190,7 +206,8 @@ class LearningDashboard:
         block, body = self._card(self.center, "Worker status")
         self.worker_panel = block
         block.pack(fill="both", expand=True)
-        self.worker_detail = self._label(body, "Select a worker for its latest update.", 10, MUTED)
+        self._worker_message = "Checking worker reports..."
+        self.worker_detail = self._label(body, self._worker_message, 10, MUTED)
         self.worker_detail.pack(side="bottom", fill="x", pady=(10, 0))
         self.workers = self._table(body, [("source", "Worker", 120), ("state", "Status", 100),
                                           ("task", "Latest update", 290), ("age", "Updated", 100)])
@@ -299,13 +316,15 @@ class LearningDashboard:
         self.act.pack(fill="both", expand=True)
         self._refreshing = False
         self._pending = False
-        self._sources = []
+        self._sources = None
 
     def _detail(self, event=None):
         selected = self.workers.selection()
+        message = self._worker_message
         if selected:
             row = self.workers.item(selected[0], "values")
-            self.worker_detail.configure(text=row[0] + "  /  " + row[2], wraplength=max(400, self.win.winfo_width()-100))
+            message = row[0] + "  /  " + row[2]
+        self.worker_detail.configure(text=message, wraplength=max(300, self.workers.winfo_width()))
 
     def _show_text(self, body):
         self._knowledge_body = body
@@ -464,12 +483,9 @@ class LearningDashboard:
                 data["web"] = {"error": str(e)}
             try:
                 data["polite"] = polite.ok_to_work()
-                data["reports"] = center.reports()
             except Exception:
                 data["polite"] = (False, "Status unavailable")
-            jobs = getattr(self.svc, "guide_workers", None)
-            if jobs:
-                data["reports"] = jobs.reports() + data.get("reports", [])
+            data["worker_reports"], data["worker_errors"] = _read_worker_reports(self.svc)
             if heavy:
                 try:
                     data["learned"] = learn.run("learned")["text"]
@@ -484,7 +500,7 @@ class LearningDashboard:
                 try:
                     data["sources"] = self.svc.store.knowledge_sources()
                 except Exception:
-                    data["sources"] = []
+                    data["sources"] = None
             self.q.put(("data", heavy, data))
         threading.Thread(target=work, daemon=True).start()
 
@@ -532,7 +548,7 @@ class LearningDashboard:
         except queue.Empty:
             pass
         self._tick = getattr(self, "_tick", 0) + 1
-        if self.refresh_ms and self.win.state() != "iconic" and self._tick % (self.refresh_ms // 250) == 0:
+        if self.refresh_ms and self.win.state() != "iconic" and self._tick % max(1, self.refresh_ms // 250) == 0:
             self.refresh(heavy=self._tick % (max(10000, self.refresh_ms * 2) // 250) == 0)
         self.win.after(250, self._poll)
 
@@ -540,21 +556,30 @@ class LearningDashboard:
         st, web, (ok, why) = d.get("status", {}), d.get("web", {}), d.get("polite", (True, ""))
         working = st.get("working_on")
         if working:
-            self.pill_state.configure(text=f"● {working}", fg=ACCENT)
-        elif ok:
-            self.pill_state.configure(text="● Ready to learn (PC is free)", fg=GOOD)
+            self.pill_state.configure(text=working, fg=ACCENT)
+        elif st and ok:
+            self.pill_state.configure(text="Ready to learn (PC is free)", fg=GOOD)
         else:
-            self.pill_state.configure(text=f"{why}", fg=MUTED)
+            self.pill_state.configure(text=why if st else "KaiYou status unavailable", fg=MUTED)
         if "sources" in d:
-            self._sources = sorted(d["sources"], key=lambda row: -row[2])
-        rows = d.get("reports", [])
-        running = sum(row[1] == "running" for row in rows)
-        done = sum(row[1] == "done" for row in rows)
-        issues = sum(row[1] in ("blocked", "invalid", "stale") for row in rows)
-        chunks = st.get("counts", {}).get("chunks", 0)
-        metrics = [(f"{running} active", f"{done} complete   /   {issues} need attention"),
-                   (f"{len(self._sources)} files", f"{chunks:,} indexed passages"),
-                   ("Online" if st.get("ollama") else "Offline", st.get("model") or "Ollama")]
+            sources = d["sources"]
+            self._sources = None if sources is None else sorted(sources, key=lambda row: -row[2])
+        reports = d.get("worker_reports")
+        if reports is None:
+            reports = [(f"Worker files:{row[0]}", row) for row in d.get("reports", [])]
+        worker_errors = d.get("worker_errors", [])
+        counts = Counter(row[1] for _, row in reports)
+        issues = sum(counts[state] for state in ("blocked", "invalid", "stale"))
+        worker_status = f"{counts['running']} active"
+        worker_detail = f"{counts['queued']} queued / {counts['done']} done / {issues} need attention"
+        if worker_errors:
+            worker_status = "Partial status" if reports else "Unavailable"
+            worker_detail = f"{counts['running']} active reported" if reports else "Check worker reports"
+        chunks = st.get("counts", {}).get("chunks")
+        files = "Unavailable" if self._sources is None else f"{len(self._sources)} files"
+        passages = "Index count unavailable" if chunks is None else f"{chunks:,} indexed passages"
+        model_status = {True: "Online", False: "Offline"}.get(st.get("ollama"), "Unavailable")
+        metrics = [(worker_status, worker_detail), (files, passages), (model_status, st.get("model") or "Ollama")]
         for (value, detail), (title, subtitle) in zip(self.metrics, metrics):
             value.configure(text=title)
             detail.configure(text=subtitle)
@@ -587,7 +612,7 @@ class LearningDashboard:
             self.recent.delete(*self.recent.get_children())
             rows = [(t, f"Web - {sub}: {label} ({b / 1000:.1f} KB)") for t, sub, label, b in web.get("recent", [])]
             if heavy:
-                rows += [(stamp, os.path.basename(path)) for path, _, stamp in self._sources[:12]]
+                rows += [(stamp, os.path.basename(path)) for path, _, stamp in (self._sources or [])[:12]]
                 rows += [(m.get("created", 0), f"Memory: {m.get('text', '')[:80]}") for m in d.get("memories", [])]
                 a = d.get("absorb") or {}
                 if a.get("last"):
@@ -601,22 +626,29 @@ class LearningDashboard:
         log = [(e.get("t"), e.get("sub"), e.get("msg")) for e in web.get("log", [])] if "error" not in web else []
         merged = [(a.get("time"), a.get("source"), a.get("text")) for a in acts] + log
         merged = sorted((m for m in merged if m[0]), key=lambda m: -m[0])[:80]
-        rows = d.get("reports", [])
-        self.summary.configure(fg=GOOD if st else BAD, text=("Manual   /   " if not self.refresh_ms else "Live   /   " if st else "Unavailable   /   ") + time.strftime("%H:%M:%S"))
-        entries = [("KaiYou", "busy" if working else "ready" if st else "unknown",
-                    working or (why if not ok else "Ready for local tasks"), "now")]
+        checked = time.strftime("%H:%M:%S")
+        mode = "Manual" if not self.refresh_ms else "Live"
+        if worker_errors or not st:
+            mode = "Partial status" if st or reports else "Status unavailable"
+        self.summary.configure(fg=GOOD if st and not worker_errors else BAD, text=f"{mode} / {checked}")
+        self._worker_message = (
+            "Could not read " + ", ".join(worker_errors).lower() + "." if worker_errors else
+            "Select a worker for its latest update." if reports else "No worker updates reported."
+        )
+        service_state = "busy" if working else "ready" if st else "unknown"
+        entries = [("service", ("KaiYou", service_state, self.pill_state.cget("text"), "now" if st else "-"))]
         priority = {"blocked": 0, "invalid": 0, "stale": 1, "running": 2, "queued": 3, "done": 4}
         filters = {"In progress": {"running", "queued"}, "Needs attention": {"stale", "blocked", "invalid"}, "Completed": {"done"}}
         if self.worker_filter in filters:
-            rows = [r for r in rows if r[1] in filters[self.worker_filter]]
+            reports = [(key, row) for key, row in reports if row[1] in filters[self.worker_filter]]
         order = {"Priority": lambda row: priority.get(row[1], 5), "Name": lambda row: row[0].lower(),
                  "Most recent": lambda row: row[3] if row[3] is not None else float("inf")}
-        for name, state, task, age in sorted(rows, key=order[self.sort_order]):
+        sort_key = order[self.sort_order]
+        for key, (name, state, task, age) in sorted(reports, key=lambda report: sort_key(report[1])):
             elapsed = "-" if age is None else f"{age}s ago" if age < 60 else f"{age//60}m ago" if age < 3600 else f"{age//3600}h ago"
-            entries.append((name, state, task, elapsed))
+            entries.append((key, (name, state, task, elapsed)))
         existing = set(self.workers.get_children())
-        for i, row in enumerate(entries):
-            key = "service" if i == 0 else "worker:" + row[0]
+        for i, (key, row) in enumerate(entries):
             if " · " in row[0]:
                 domain, guide = row[0].split(" · ", 1)
                 row = (domain, row[1], guide.replace("_", " ").title() + "  /  " + row[2], row[3])

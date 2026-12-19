@@ -8,7 +8,7 @@ The plan follows current practice for local agents on Ollama:
   in VRAM instead of reloading or loading two copies with different settings;
 - keep_alive 10m: long enough that agent steps never reload the model, short enough that
   VRAM is free soon after use even when KaiYou is closed (a game should never have to share it).
-  KaiYou also frees VRAM at once when a game or FL Studio starts (see brain._polite_unload).
+  KaiYou also frees VRAM at once when a game or audio app (such as FL Studio) starts (see brain._polite_unload).
 
 Nothing is downloaded and no file or setting outside KaiYou changes until the user
 types "yes". Changes to Windows settings and new files are journaled for /revert.
@@ -28,6 +28,10 @@ TIERS = [
     (3.5, "qwen3.5:4b", 16384, "qwen3.5:2b"),
     (0.0, "qwen3.5:2b", 8192, "qwen3.5:0.8b"),
 ]
+# Approximate download sizes in GB (Ollama's default quantization). Shown to the user before anything downloads.
+SIZE_GB = {"qwen3:14b": 9.3, "qwen3.5:9b": 6.6, "qwen3.5:4b": 3.4, "qwen3.5:2b": 2.7, "qwen3.5:0.8b": 1.0,
+           "nomic-embed-text": 0.3}
+SMALL_RAM_GB = 6          # below this, even the 2B model is tight: use the 0.8B one
 APPLE_OR_CPU_RAM_GB = 16  # unified memory / CPU-only: use RAM instead of VRAM, conservatively
 
 
@@ -59,19 +63,86 @@ def recommend(hw=None):
     for need, base, ctx, lite in TIERS:
         if vram >= need:
             break
+    ram_gb = float((hw or {}).get("ram_gb") or 0.0) if isinstance(hw, dict) else 0.0
+    if not vram and 0 < ram_gb < SMALL_RAM_GB:
+        base, ctx, lite = TIERS[-1][3], 4096, TIERS[-1][3]
     why = (f"{label} with {vram:g} GB VRAM" if vram else f"{label}: no dedicated VRAM, using a small CPU-friendly model")
     return {"base": base, "variant": variant_name(base), "num_ctx": ctx, "lite": lite,
             "gpu": label, "vram_gb": vram, "why": why}
+
+
+def size_gb(model):
+    """Approximate download size of a model in GB, or None when unknown."""
+    return SIZE_GB.get(str(model).split(":latest")[0])
+
+
+def _size_text(model):
+    gb = size_gb(model)
+    return f"about {gb:g} GB" if gb else "several GB"
+
+
+def download_text(rec, llm=None):
+    """What setup would download, in plain words. Nothing is downloaded by calling this."""
+    lines = []
+    for name in (rec["base"], "nomic-embed-text"):
+        have = False
+        if llm is not None:
+            try:
+                have = llm.has_model(name)
+            except Exception:
+                have = False
+        what = "chat model" if name == rec["base"] else "small model used for search in your notes"
+        lines.append(f"- `{name}` ({what}): " + ("already installed" if have else f"{_size_text(name)} download"))
+    return "\n".join(lines)
+
+
+def install(llm, cfg, rec, cancel=None):
+    """Download the recommended model if missing, save the context variant and point KaiYou at it.
+
+    Generator of progress text. The caller has already got the user's yes. Never raises for a missing or
+    stopped Ollama: it yields a short message instead.
+    """
+    from .llm import OllamaError
+    if not llm.is_up(max_age=0):
+        yield INSTALL_HELP if not ollama_installed() else NOT_RUNNING_HELP
+        return
+    try:
+        for name in (rec["base"], "nomic-embed-text"):
+            if llm.has_model(name):
+                continue
+            yield f"Downloading **{name}** ({_size_text(name)}). You can keep using the PC.\n"
+            last = -10
+            for p in llm.pull(name):
+                if cancel is not None and cancel.is_set():
+                    yield "\n(Stopped. Run it again to resume where it left off.)"
+                    return
+                if p.get("total"):
+                    pct = int(100 * p.get("completed", 0) / p["total"])
+                    if pct >= last + 10:
+                        yield f"\n- {p.get('status', '')}: {pct}%"
+                        last = pct
+            yield "\n"
+    except OllamaError as e:
+        yield f"\nThe download did not finish: {e}\nNothing was changed. Try again later."
+        return
+    try:
+        create_variant(llm, rec["base"], rec["variant"], rec["num_ctx"])
+    except Exception as e:
+        yield (f"\nCould not save the {rec['num_ctx'] // 1024}K variant ({e}). KaiYou will use "
+               f"`{rec['base']}` and send the context size itself.")
+        rec = dict(rec, variant=rec["base"])
+    apply(rec, cfg)
+    yield f"\nReady: KaiYou now chats with **{rec['variant']}** ({rec['num_ctx'] // 1024}K context)."
 
 
 def plan_text(rec, cfg):
     return (f"**Local agent model plan** ({rec['why']})\n\n"
             f"- Chat and tools model: `{rec['base']}` saved as `{rec['variant']}` with a "
             f"{rec['num_ctx'] // 1024}K context (now: `{cfg.active_model()}`, {int(cfg.get('num_ctx')) // 1024}K)\n"
-            f"- Lite model for music sessions: `{rec['lite']}`\n"
+            f"- Lite model (for /lite, and as a fallback when memory is short): `{rec['lite']}`\n"
             f"- KaiYou, OpenCode and AnythingLLM should all use `{rec['variant']}` so only one copy sits in VRAM.\n"
             f"- Keep-alive 10 minutes: the model stays loaded while you work and leaves VRAM soon after; KaiYou "
-            f"frees it at once when a game or FL Studio starts.\n\n"
+            f"frees it at once when a game or audio app starts.\n\n"
             "`/model setup yes` downloads the model (several GB) and applies this. "
             "`/model keepalive yes` also sets OLLAMA_KEEP_ALIVE=10m for other apps (revertible). "
             "`/model opencode yes` writes an OpenCode config for the same model (revertible).")
@@ -156,5 +227,7 @@ def ollama_installed():
     return bool(local) and os.path.exists(os.path.join(local, "Programs", "Ollama", "ollama.exe"))
 
 
-INSTALL_HELP = ("Ollama is not installed. Install it from ollama.com (Windows installer, or "
-                "`winget install Ollama.Ollama`), then run `/model setup` again. KaiYou never installs it for you.")
+NOT_RUNNING_HELP = ("Ollama is installed but not running. Start it (Start menu on Windows, the Ollama app on "
+                    "macOS, or `ollama serve` on Linux), then try again.")
+INSTALL_HELP = ("Ollama is not installed. Install it from ollama.com (installer for Windows, macOS or "
+                "Linux), then run `/model setup` again. KaiYou never installs it for you.")

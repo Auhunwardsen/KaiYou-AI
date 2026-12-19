@@ -1,10 +1,14 @@
-# KaiYou AI 1.3
+# KaiYou AI 1.5.1
 
-KaiYou brings a Windows command center, local knowledge search, music tools, media editing and a CS2 finish designer into one desktop hub.
+KaiYou is a private desktop assistant for anyone: a local chat model (Ollama), knowledge search, PC tools, media editing and optional music tools and a CS2 finish designer, in one native app. It runs on any hardware (NVIDIA, AMD, Intel, Apple or CPU only). Windows has the most features; macOS and Linux run the core app.
 
-[Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](AI_HANDOFF/STRUCTURE.md) · [Latest reported status](project-board/STATUS.md)
+[Quick start](QUICK%20START.txt) · [Project guide](KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](AI_HANDOFF/STRUCTURE.md) · [Development plan](DEVELOPMENT_PLAN.md) · [Development handoff](dev/HANDOFF.md) · [Latest reported status](project-board/STATUS.md)
 
 ![KaiYou command center](Screenshots/KaiYou%20-%20Hub.png)
+
+## First run on any system
+
+On first start KaiYou offers a short, skippable `/setup`: an optional name and interests, a hardware check, and a model size that fits your PC. It says what would be downloaded and how big it is, and downloads nothing until you answer yes. On macOS or Linux install Python 3.10+ with Tk and [Ollama](https://ollama.com), then run `python3 -m nova.app` inside nova-ai.
 
 ## Run on Windows
 
@@ -17,7 +21,7 @@ Offline search and named preferences work without a generative model. Conversati
 
 ## Production dashboard
 
-Open **Project Board.bat**, then visit [the local dashboard](http://127.0.0.1:8766) on that PC. Use **Copy handoff** on any task. Run project-board/monitor.cmd for terminal updates. Agents publish progress with [board.py](project-board/README.md). The GitHub status file is a snapshot of the committed board. Local changes require a Git commit to appear here.
+Open **Project Monitor.bat** for a lightweight, read-only native monitor that refreshes every three seconds without starting a profile or model. For the existing optional browser viewer, open **Project Board.bat**, then visit [the local dashboard](http://127.0.0.1:8766) on that PC. Use **Copy handoff** on any task. Run project-board/monitor.cmd for terminal updates. Agents publish progress with [board.py](project-board/README.md). The GitHub status file is a snapshot of the committed board. Local changes require a Git commit to appear here.
 
 ![Live board example](Screenshots/KaiYou%20-%20Project%20board.png)
 

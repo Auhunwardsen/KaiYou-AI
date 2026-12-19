@@ -12,10 +12,10 @@ import shutil
 import sys
 import threading
 
-from . import commands, config, preferences
+from . import commands, config, firstrun, model_setup, preferences
 from .brain import Brain
 from .config import Config
-from .llm import LLM, Cancelled, OllamaError
+from .llm import LLM, NOT_INSTALLED, Cancelled, OllamaError, _is_yes
 from .plugins import PluginManager
 from .store import USER_KINDS, Store
 
@@ -57,12 +57,18 @@ class NovaService:
         self.store = Store(config.path("data", "nova.db"))
         self.llm = LLM(self.cfg)
         self.brain = Brain(self.cfg, self.store, self.llm)
+        self.setup = firstrun.Setup(self.cfg, self.llm)
+        self._pending_pull = ""   # model KaiYou offered to download; the next "yes" starts it
         self.plugins = PluginManager(reserved=commands.reserved_names())
         self.plugins.ctx_factory = lambda: self._ctx()
-        try:
-            self.plugins.load_all()
-        except Exception:
-            log.exception("plugin loading failed")
+        from . import safemode
+        safemode.install_hooks()
+        self.safe_mode = safemode.begin() if start_workers else False
+        if not self.safe_mode:
+            try:
+                self.plugins.load_all()
+            except Exception:
+                log.exception("plugin loading failed")
         self.brain.idle_hooks = [self.plugins.run_idle, lambda: commands.run_builtin_idle(self._ctx())]
         self.on_focus = None    # GUI sets: called (from an API thread) to raise the window
         self.on_quit = None     # GUI sets: called (from an API thread) when /api/shutdown is hit
@@ -71,6 +77,7 @@ class NovaService:
         self._closed = False
         if start_workers:
             self.brain.start()
+            safemode.healthy_timer()
 
     def _ctx(self, conv_id=None, cancel=None):
         return commands.Ctx(self.cfg, self.store, self.llm, self.brain, self.plugins, conv_id, cancel)
@@ -84,6 +91,44 @@ class NovaService:
                 "counts": {k: c.get(k, 0) for k in ("memory", "idea", "note", "todo", "chunks")},
                 "learning": self.brain.learning, "alerts": len(self.store.list_alerts()),
                 "working_on": self.brain.working_on}
+
+    def needs_setup(self):
+        """True once per session while the first-run profile was neither finished nor skipped.
+        The window then sends "/setup" for the user. Never blocks: every step can be skipped."""
+        return self.setup.should_offer()
+
+    def friendly_error(self, e):
+        """A short message for a model problem, with what to do next. Remembers an offered download."""
+        kind = getattr(e, "kind", "")
+        if kind == "not_running" and not model_setup.ollama_installed():
+            return NOT_INSTALLED
+        if kind == "model_missing":
+            model = getattr(e, "model", "") or self.cfg.active_model()
+            size = model_setup.size_gb(model)
+            self._pending_pull = model
+            return (f"The model '{model}' isn't installed yet. I can download it for you"
+                    + (f" (about {size:g} GB)" if size else "") + ". Reply `yes` to download it, or type `/model setup` "
+                    "to pick a model that fits this PC. Nothing is downloaded unless you say yes.")
+        return str(e) or "The model did not answer. Try again."
+
+    def _pull_pending(self, cancel):
+        """The user said yes to the offered download."""
+        model, self._pending_pull = self._pending_pull, ""
+        yield f"Downloading **{model}**. You can keep using the PC.\n"
+        last = -10
+        try:
+            for p in self.llm.pull(model):
+                if cancel.is_set():
+                    raise Cancelled()
+                if p.get("total"):
+                    pct = int(100 * p.get("completed", 0) / p["total"])
+                    if pct >= last + 10:
+                        yield f"\n- {p.get('status', '')}: {pct}%"
+                        last = pct
+        except OllamaError as e:
+            yield "\n" + self.friendly_error(e)
+            return
+        yield "\n\nInstalled. Send your message again."
 
     def commands(self):
         return commands.list_commands(self.plugins)
@@ -118,7 +163,12 @@ class NovaService:
             return
         cancel = threading.Event()
         with self._lock:
-            self._active.add(cancel)
+            closed = self._closed
+            if not closed:
+                self._active.add(cancel)
+        if closed:
+            yield {"type": "error", "text": "KaiYou is shutting down."}
+            return
         gen = None
         try:
             command_text = msg if msg.startswith("/") else preferences.chat_command(msg)
@@ -140,7 +190,18 @@ class NovaService:
                     self.store.update_conv(conv_id, title=_title(msg))
             yield {"type": "meta", "conv_id": conv_id}
             user_mid = self.store.add_message(conv_id, "user", msg)
-            if name:
+            setup_gen = None
+            if self._pending_pull and not name:
+                if _is_yes(msg):
+                    setup_gen = self._pull_pending(cancel)
+                else:
+                    self._pending_pull = ""  # anything else means no
+            if setup_gen is None and self.setup.wants(msg):
+                setup_gen = self.setup.handle(msg, cancel)
+            if setup_gen is not None:
+                name = "setup"
+                gen = setup_gen
+            elif name:
                 gen = commands.dispatch(command_text, self._ctx(conv_id, cancel))
             else:
                 try:
@@ -163,22 +224,42 @@ class NovaService:
                 yield {"type": "token", "text": "\n\n_(stopped)_"}
             except OllamaError as e:
                 if parts:
-                    self.store.add_message(conv_id, "assistant", "".join(parts))
-                yield {"type": "error", "text": str(e)}
+                    cut = "\n\n_(the answer was cut off)_" if e.kind in ("cut", "timeout") else ""
+                    self.store.add_message(conv_id, "assistant", "".join(parts) + cut)
+                yield {"type": "error", "text": self.friendly_error(e)}
                 return
             full = "".join(parts)
+            if not full.strip() and not stopped and not name:
+                yield {"type": "error", "text": "The model sent an empty answer. Try rephrasing, or switch to a "
+                       "smaller model with /lite."}
+                return
+            for note in ([] if name else self._notices()):
+                yield {"type": "token", "text": f"\n\n_({note})_"}
+                full += f"\n\n_({note})_"
             mid = self.store.add_message(conv_id, "assistant", full)
             if not name and not stopped and full.strip():
                 self.brain.queue_exchange(conv_id, msg, full)
             yield {"type": "done", "message_id": mid}
         except Exception as e:
             log.exception("chat failed")
-            yield {"type": "error", "text": f"Something went wrong: {e}"}
+            yield {"type": "error", "text": f"Something went wrong inside KaiYou ({type(e).__name__}). "
+                   "Try again; details are in data/nova.log."}
         finally:
-            if gen is not None:
-                gen.close()
-            with self._lock:
-                self._active.discard(cancel)
+            try:
+                if gen is not None:
+                    gen.close()
+            except Exception:
+                log.exception("chat cleanup failed")
+            finally:
+                with self._lock:
+                    self._active.discard(cancel)
+
+    def _notices(self):
+        try:
+            out = self.llm.pop_notices()
+            return [str(n) for n in out] if isinstance(out, list) else []
+        except Exception:
+            return []
 
     def stop(self):
         """Cancel every in-flight generation ASAP."""
@@ -273,9 +354,16 @@ class NovaService:
 
     # ------------------------------------------------------------ shutdown
     def shutdown(self):
-        if self._closed:
-            return
-        self._closed = True
+        with self._lock:
+            if self._closed:
+                return
+            self._closed = True
+        try:
+            from . import safemode
+            if self.safe_mode is not None:
+                safemode.mark_healthy()
+        except Exception:
+            pass
         self.stop()
         self.brain.shutdown()
         if self.brain._worker is not None:

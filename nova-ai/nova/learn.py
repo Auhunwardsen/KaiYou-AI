@@ -14,7 +14,9 @@ Design rules (the user's):
 from __future__ import annotations
 
 import json
+import logging
 import math
+import os
 import sqlite3
 import threading
 import time
@@ -25,6 +27,10 @@ from pathlib import Path
 from nova import config
 
 MAX_EVENTS = 2000
+SCHEMA_VERSION = 1   # PRAGMA user_version; later layouts are added to _MIGRATIONS (never edit version 1)
+RECENT_HALF_LIFE_DAYS = 21.0   # a use this old counts half as much as one today when picking a favourite
+log = logging.getLogger("nova")
+_failures = {"count": 0, "last": ""}
 RECENT_DAYS = 60
 FAIL_LIMIT = 3  # an option that failed this many times in a row (with no success since) is avoided
 _LOCK = threading.RLock()
@@ -92,6 +98,37 @@ def _legacy_rows(path: Path) -> deque:
     return rows
 
 
+_MIGRATIONS: dict = {}   # {target_version: callable(db)}; each runs in its own transaction
+
+
+def _migrate(db: sqlite3.Connection) -> None:
+    current = db.execute("PRAGMA user_version").fetchone()[0]
+    for version in range(current + 1, SCHEMA_VERSION + 1):
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            _MIGRATIONS[version](db)
+            db.execute(f"PRAGMA user_version = {version}")
+
+
+def _open_checked(path: Path) -> sqlite3.Connection:
+    """Open the database; if it is damaged keep the bad file next to it and start a fresh one.
+    These are only usage counts, so a fresh start costs little - but it must never crash the app."""
+    try:
+        db = sqlite3.connect(path, timeout=2, check_same_thread=False)
+        if db.execute("PRAGMA quick_check").fetchone()[0] == "ok":
+            return db
+        db.close()
+    except sqlite3.DatabaseError:
+        pass
+    bad = path.with_name(f"{path.name}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}")
+    for suffix in ("-wal", "-shm"):
+        with suppress(OSError):
+            os.replace(str(path) + suffix, str(bad) + suffix)
+    os.replace(path, bad)
+    log.warning("learning database was damaged; kept %s and started a new one", bad)
+    return sqlite3.connect(path, timeout=2, check_same_thread=False)
+
+
 def close() -> None:
     """Release this process's learning database handle."""
     global _CONNECTION, _CONNECTION_PATH
@@ -111,7 +148,7 @@ def _db() -> sqlite3.Connection:
         close()
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path, timeout=2, check_same_thread=False)
+    db = _open_checked(path)
     try:
         if db.execute("PRAGMA user_version").fetchone()[0] == 0:
             with db:
@@ -130,6 +167,7 @@ def _db() -> sqlite3.Connection:
                     db.execute("CREATE INDEX learning_kind ON learning_events (area, event, recorded_at)")
                     db.executemany(_INSERT, _legacy_rows(path.with_name("learn.jsonl")))
                     db.execute("PRAGMA user_version = 1")
+        _migrate(db)
         # Simultaneous initial connections can temporarily leave the database in its default journal mode.
         try:
             mode = db.execute("PRAGMA journal_mode = WAL").fetchone()[0]
@@ -163,8 +201,15 @@ def note(area: str, event: str, ok: bool = True, seconds: float | None = None, *
                 # SQLite generates consecutive row IDs here. Retention removes only the oldest prefix.
                 if last > MAX_EVENTS:
                     db.execute("DELETE FROM learning_events WHERE id <= ?", (last - MAX_EVENTS,))
-    except Exception:
-        pass
+    except Exception as exc:  # learning must never break the feature that reported to it
+        _failures["count"] += 1
+        _failures["last"] = f"{type(exc).__name__}: {exc}"
+        log.debug("learn.note failed: %s", _failures["last"])
+
+
+def health() -> dict:
+    """How many reports could not be saved this session (shown by /learned when not zero)."""
+    return dict(_failures)
 
 
 def events(area: str | None = None, event: str | None = None, days: float = RECENT_DAYS) -> list[dict]:
@@ -199,10 +244,24 @@ def preferred(area: str, key: str, default=None, event: str | None = None, min_u
 
 
 def _preferred(rows, key: str, default=None, min_uses: int = 3):
-    vals = [r[key] for r in rows if r.get("ok") and r.get(key) not in (None, "")]
-    if not vals or len(vals) < min_uses:
+    """Most-used value, recent uses weighing more, so a changed habit takes over within a few uses."""
+    used = [r for r in rows if r.get("ok") and r.get(key) not in (None, "")]
+    if len(used) < min_uses:
         return default
-    return Counter(vals).most_common(1)[0][0]
+    newest = max(r["t"] for r in used)
+    weight = Counter()
+    for r in used:
+        weight[r[key]] += 0.5 ** ((newest - r["t"]) / 86400 / RECENT_HALF_LIFE_DAYS)
+    best = max(weight.values())
+    # ties go to the value used most recently
+    return next(r[key] for r in reversed(used) if weight[r[key]] >= best - 1e-9)
+
+
+def preferred_choice(area: str, key: str, choices, default, event: str | None = None, min_uses: int = 3):
+    """Like preferred(), but only ever returns something that is still a valid choice (else `default`).
+    Use it to pre-select a default in a menu: the user's habit wins once it is clear, nothing else changes."""
+    value = preferred(area, key, None, event=event, min_uses=min_uses)
+    return value if value in choices else default
 
 
 def avoided(key: str, value: str, area: str | None = None) -> bool:

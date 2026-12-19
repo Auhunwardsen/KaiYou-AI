@@ -64,6 +64,28 @@ full 3D editor. KaiYou's `/model3d` and `/blender render` workflows use the main
 headlessly. To select a portable/custom Blender install, set `KAIYOU_BLENDER_PATH` to its `blender.exe` or the
 folder containing it before launching KaiYou; normal PATH and installed-app discovery remain as fallbacks.
 
+### Disk cache
+Behind the in-RAM layer cache sits a hash-keyed disk cache (`nova/diskcache.py`, files in
+`~/KaiYou/cache/skins/`). Slow-to-render layers and flattened maps are stored under a hash of their parameters,
+size and engine version, so they survive restarts and are shared between projects; a changed parameter is simply
+a new key. The export now uses the same cache. Measured on a 7-pattern, 2048 px project (2 CPU cores): the
+flattened color map takes about 670 ms cold and about 36 ms from the disk cache; a full export (all maps and the
+contact sheet) went from about 1.0 s to about 0.42 s, mostly because layers are no longer rendered more than once.
+Cheap layers (solid fills, simple gradients) are not written to disk. The cap is the `cache_max_mb` setting (default
+2048, 0 = off); oldest-used files go first. `/cache` shows the size per area, `/cache clear [area]` empties it.
+A damaged cache file is treated as a miss and removed.
+
+### Crash recovery (edit journal)
+Every edit is also appended as a small JSON line to `journal.jsonl` in the project folder (`nova/editlog.py`,
+engine functions in `nova/skins.py`): add, change, delete or reorder one layer, or change a document field.
+Appending takes about 0.1 ms and is flushed at once; the disk sync runs on a timer in a background thread.
+Each save of `project.json` (autosave, Save, closing the window) compacts the journal to one header line.
+If KaiYou closed unexpectedly, the next time you open that project it says how many unsaved edits it found and asks
+whether to recover them. Yes replays the journal onto the last saved project and saves the result. If a journal line
+cannot be replayed, that line is skipped, everything after it is still applied, and the status bar names the
+skipped steps. No discards the journal. With autosave set to off, edits that were never saved are offered the same
+way next time.
+
 ## Commands
 `/skin new <name> [1024|2048|4096]`, `/skin camo <name> [seed]`, `/skin list`, `/skin export <name> [style]`,
 `/skin help`. Projects live in `~/KaiYou/exports/skins/<name>/` (`project.json` + `layers/*.png`).
@@ -71,3 +93,5 @@ folder containing it before launching KaiYou; normal PATH and installed-app disc
 ## Tests
 `python3 -m pytest tests/test_skins.py` (engine). Window + screenshots:
 `xvfb-run -a -s "-screen 0 1400x900x24" /usr/bin/python3.12 tests/test_skins.py` -> `tests/screens/skinstudio_*.png`.
+Journal, replay and recovery: `tests/test_editlog.py` (plus `test_window_crash_recovery` in `test_skins.py`);
+disk cache: `tests/test_diskcache.py`.

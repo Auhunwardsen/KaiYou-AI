@@ -198,6 +198,108 @@ def test_gui():
     assert run_gui_test(shots=False)
 
 
+def run_editor_test():
+    """Editor: exact-frame In/Out, journal restore after a crash, half-size drafts while scrubbing."""
+    import tkinter as tk
+    from PIL import Image
+    tmp = tempfile.mkdtemp()
+    os.environ["NOVA_HOME"] = tmp
+    from nova import editlog, editor, powertools as pt
+    clip = os.path.join(tmp, "clip.mp4")
+    with open(clip, "wb") as f:
+        f.write(b"0" * 4096)
+    sizes = []
+
+    def fake_ff(self, args, timeout=30):
+        flt = args[args.index("-vf") + 1] if "-vf" in args else "scale=320:180"
+        w, h = [int(x) for x in flt.split("scale=")[1].split(":")[:2]]
+        sizes.append((w, h))
+        Image.new("RGB", (w, h), (30, 60, 90)).save(args[-1])
+
+    saved = (pt._find_tool, pt._probe, editor.QuickEditor._ff)
+    pt._find_tool = lambda name: "/bin/true"
+    pt._probe = lambda p: {"duration": 120.0, "streams": [{"type": "video", "width": 1920, "height": 1080, "fps": 29.97}]}
+    editor.QuickEditor._ff = fake_ff
+    root = tk.Tk()
+    root.withdraw()
+    errors = []
+    root.report_callback_exception = lambda *a: errors.append(repr(a[1]))
+
+    def pump(cond, t=8.0):
+        end = time.time() + t
+        while time.time() < end:
+            root.update()
+            if cond():
+                return True
+            time.sleep(0.01)
+        return False
+    try:
+        ed = editor.QuickEditor(root, clip)
+        ed.win.geometry("900x700+0+0")
+        assert pump(lambda: ed.dur == 120.0 and ed.sess is not None)
+        from fractions import Fraction
+        assert ed.rate == Fraction(30000, 1001)
+        ed.scrub.set(50.0)
+        ed.set_in()
+        ed.scrub.set(90.0)
+        ed.set_out()
+        frame_in = ed.t_in * 30000 / 1001
+        assert abs(frame_in - round(frame_in)) < 1e-4, frame_in  # In point sits exactly on a frame boundary
+        ed.exact.set(False)
+        ed.mb.delete(0, "end")
+        ed.mb.insert(0, "12")
+        t_in, t_out = ed.t_in, ed.t_out
+        pump(lambda: False, 0.5)
+        # dynamic resolution: a burst of scrubbing makes small drafts, then one full-size frame
+        sizes.clear()
+        full = ed._preview_size(False)
+        for v in range(10, 40, 3):
+            ed.scrub.set(float(v))
+            pump(lambda: False, 0.06)
+        assert pump(lambda: sizes and sizes[-1] == full, 5), sizes
+        assert any(w < full[0] for w, h in sizes), sizes  # at least one half-size draft on the way
+        assert sizes.count(full) == 1
+        # crash: the journal stays on disk, the window just disappears
+        ed.sess.j.sync()
+        ed.sess.j.close(keep=True)
+        ed.sess = None
+        ed.close()
+        pump(lambda: False, 0.2)
+        assert editlog.restore_editor(clip) is not None
+        ed2 = editor.QuickEditor(root, clip)
+        assert pump(lambda: ed2.dur == 120.0 and ed2.sess is not None)
+        assert abs(ed2.t_in - t_in) < 1e-9 and abs(ed2.t_out - t_out) < 1e-9
+        assert ed2.exact.get() is False and ed2.mb.get() == "12"
+        assert "Restored" in ed2.log.get("1.0", "end")
+        ed2.close()  # clean close: nothing left to restore
+        pump(lambda: False, 0.2)
+        assert editlog.restore_editor(clip) is None
+        ed3 = editor.QuickEditor(root, clip)
+        assert pump(lambda: ed3.dur == 120.0 and ed3.sess is not None)
+        assert ed3.t_in == 0.0 and ed3.exact.get() is True
+        ed3.close()
+        pump(lambda: False, 0.2)
+    finally:
+        pt._find_tool, pt._probe, editor.QuickEditor._ff = saved
+        root.destroy()
+        shutil.rmtree(tmp, ignore_errors=True)
+    assert not errors, errors
+    return True
+
+
+def test_editor_journal_timebase_and_drafts():
+    try:
+        import tkinter  # noqa: F401
+        import PIL  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("tkinter / Pillow not available in this Python")
+    if not os.environ.get("DISPLAY") and sys.platform != "win32":
+        import pytest
+        pytest.skip("no display (run under xvfb-run)")
+    assert run_editor_test()
+
+
 if __name__ == "__main__":
     ok = run_gui_test(shots=True)
     print("GUI test passed" if ok else "GUI test FAILED")

@@ -383,7 +383,9 @@ def test_api_endpoints():
         assert e.code == 404
 
 
-def test_ollama_down_is_friendly():
+def test_ollama_down_is_friendly(monkeypatch):
+    from nova import model_setup
+    monkeypatch.setattr(model_setup, "ollama_installed", lambda: True)
     svc = S["svc"]
     old = svc.cfg.get("ollama_url")
     svc.cfg.update({"ollama_url": f"http://127.0.0.1:{free_port()}"})

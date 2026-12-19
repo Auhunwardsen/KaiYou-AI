@@ -1,4 +1,11 @@
-KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
+KAIYOU SUITE 1.5.1   |   WINDOWS 64-BIT (core app also on macOS and Linux)   |   QUICK START
+
+FOR ANYONE: KaiYou works on any hardware (NVIDIA, AMD, Intel, Apple, or CPU only).
+On first start it offers a short, skippable setup (type /setup any time): an
+optional name and interests, a hardware check and a model that fits your PC. It
+shows what would be downloaded and its size, and downloads nothing until you say
+yes. macOS or Linux: install Python 3.10+ with Tk and Ollama, then in nova-ai run
+python3 -m nova.app. Windows-only tools say so instead of failing.
 
 1. Right-click the Windows Portable ZIP and select Extract All.
    Use a short writable location such as your Downloads folder.
@@ -11,7 +18,7 @@ KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
    Wait for "Core libraries loaded". If any original files are missing,
    extract again in a fresh folder. Project progress changes as you work.
 
-3. Run Create desktop shortcut.bat for a KaiYou 1.3 icon. Keep the suite
+3. Run Create desktop shortcut.bat for a KaiYou 1.5.1 icon. Keep the suite
    in this location or recreate the shortcut after moving it.
    Open KaiYou Hub.bat. Choose Existing KaiYou profile to use Live.
    A second person can type a new name and press Open KaiYou.
@@ -41,7 +48,7 @@ KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
    Valve pack. Choose a material and pattern and export clean PNG artwork.
    A profile already using the Live cache can select the 35 weapons directly.
 
-7. In FL Studio open an empty project, add a playable instrument such as
+7. OPTIONAL (only if you use FL Studio): open an empty project, add a playable instrument such as
    3x Osc and open its Piano roll. Drag Samples\Companion 142 BPM\2 Melody.mid
    onto the Piano roll. Set 142 BPM, inspect the notes, then play the pattern.
    Expect 23 note starts, beginning at MIDI pitches 69, 68, 68, 69.
@@ -49,7 +56,9 @@ KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
    Drag a Piano roll MIDI export onto Compare melody.bat to check pitches.
    Try Samples\FL verification\FL Melody roundtrip.mid for a verified export.
 
-8. Choose Project progress and Monitor in chat. To share locally with
+8. Open Project Monitor.bat for read-only native progress tracking without
+   starting the AI service, or choose Project progress and Monitor in chat.
+   To share locally with
    other programs, run Project Board.bat once and leave it open. Visit
    http://127.0.0.1:8766 on this computer. Ctrl+C stops only that server.
    If the port is busy, use the existing board. The server reads its own
@@ -59,7 +68,7 @@ KAIYOU SUITE 1.3.0   |   WINDOWS 64-BIT   |   QUICK START
 
 9. For optional generation run /create setup and review GPU requirements.
    Model weights, Ollama, Blender, FFmpeg, Tesseract and FL Studio are separate.
-   The GPU and OCR tests used an isolated runtime on the original PC.
+   The GPU and OCR tests were measured on one test PC; your speeds will differ.
 
 10. For upgrades close the hub and copy %LOCALAPPDATA%\KaiYou to a backup.
     Extract to a new folder and reopen the same profile. Transfer your

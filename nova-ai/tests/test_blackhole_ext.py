@@ -40,6 +40,25 @@ class BlackholeExtensionTests(unittest.TestCase):
         self.assertEqual(m.audit()["files"], 2)
         m.close()
 
+    def test_zip_member_listing_uses_side_table_and_backfills_old_memory(self):
+        import autonomous
+        path = os.path.join(self.h, "z.hxm")
+        m = autonomous.KaiYouMemory(path, 10 ** 9)
+        z = os.path.join(self.a.inbox(), "pack.zip")
+        with zipfile.ZipFile(z, "w") as f:
+            f.writestr("a.txt", "alpha")
+            f.writestr("b.txt", "beta")
+        self.assertFalse(any("error" in r for r in m.scan(self.a.inbox())))
+        listed = [n.split(".zip/", 1)[1] for _, n in m.db.execute(self.a.ZIP_QUERY).fetchall()]
+        self.assertEqual(sorted(listed), ["a.txt", "b.txt"])
+        self.assertEqual(len(listed), len(m.db.execute(
+            f"SELECT id FROM files WHERE {self.a.ZIP_MEMBERS}").fetchall()))
+        # a memory made before the side table existed is filled in on the next open
+        m.db.execute("DROP TABLE zip_members"); m.db.commit(); m.close()
+        m = autonomous.KaiYouMemory(path, 10 ** 9)
+        self.assertEqual(len(m.db.execute(self.a.ZIP_QUERY).fetchall()), 2)
+        m.close()
+
     @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("tesseract"), "needs ffmpeg + tesseract")
     def test_media_inside_zip_is_analyzed(self):
         png = os.path.join(self.h, "label.png")

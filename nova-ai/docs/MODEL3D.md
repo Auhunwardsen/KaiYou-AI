@@ -29,3 +29,9 @@ the process runs as you.
 `generate(description, llm_fn=None, progress=None)`, `run_script_file(path, progress=None)`,
 `validate_script(src)`, `creations_dir()`, `find_blender()`, `output_stem(description)`.
 Results are dicts: `ok, text, png, glb, obj, script, sidecar, error`.
+
+## Job queue
+`/model3d` runs as a job in the shared queue (`nova/jobs.py`, `/jobs`): one heavy job at a time with picture and
+video jobs, polite pauses for games and DAWs, and it is listed as "not run" if KaiYou is closed before it starts.
+Blender already runs as its own process, so a Blender crash never closes KaiYou. `/jobs cancel` on a 3D job takes
+effect after the current Blender run.

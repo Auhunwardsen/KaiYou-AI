@@ -77,3 +77,37 @@ def test_trim_keeps_file_bounded(monkeypatch):
     for i in range(6000):
         learn.note("command", "run", True, 0.1, name="x" * 30, kind="builtin")
     assert len(learn.events(days=10 ** 6)) < 6000
+
+
+def test_preference_changes_a_default_after_enough_uses_and_follows_a_new_habit():
+    presets = ["YouTube 1080p", "Shorts", "Discord"]
+    pick = lambda: learn.preferred_choice("export", "preset", presets, "YouTube 1080p", event="start")  # noqa: E731
+    assert pick() == "YouTube 1080p"                       # nothing learned yet
+    for _ in range(2):
+        learn.note("export", "start", True, preset="Discord")
+    assert pick() == "YouTube 1080p"                       # two uses are not a habit
+    learn.note("export", "start", True, preset="Discord")
+    assert pick() == "Discord"                             # three are
+    for _ in range(3):
+        learn.note("export", "start", True, preset="Shorts")
+    assert pick() == "Shorts"                              # a newer habit takes over (tie goes to the latest)
+    learn.note("export", "start", True, preset="Removed Preset")
+    for _ in range(5):
+        learn.note("export", "start", True, preset="Removed Preset")
+    assert pick() == "YouTube 1080p"                       # a value that no longer exists is never offered
+
+
+def test_failed_option_is_skipped_by_the_encoder_choice():
+    for _ in range(3):
+        learn.note("export", "encode", False, encoder="h264_amf")
+    assert hwenc is not None and learn.avoided("encoder", "h264_amf")
+
+
+def test_damaged_learning_database_is_kept_and_replaced(tmp_path):
+    learn.note("export", "start", True, preset="A")
+    learn.close()
+    path = tmp_path / "data" / "learn.sqlite"
+    path.write_bytes(b"garbage" * 500)
+    learn.note("export", "start", True, preset="B")
+    assert [e["preset"] for e in learn.events()] == ["B"]
+    assert list((tmp_path / "data").glob("learn.sqlite.corrupt-*"))

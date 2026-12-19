@@ -104,7 +104,7 @@ class GuideWorkers:
                     domain = "3D"
                 elif stem == "SKIN_STUDIO":
                     domain = "Skin Studio"
-                elif stem in {"LEARNING_STORAGE", "ON_DEVICE", "SPEC"}:
+                elif stem in {"LEARNING_STORAGE", "ON_DEVICE", "SPEC", "KAIYOU_SELF", "LANGUAGE", "ROADMAP_BLUEPRINT"}:
                     domain = "Knowledge"
                 elif stem in {"REGRESSION", "WINDOWS"}:
                     domain = "Verification"

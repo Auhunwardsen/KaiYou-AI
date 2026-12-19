@@ -1,8 +1,8 @@
-# KaiYou 1.3 production
+# KaiYou production
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**42 of 42 completed** · 0 running · 0 blocked · 0 queued
+**48 of 48 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,6 +10,12 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Native project monitor and release | Coordinator | Final extracted release verified: 296 checksums and all core imports; 126 commands; 117 integrated tests passed, 5 headless skips; 11 board tests passed; source release approved. | 2026-12-19T06:24:36Z |
+| FL Companion reliability | 6.2 Sol medium | Seven focused tests plus real virtual-Tk smoke passed. Actual beat audio and samples rendered; notes remain project-specific and watcher-pipe EOF saves and exits cleanly. Windows watcher mocked. | 2026-12-19T06:24:18Z |
+| Core regression and safety | 6.2 Sol medium | 47 updated core tests passed. Original baseline plus exact reruns: 627 distinct tests passed (incl. 10 virtual display tests); one optional torch test skipped. | 2026-12-19T06:24:18Z |
+| Simple live command center | 6.2 Sol medium | Actual Tk display validation succeeded: 6 tests passed (dashboard and center). Independent read sources, truthfulness and refresh recovery verified. | 2026-12-19T06:23:09Z |
+| Independent integration review and approval | Astra medium | Final independent approval for source handoff. Combined engine/runtime check 2547 passed/1 headless skip; final dashboard/FL/memory/music check 26 passed/1 display skip; 11 board checks and 126 commands validated. | 2026-12-19T06:23:09Z |
+| Service stability | Astra light | Runtime hardening complete. 34 focused checks passed, one GUI skip. Default web learning off; prior explicit saved preferences retained. | 2026-12-19T06:21:00Z |
 | Rebuild candidate ZIPs and verify with real Ollama | Release | Rebuilt from 95f5a21; portable runtime verified by running the suite | 2026-12-19T04:45:43Z |
 | Universal hardware and smaller package | Claude | Any-vendor GPU load, cross-OS audio apps, /gpu for AMD/Intel/Apple; portable 50.7 to 42.0 MB with pytest; 95f5a21 | 2026-12-19T04:45:43Z |
 | Gaming-first background work | Claude | Borderless fullscreen detection, self-repair stops on game start, keep_alive 10m (0a16835) | 2026-12-19T00:26:28Z |

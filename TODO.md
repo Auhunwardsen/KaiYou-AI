@@ -45,15 +45,18 @@ Measured hot spots first, then smaller ones.
       Build one 32 px tile and expand it with `Image.resize(..., NEAREST)` or numpy `tile` (O(1) Python calls).
 - [ ] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
       validate it. Cache the member list keyed by the archive's size and mtime.
-- [ ] `nova/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
+- [x] `nova/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
       every query. Keep a per-tag numpy index (updated on insert) so tagged search stays a single vector op.
+      Done: int32 tag codes next to the matrix; mask step 8.3 ms -> 0.02 ms at 200k rows.
 - [ ] `nova/selfrepair.py` `tree_hash` / `make_stage`: hashes every `.py` file and copies the whole tree per
       attempt. Cache file hashes by (size, mtime) and hard-link unchanged files into the testing copy where the
       filesystem allows it (fall back to copy).
 - [ ] `nova/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
       sampler (or psutil's non-blocking `cpu_percent(None)`) and read the latest value.
-- [ ] `nova/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"
+- [x] `nova/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"
       flag or the archive path in its own indexed column.
+      Done: `zip_members` side table kept by triggers (62 ms -> 0.004 ms at 1M files); the ZIP version check is a
+      range scan on the UNIQUE(name) index (57 ms -> 0.002 ms for a new ZIP).
 
 ## Lighter impact while gaming or making music
 

@@ -83,7 +83,7 @@ def apply_theme(gui_cfg: dict | None):
 
 
 KINDS = [("memory", "Memory"), ("idea", "Ideas"), ("note", "Notes"), ("todo", "Todos")]
-QUICK = ["/pc", "/optimize", "/beat", "/ideas", "/todos", "/unload", "/help"]
+QUICK = ["/pc", "/optimize", "/image", "/ideas", "/todos", "/unload", "/help"]
 QUICK_ACCENT = {"/optimize"}  # "optimization and cleanup" is the user's standing rule
 LOCAL_COMMANDS = [{"cmd": "/timer", "usage": "/timer 10m [label] | list | cancel",
                    "desc": "Countdown timer (runs in this window)", "group": "Tools"},
@@ -648,12 +648,12 @@ class Transcript:
         cards = [
             ("doctor", "Check PC health", "Review hardware and system status.", lambda: self.win.send("/pc")),
             ("workspace-attach", "Analyze a file", "Inspect a project, archive or executable.", self.win.analyze_file),
-            ("music", "Plan a beat", "Find a starting point for an FL Studio session.", lambda: self.win.send("/beat")),
-            ("plus", "Save an idea", "Capture a melody or production note.",
-             lambda: self.win.fill_input("/idea dark trap melody, 140 BPM, flute + 808 glides")),
+            ("create", "Make a picture", "Generate an image locally, no credits.", lambda: self.win.fill_input("/image ")),
+            ("plus", "Save an idea", "Capture a thought, task or note for later.",
+             lambda: self.win.fill_input("/idea ")),
             ("optimize", "Explore optimizations", "Review speed-ups and cleanup options.", lambda: self.win.send("/optimize")),
-            ("chat", "Sidechain compression", "Ask for a practical FL Studio walkthrough.",
-             lambda: self.win.send("Explain sidechain compression in FL Studio")),
+            ("chat", "Teach KaiYou about you", "Set your name, interests and answer style.",
+             lambda: self.win.send("/setup")),
         ]
         for icon, label, description, action in cards:
             card = tk.Frame(frame, bg=PANEL, highlightbackground=BORDER, highlightcolor=ACCENT,
@@ -838,12 +838,21 @@ class NovaWindow:
 
         self.show_welcome()
         self.bg(service.commands, then=self._set_commands)
+        try:  # first run: offer the short, skippable /setup chat (profile + model that fits this PC)
+            if callable(getattr(service, "needs_setup", None)) and service.needs_setup():
+                self.root.after(900, lambda: None if self.streaming else self.send("/setup"))
+        except Exception:
+            pass
 
         def check_gpu():
             from nova import create
             return create.startup_check()
 
         self.bg(check_gpu, then=lambda msg: self.tr.add_sys(msg) if msg else None)
+        if getattr(service, "safe_mode", False):
+            from nova import safemode
+            self.tr.add_sys("KaiYou started in safe mode because " + (safemode.reason() or "the last start failed")
+                            + ", so plugins were skipped. It turns off after two clean runs, or type /safemode off.")
         self.refresh_convs()
         self.refresh_status()
         self._poll_id = root.after(30, self._poll)
@@ -1921,6 +1930,13 @@ class NovaWindow:
         FlatButton(top, "Add folder…", add_folder, "ghost", font=f["small"], icon="plus").grid(row=9, column=1, sticky="w")
         top.grid_columnconfigure(1, weight=1)
 
+        # ---- About you: optional, used to tailor answers (first-run setup fills it; any user, any interests)
+        tk.Label(top, text="About you (optional)", bg=PANEL, fg=ACCENT, font=f["h3"], anchor="w").grid(
+            row=17, column=0, columnspan=2, sticky="w", pady=(14, 2))
+        entry(18, "user_name", "Your name", s.get("user_name", ""), "what KaiYou calls you")
+        entry(19, "user_interests", "Your interests", s.get("user_interests", ""), "e.g. photography, Python, music")
+        entry(20, "tone", "Answer style", s.get("tone", ""), "e.g. short and direct")
+
         # ---- Appearance: readable at any size, any accent
         gcfg = dict(self.settings.get("gui") or {})
         tk.Label(top, text="Appearance", bg=PANEL, fg=ACCENT, font=f["h3"], anchor="w").grid(
@@ -1983,7 +1999,8 @@ class NovaWindow:
         self.bg(hw_report, then=show_hw, err=lambda e: show_hw("Couldn't check the GPU encoders (is ffmpeg installed?)"))
 
         def save(_e=None):
-            part = {k: rows[k].value().strip() for k in ("name", "model", "lite_model", "keep_alive")}
+            part = {k: rows[k].value().strip() for k in ("name", "model", "lite_model", "keep_alive",
+                                                         "user_name", "user_interests", "tone")}
             part = {k: v for k, v in part.items() if v}
             part["personality"] = rows["personality"].get("1.0", "end-1c").strip()
             ctx = rows["num_ctx"].value().strip()
@@ -2021,7 +2038,7 @@ class NovaWindow:
             top.destroy()
 
         btns = tk.Frame(top, bg=PANEL)
-        btns.grid(row=17, column=0, columnspan=2, sticky="e", pady=(12, 0))
+        btns.grid(row=22, column=0, columnspan=2, sticky="e", pady=(12, 0))
         FlatButton(btns, "Cancel", top.destroy, "ghost", font=f["ui"]).pack(side="right", padx=(6, 0))
         FlatButton(btns, "Save", save, "accent", font=f["ui_b"]).pack(side="right")
         top.bind("<Escape>", lambda e: top.destroy())

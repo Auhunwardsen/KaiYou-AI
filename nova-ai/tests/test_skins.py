@@ -4,6 +4,7 @@ Engine:  python3 -m pytest tests/test_skins.py
 Window:  xvfb-run -a -s "-screen 0 1400x900x24" /usr/bin/python3.12 tests/test_skins.py   (saves screenshots to
          tests/screens/skinstudio_*.png; under pytest the window test is skipped without Tk/DISPLAY)
 """
+import json
 import os
 import shutil
 import subprocess
@@ -549,6 +550,100 @@ def run_window_test(shots=True):
     assert not errors, errors
     assert not skinstudio.SkinStudio._open
     return True
+
+
+def run_recovery_window_test():
+    """Crash recovery through the real window: unsaved edits come back after an unexpected close, a bad journal
+    entry is skipped and reported, a clean close leaves nothing to recover, declining discards the journal."""
+    import tkinter as tk
+    tmp = tempfile.mkdtemp()
+    os.environ["NOVA_HOME"] = tmp
+    from nova import editlog, skins, skinstudio
+    root = tk.Tk()
+    root.withdraw()
+    errors = []
+    root.report_callback_exception = lambda *a: errors.append(repr(a[1]))
+    st = skinstudio.SkinStudio.show(root)
+    assert _pump(root, lambda: st.rendered_once and st.idle(), 15)
+    st.new_project("crashy", 1024)
+    assert _pump(root, lambda: st.idle(), 15)
+    st.settings["autosave_s"] = 0  # no autosave: everything after this lives only in the journal
+    folder = st.folder
+    st._pj_save()
+    time.sleep(0.05)
+    st.add_layer("pattern", pattern="camo")
+    st.add_layer("text")
+    st.set_prop("opacity", 0.4)
+    n_layers = len(st.doc["layers"])
+    ids = [l["id"] for l in st.doc["layers"]]
+    on_disk, _ = skins.load_project(folder)
+    assert len(on_disk["layers"]) == 1 and n_layers == 3  # the snapshot still has only the base layer
+    st.pj.j.sync()
+    # crash: drop the window without the clean-close save, and poison one journal line
+    st.pj.j._f.flush()
+    with open(skins.journal_path(folder), "a", encoding="utf-8") as f:
+        f.write(json.dumps({"n": 99, "t": time.time(), "op": "order", "ids": ["bogus"]}) + "\n")
+    st._save_job = None
+    st.pj = None
+    st._alive = False
+    st.win.destroy()
+    _pump(root, lambda: False, 0.2)
+    skinstudio.SkinStudio._open = None
+    asked = []
+    orig = skinstudio.SkinStudio._ask_recover
+    skinstudio.SkinStudio._ask_recover = lambda self, found: (asked.append(found), True)[1]
+    try:
+        st2 = skinstudio.SkinStudio.show(root, folder)
+        assert _pump(root, lambda: st2.doc is not None, 10)
+        assert asked and asked[0] >= 4
+        assert [l["id"] for l in st2.doc["layers"]] == ids
+        assert abs(st2.doc["layers"][0]["opacity"] - 0.4) < 1e-9
+        assert "Skipped 1 step" in st2.status.cget("text") and "step 99" in st2.status.cget("text")
+        # recovered state was written as the new snapshot and the journal compacted
+        on_disk, _ = skins.load_project(folder)
+        assert len(on_disk["layers"]) == 3
+        assert skins.recover_project(folder) is None
+        st2.close()
+        _pump(root, lambda: False, 0.2)
+        skinstudio.SkinStudio._open = None
+        # clean close: reopening asks nothing
+        asked.clear()
+        st3 = skinstudio.SkinStudio.show(root, folder)
+        assert _pump(root, lambda: st3.doc is not None, 10) and not asked
+        # decline: edits are dropped and the journal discarded so the question is not asked again
+        st3.settings["autosave_s"] = 0
+        st3.add_layer("gradient")
+        st3.pj.j._f.flush()
+        st3._save_job = None
+        st3.pj = None
+        st3._alive = False
+        st3.win.destroy()
+        skinstudio.SkinStudio._open = None
+        skinstudio.SkinStudio._ask_recover = lambda self, found: (asked.append(found), False)[1]
+        st4 = skinstudio.SkinStudio.show(root, folder)
+        assert _pump(root, lambda: st4.doc is not None, 10) and asked
+        assert len(st4.doc["layers"]) == 3 and skins.recover_project(folder) is None
+        st4.close()
+    finally:
+        skinstudio.SkinStudio._ask_recover = orig
+    _pump(root, lambda: False, 0.3)
+    root.destroy()
+    shutil.rmtree(tmp, ignore_errors=True)
+    assert not errors, errors
+    return True
+
+
+def test_window_crash_recovery():
+    try:
+        import tkinter  # noqa: F401
+        from PIL import ImageTk  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("tkinter / Pillow ImageTk not available in this Python")
+    if not os.environ.get("DISPLAY") and sys.platform != "win32":
+        import pytest
+        pytest.skip("no display (run under xvfb-run)")
+    assert run_recovery_window_test()
 
 
 def test_window():

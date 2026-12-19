@@ -1,17 +1,20 @@
 # Nova — personal local AI (shared spec for all builders)
 
-User: Windows 11 gaming PC (i7-13700K, RTX 3080, 32 GB RAM), music producer (FL Studio).
+Users: anyone, on any hardware (NVIDIA, AMD, Intel, Apple or CPU only) and on Windows, macOS or Linux.
+Windows has the most features. The first owner's PC (i7-13700K, RTX 3080) is one test machine, not a target.
 Goal: a free, offline, self-learning personal assistant. **Lightweight, fast, low resource use, simple to use**,
 driven by easy slash commands. Runs locally via **Ollama** (no credits, no cloud).
 
 ## Hard rules
 - Python 3.10+ **standard library only** for required code. `numpy` is optional (use if importable, fall back to pure Python).
   Other packages (pypdf, python-docx, psutil) are optional and must degrade gracefully when missing.
-- Windows-first, but every module must import and run on Linux too (tests run on Linux, Python 3.13). Guard Windows-only calls.
+- Windows-first, but every module must import and run on macOS and Linux too (tests run on Linux, Python 3.13). Guard Windows-only calls (winreg, ctypes.windll, creationflags, powershell, .bat paths) and say politely when a feature is Windows-only.
+- No personal assumptions in code or defaults: the user profile (name, interests, tone) comes from first-run setup (`/setup`). Music and FL Studio features are optional.
+- Chat must never show a traceback or hang: every model failure gives a short message (see AI_HANDOFF/LOCAL_AGENT.md).
 - Server binds **127.0.0.1:8765** only (privacy). Everything stays on the PC.
 - Idle footprint target: < 60 MB RAM, ~0% CPU. No polling loops faster than needed. Background work must be debounced/batched.
 - Never block the HTTP thread on slow work longer than necessary; use threads.
-- All data lives in `%USERPROFILE%\Nova` (i.e. `os.path.join(os.path.expanduser("~"), "Nova")`), overridable with env `NOVA_HOME`.
+- All data lives in `~/KaiYou` (`os.path.join(os.path.expanduser("~"), "KaiYou")`), overridable with env `NOVA_HOME`.
   Subfolders: `data/` (sqlite), `uploads/`, `decompiled/`, `exports/`.
 
 ## Layout (`nova-ai/`)

@@ -17,9 +17,13 @@ DEFAULTS = {
     "name": "KaiYou",
     "personality": (
         "You are friendly, direct and practical. You keep answers short unless asked for depth, "
-        "give concrete steps, and admit when you are unsure. The user is a music producer who "
-        "makes beats in FL Studio, so music-production examples are welcome when relevant."
+        "give concrete steps, and admit when you are unsure."
     ),
+    # About the user: set on first run (/setup) and editable in settings. All optional.
+    "user_name": "",
+    "user_interests": "",            # free text, e.g. "photography, Python, cooking"
+    "tone": "",                      # e.g. "short and direct", "friendly and detailed"
+    "setup_done": False,             # True after first-run setup was finished or skipped
     "ollama_url": "http://127.0.0.1:11434",
     "model": "qwen3.5:9b",           # tool-calling model; /model setup sizes it to the VRAM
     "lite_model": "qwen3.5:4b",
@@ -32,7 +36,7 @@ DEFAULTS = {
     "plugin_index_url": "",
     "code_model": "",            # e.g. qwen2.5-coder:7b - used by /build (falls back to model)
     "disabled_modules": [],      # built-in modules switched off by /tune (saves RAM)
-    "web_learning": True,        # background web learning (/webmind), polite + bandwidth-capped
+    "web_learning": False,        # background web learning (/webmind), polite + bandwidth-capped
     "web_budget_mb_day": 60,     # daily download cap for web learning
     "web_share_percent": 1.0,    # web learning may use this % of your measured internet speed
     "link_mbps": 100.0,          # your internet speed (updated by /speedtest); 1% of 100 Mbps = 1 Mbps
@@ -46,11 +50,15 @@ DEFAULTS = {
     "polite_unload": True,       # free the chat model's VRAM when a game or FL Studio runs while KaiYou is idle
     "self_repair": True,         # when idle, fix/improve KaiYou's own code in a testing version (applied only on "yes")
     "self_build_ideas": True,    # also try one improvement for the command that fails or is slowest most often
+    "update_source": "",         # GitHub owner/repo for app updates of ZIP installs ("" = the official KaiYou repo)
+    "update_check": True,        # check once a day (when idle) whether an app update exists; never installs by itself
+    "cache_max_mb": 2048,        # size cap of the render/preview disk cache (diskcache.py; 0 = cache off)
+    "memory_max_mb": 2048,       # soft size cap for the memory database (0 = none); oldest reference files go first
 }
 
 # Types used to validate partial updates coming from the GUI / API.
 _TYPES = {
-    "name": str, "personality": str, "ollama_url": str, "model": str, "lite_model": str,
+    "name": str, "personality": str, "user_name": str, "user_interests": str, "tone": str, "setup_done": bool, "ollama_url": str, "model": str, "lite_model": str,
     "lite": bool, "embed_model": str, "keep_alive": str, "num_ctx": int,
     "watch_folders": list, "port": int, "plugin_index_url": str,
     "code_model": str, "disabled_modules": list, "web_learning": bool, "web_budget_mb_day": int,
@@ -58,7 +66,15 @@ _TYPES = {
     "gui": dict, "create": dict, "video_encoder": str,
     "agent_tools": bool, "inner_prompt_self": bool, "polite_unload": bool,
     "self_repair": bool, "self_build_ideas": bool,
+    "memory_max_mb": int, "cache_max_mb": int, "update_source": str, "update_check": bool,
 }
+
+# The personality text older versions shipped; it named one user's hobby. Replaced on load (see Config._migrate).
+_OLD_PERSONALITY = (
+    "You are friendly, direct and practical. You keep answers short unless asked for depth, "
+    "give concrete steps, and admit when you are unsure. The user is a music producer who "
+    "makes beats in FL Studio, so music-production examples are welcome when relevant."
+)
 
 SUBDIRS = ("data", "uploads", "decompiled", "exports", "plugins")
 
@@ -90,6 +106,7 @@ class Config:
                 saved = json.load(f)
             if isinstance(saved, dict):
                 self._apply(saved)
+                self._migrate(saved)
         except FileNotFoundError:
             self.save()
         except (OSError, ValueError):
@@ -98,7 +115,22 @@ class Config:
     # -- access -------------------------------------------------------
     def get(self, key, default=None):
         with self._lock:
+            if key == "personality" and key in self._data:
+                return self._personality()
             return copy.deepcopy(self._data.get(key, default))
+
+    def _personality(self) -> str:
+        """The personality text plus one sentence built from the user's profile (name, interests, tone)."""
+        d = self._data
+        extra = []
+        if d.get("user_name"):
+            extra.append(f"The user's name is {d['user_name']}.")
+        if d.get("user_interests"):
+            extra.append(f"They are interested in: {d['user_interests']}. Examples from those areas are welcome "
+                         "when relevant, but never force them.")
+        if d.get("tone"):
+            extra.append(f"Preferred tone: {d['tone']}.")
+        return " ".join([d["personality"].strip()] + extra) if extra else d["personality"]
 
     def __getitem__(self, key):
         return self.get(key)
@@ -110,6 +142,24 @@ class Config:
     def active_model(self) -> str:
         with self._lock:
             return self._data["lite_model"] if self._data["lite"] else self._data["model"]
+
+    def _migrate(self, saved: dict) -> None:
+        """Older config files: drop the owner-specific personality (keeping it as a profile interest) and
+        treat an existing install as already set up, so it is never asked the first-run questions."""
+        changed = False
+        if saved.get("personality") == _OLD_PERSONALITY:
+            self._data["personality"] = DEFAULTS["personality"]
+            if not self._data.get("user_interests"):
+                self._data["user_interests"] = "music production, FL Studio"
+            changed = True
+        if "setup_done" not in saved:
+            self._data["setup_done"] = True
+            changed = True
+        if changed:
+            try:
+                self.save()
+            except OSError:
+                pass
 
     # -- updates ------------------------------------------------------
     def _apply(self, partial: dict) -> None:

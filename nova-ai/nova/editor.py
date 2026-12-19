@@ -17,7 +17,7 @@ import threading
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-from nova import powertools as pt
+from nova import diskcache, editlog, powertools as pt, timebase as tb
 from nova.embedded_tool import mount_frame
 
 BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, BORDER = ("#101114", "#18191e", "#141519", "#ececf1", "#8a8d99",
@@ -28,6 +28,9 @@ IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff"}
 AUDIO_EXT = {".wav", ".mp3", ".flac", ".m4a", ".aif", ".aiff", ".ogg"}
 NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 STRIP = 8
+DRAFT_MS = 45      # while scrubbing: ask for a half-size frame this soon after the last move
+SETTLE_MS = 350    # ... and snap back to full quality after this long without moving
+RELEASE_MS = 120   # ... or this long after the mouse button is released
 
 
 def fmt_t(s):
@@ -68,8 +71,15 @@ class QuickEditor:
         self.t_in, self.t_out, self.pos = 0.0, 0.0, 0.0
         self.busy = False
         self._imgs = {}
-        self._seek_job = self._poll_job = self._style_job = None
+        self._seek_job = self._poll_job = self._style_job = self._settle_job = None
         self._closed = False
+        self.rate = None                  # exact source frame rate (Fraction), None for photos/audio
+        self.sess = None                  # edit journal for this file (crash recovery of the settings)
+        self._pending_restore = None
+        self._saved_export = {}           # last export-dialog settings (restored after a crash)
+        self._req_id = self._shown_id = 0
+        self._draft_busy = self._draft_again = False
+        self._mtime_ns = 0
         if parent is None:
             w = self.win = tk.Toplevel(root, bg=BG)
             w.title("KaiYou - Editor")
@@ -126,6 +136,7 @@ class QuickEditor:
         self.strip.bind("<Configure>", lambda e: self._draw_strip())
         self.scrub = ttk.Scale(tl, from_=0, to=1, command=self._on_scrub, style="Ed.Horizontal.TScale")
         self.scrub.pack(fill="x", pady=(4, 0))
+        self.scrub.bind("<ButtonRelease-1>", self._scrub_release, add="+")
         row = tk.Frame(tl, bg=BG)
         row.pack(fill="x", pady=4)
         self.pos_lbl = tk.Label(row, text="0:00.00", bg=BG, fg=TEXT, font=("Consolas", 10))
@@ -169,14 +180,16 @@ class QuickEditor:
             self._btn(inner, "Export…", self.open_export, True).pack(side="right", padx=(6, 0))
         if self.kind == "video":
             self.exact = tk.BooleanVar(value=True)
+            self.exact.trace_add("write", lambda *a: self._note("exact", self.exact.get()))
             self._btn(inner, "Trim In→Out", lambda: self.run("video", f'trim {q(0)} {self.t_in:.3f} {self.t_out:.3f}'
                                                                 + (" exact" if self.exact.get() else "")), True).pack(side="left")
             tk.Checkbutton(inner, text="frame-exact", variable=self.exact, bg=PANEL, fg=MUTED, selectcolor=PANEL2,
                            activebackground=PANEL, activeforeground=TEXT, highlightthickness=0,
                            bd=0).pack(side="left", padx=(2, 8))
+            self.mb_var = tk.StringVar(value="25")
             self.mb = tk.Entry(inner, width=4, bg=PANEL2, fg=TEXT, insertbackground=ACCENT, relief="flat",
-                               highlightthickness=1, highlightbackground=BORDER)
-            self.mb.insert(0, "25")
+                               highlightthickness=1, highlightbackground=BORDER, textvariable=self.mb_var)
+            self.mb_var.trace_add("write", lambda *a: self._note("mb", self.mb_var.get()))
             self._btn(inner, "Compress to", lambda: self.run("video", f"compress {q(0)} {self.mb.get().strip() or '25'}")).pack(side="left")
             self.mb.pack(side="left", padx=(4, 2), ipady=3)
             tk.Label(inner, text="MB", bg=PANEL, fg=MUTED).pack(side="left", padx=(0, 8))
@@ -293,6 +306,29 @@ class QuickEditor:
         preset.trace_add("write", apply_preset)
         apply_preset()
 
+        def snapshot():
+            d = {k: v.get() for k, v in vars_.items()}
+            d.update(size=size.get() if video else "", loud=loud.get(), rng=rng.get())
+            return d
+
+        saved = self._saved_export or {}
+        if saved:  # settings of the last (crashed or earlier) session for this file
+            if saved.get("preset") in list(ep.PRESETS) + ["Custom"] + list(ep.AUDIO_PRESETS):
+                preset.set(saved["preset"])
+                apply_preset()
+            for k, v in vars_.items():
+                if k != "preset" and k in saved and isinstance(saved[k], str):
+                    v.set(saved[k])
+            if video and saved.get("size"):
+                size.delete(0, "end")
+                size.insert(0, str(saved["size"]))
+            loud.set(bool(saved.get("loud", loud.get())))
+            rng.set(bool(saved.get("rng", rng.get())))
+        for var in list(vars_.values()) + [loud, rng]:
+            var.trace_add("write", lambda *a: self._note("export", snapshot()))
+        if video:
+            size.bind("<KeyRelease>", lambda e: self._note("export", snapshot()))
+
         def settings():
             if not video:
                 return None
@@ -364,7 +400,20 @@ class QuickEditor:
         if not pt._find_tool("ffmpeg"):
             self._say(pt.FFMPEG_HINT if hasattr(pt, "FFMPEG_HINT") else "ffmpeg is needed: winget install -e --id Gyan.FFmpeg")
             return
+        self._end_session()
         self.src = path
+        self.rate = None
+        self._pending_restore = None
+        try:
+            self._pending_restore = editlog.restore_editor(path)
+            if self._pending_restore is None:  # stale or unusable journal of an older session: discard
+                try:
+                    os.remove(editlog.session_path(path))
+                except OSError:
+                    pass
+            self._mtime_ns = os.stat(path).st_mtime_ns
+        except Exception:
+            self._pending_restore = None
         self._say(f"Opened {os.path.basename(path)}")
 
         def work():
@@ -383,9 +432,11 @@ class QuickEditor:
         if v.get("width"):
             bits.append(f"{v['width']}x{v['height']}")
         self.info.configure(text="  ·  ".join(bits), fg=TEXT)
+        self.rate = tb.parse_rate(v.get("fps")) if self.kind == "video" else None
         self.scrub.configure(to=max(0.01, self.dur))
         self.scrub.set(0)
         self._set_actions()
+        self._start_session()
         self._update_range()
         if self.kind == "photo":
             self._frame_async(0, preview=True)
@@ -397,28 +448,113 @@ class QuickEditor:
             self.preview.configure(image="", text=f"{os.path.basename(self.src)}\n{fmt_t(self.dur)}")
             self._wave_async()
 
+    # ------------------------------------------------------------ edit journal (crash recovery of settings)
+    def _start_session(self):
+        """Open the journal for this file; if the last session crashed, restore its trim and export settings."""
+        try:
+            self.sess = editlog.EditorSession(self.src)
+        except Exception:
+            self.sess = None
+            return
+        pending, self._pending_restore = self._pending_restore, None
+        if not pending:
+            return
+        state, info = pending
+        state = editlog.clamp_state(state, self.dur)
+        self.sess.state = dict(state)  # already in the journal file; widget changes below must not rewrite it
+        self.t_in = float(state.get("t_in", self.t_in))
+        self.t_out = float(state.get("t_out", self.t_out))
+        self.pos = float(state.get("pos", 0.0))
+        if hasattr(self, "exact") and "exact" in state:
+            self.exact.set(bool(state["exact"]))
+        if hasattr(self, "mb") and "mb" in state:
+            self.mb.delete(0, "end")
+            self.mb.insert(0, state["mb"])
+        self._saved_export = dict(state.get("export") or {})
+        self.scrub.set(self.pos)
+        self.pos_lbl.configure(text=fmt_t(self.pos))
+        msg = "Restored your last trim and export settings (the Editor closed unexpectedly)."
+        if info["skipped"]:
+            msg += f" Skipped {len(info['skipped'])} step(s) that could not be replayed."
+        self._say(msg)
+
+    def _note(self, key, value):
+        if self.sess is not None:
+            try:
+                self.sess.set(key, value)
+            except Exception:
+                pass
+
+    def _end_session(self):
+        """Clean end (file closed or another opened): the journal is not needed any more."""
+        if self.sess is not None:
+            try:
+                self.sess.finish()
+            except Exception:
+                pass
+            self.sess = None
+
     # ------------------------------------------------------------ previews (ffmpeg -> small PNGs)
     def _ff(self, args, timeout=30):
         exe = pt._find_tool("ffmpeg")
         return subprocess.run([exe, "-nostdin", "-v", "error", "-y"] + args, capture_output=True, timeout=timeout,
                               creationflags=NO_WINDOW)
 
+    def _snap(self, t):
+        """Playhead time snapped to a whole frame with exact fraction math (no drift on long files)."""
+        if self.rate and self.kind == "video":
+            return float(tb.frame_to_time(tb.time_to_frame(t, self.rate), self.rate))
+        return t
+
+    def _frame_key(self, t, w, h):
+        fr = tb.time_to_frame(t, self.rate) if self.rate else int(round(t * 1000))
+        return diskcache.make_key("editor-frame", os.path.abspath(self.src), self._mtime_ns, self.kind, fr, w, h)
+
     def _frame_png(self, t, w, h, name):
+        """One preview PNG. Frames are cached on disk (keyed by file, frame number and size), so scrubbing back
+        over frames already seen, or reopening the file, costs no ffmpeg run."""
+        dc = diskcache.default()
+        key = None
+        if dc.enabled():
+            key = self._frame_key(t, w, h)
+            hit = dc.get_path("editor", key)
+            if hit:
+                return hit
         out = os.path.join(self.tmp, name)
         if self.kind == "photo":
             self._ff(["-i", self.src, "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease", "-frames:v", "1", out])
         else:
-            self._ff(["-ss", f"{t:.3f}", "-i", self.src, "-frames:v", "1", "-vf",
+            self._ff(["-ss", tb.time_str(self._snap(t)), "-i", self.src, "-frames:v", "1", "-vf",
                       f"scale={w}:{h}:force_original_aspect_ratio=decrease", out])
-        return out if os.path.exists(out) else None
+        if not os.path.exists(out):
+            return None
+        if key:
+            return dc.put_file("editor", key, out) or out
+        return out
 
-    def _frame_async(self, t, preview=True):
+    def _preview_size(self, draft=False):
         w = max(320, self.preview.winfo_width() - 8)
         h = max(180, self.preview.winfo_height() - 8)
+        return (max(160, w // 2), max(90, h // 2)) if draft else (w, h)
+
+    def _frame_async(self, t, preview=True, draft=False):
+        """Render a preview frame on a worker thread. draft=True makes a half-size frame (shown 2x) for use while
+        the playhead moves; one draft at a time so ffmpeg processes never pile up."""
+        if draft:
+            if self._draft_busy:
+                self._draft_again = True
+                return
+            self._draft_busy = True
+        w, h = self._preview_size(draft)
+        self._req_id += 1
+        rid = self._req_id
 
         def work():
-            p = self._frame_png(t, w, h, f"preview_{int(t * 1000)}.png")
-            self.q.put(("preview", p, t))
+            try:
+                p = self._frame_png(t, w, h, f"{'draft' if draft else 'preview'}_{int(t * 1000)}.png")
+            except Exception:
+                p = None
+            self.q.put(("preview", p, t, rid, draft))
         threading.Thread(target=work, daemon=True).start()
 
     def _strip_async(self):
@@ -461,17 +597,44 @@ class QuickEditor:
         self.pos_lbl.configure(text=fmt_t(self.pos))
         self._draw_strip()
         if self.kind == "video":
+            # Dynamic resolution: while the playhead moves show half-size drafts quickly; full quality returns
+            # shortly after the last move or the mouse release.
             if self._seek_job:
                 self.win.after_cancel(self._seek_job)
-            self._seek_job = self.win.after(180, lambda: self._frame_async(self.pos))  # debounce while dragging
+            self._seek_job = self.win.after(DRAFT_MS, self._draft_now)
+            self._settle_in(SETTLE_MS)
+
+    def _draft_now(self):
+        self._seek_job = None
+        self._frame_async(self.pos, draft=True)
+
+    def _settle_in(self, ms):
+        if self._settle_job:
+            self.win.after_cancel(self._settle_job)
+        self._settle_job = self.win.after(ms, self._settle)
+
+    def _settle(self):
+        """Playhead stopped: full-quality frame, and remember the position in the journal."""
+        self._settle_job = None
+        if self._seek_job:
+            self.win.after_cancel(self._seek_job)
+            self._seek_job = None
+        self._frame_async(self.pos)
+        self._note("pos", self.pos)
+
+    def _scrub_release(self, _e=None):
+        if self.kind == "video" and self.dur:
+            self._settle_in(RELEASE_MS)
 
     def set_in(self):
-        self.t_in = min(self.pos, self.t_out - 0.05) if self.dur else 0
+        self.t_in = min(self._snap(self.pos), self.t_out - 0.05) if self.dur else 0
         self._update_range()
+        self._note("t_in", self.t_in)
 
     def set_out(self):
-        self.t_out = max(self.pos, self.t_in + 0.05) if self.dur else 0
+        self.t_out = max(self._snap(self.pos), self.t_in + 0.05) if self.dur else 0
         self._update_range()
+        self._note("t_out", self.t_out)
 
     def _update_range(self):
         if self.dur:
@@ -552,10 +715,25 @@ class QuickEditor:
                 kind = msg[0]
                 if kind == "meta":
                     self._on_meta(msg[1])
-                elif kind == "preview" and msg[1]:
-                    img = tk.PhotoImage(file=msg[1])
-                    self._imgs["preview"] = img
-                    self.preview.configure(image=img, text="")
+                elif kind == "preview":
+                    rid, draft = (msg[3], msg[4]) if len(msg) > 4 else (self._req_id, False)
+                    if draft:
+                        self._draft_busy = False
+                        if self._draft_again and self._seek_job is None:
+                            self._draft_again = False
+                            self._frame_async(self.pos, draft=True)
+                        self._draft_again = False
+                    if msg[1] and rid >= self._shown_id:
+                        try:
+                            img = tk.PhotoImage(file=msg[1])
+                            if draft:
+                                img = img.zoom(2)
+                            self._imgs["preview"] = img
+                            self.preview.configure(image=img, text="")
+                            if not draft:
+                                self._shown_id = rid
+                        except tk.TclError:
+                            pass  # a cache file removed while loading: the next frame will replace it
                 elif kind == "strip":
                     self.strip.delete("all")
                     W = max(1, self.strip.winfo_width())
@@ -590,9 +768,10 @@ class QuickEditor:
         self._closed = True
         if QuickEditor._open is self:
             QuickEditor._open = None
-        for job in (self._seek_job, self._poll_job, self._style_job):
+        for job in (self._seek_job, self._poll_job, self._style_job, self._settle_job):
             if job:
                 self.win.after_cancel(job)
+        self._end_session()
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def close(self):

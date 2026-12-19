@@ -336,6 +336,54 @@
       "title": "Universal hardware and smaller package",
       "owner": "Claude",
       "updated": "2026-12-19T04:45:43Z"
+    },
+    {
+      "id": "release15-architecture",
+      "status": "done",
+      "detail": "Runtime hardening complete. 34 focused checks passed, one GUI skip. Default web learning off; prior explicit saved preferences retained.",
+      "title": "Service stability",
+      "owner": "Astra light",
+      "updated": "2026-12-19T06:21:00Z"
+    },
+    {
+      "id": "release15-dashboard",
+      "status": "done",
+      "detail": "Actual Tk display validation succeeded: 6 tests passed (dashboard and center). Independent read sources, truthfulness and refresh recovery verified.",
+      "title": "Simple live command center",
+      "owner": "6.2 Sol medium",
+      "updated": "2026-12-19T06:23:09Z"
+    },
+    {
+      "id": "release15-companion",
+      "status": "done",
+      "detail": "Seven focused tests plus real virtual-Tk smoke passed. Actual beat audio and samples rendered; notes remain project-specific and watcher-pipe EOF saves and exits cleanly. Windows watcher mocked.",
+      "title": "FL Companion reliability",
+      "owner": "6.2 Sol medium",
+      "updated": "2026-12-19T06:24:18Z"
+    },
+    {
+      "id": "release15-regression",
+      "status": "done",
+      "detail": "47 updated core tests passed. Original baseline plus exact reruns: 627 distinct tests passed (incl. 10 virtual display tests); one optional torch test skipped.",
+      "title": "Core regression and safety",
+      "owner": "6.2 Sol medium",
+      "updated": "2026-12-19T06:24:18Z"
+    },
+    {
+      "id": "release15-integration",
+      "status": "done",
+      "detail": "Final extracted release verified: 296 checksums and all core imports; 126 commands; 117 integrated tests passed, 5 headless skips; 11 board tests passed; source release approved.",
+      "title": "Native project monitor and release",
+      "owner": "Coordinator",
+      "updated": "2026-12-19T06:24:36Z"
+    },
+    {
+      "id": "release15-oversight",
+      "status": "done",
+      "detail": "Final independent approval for source handoff. Combined engine/runtime check 2547 passed/1 headless skip; final dashboard/FL/memory/music check 26 passed/1 display skip; 11 board checks and 126 commands validated.",
+      "title": "Independent integration review and approval",
+      "owner": "Astra medium",
+      "updated": "2026-12-19T06:23:09Z"
     }
   ]
 }
