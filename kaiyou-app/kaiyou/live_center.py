@@ -27,6 +27,7 @@ def _ensure_ollama_server():
     try:
         opener = build_opener(ProxyHandler({}))
         with opener.open(f"{endpoint.scheme}://{endpoint.netloc}/api/version", timeout=0.8):
+            owned.adopt_ollama()  # one that an earlier KaiYou run started is still ours to stop
             return
     except Exception:
         pass

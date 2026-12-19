@@ -94,3 +94,80 @@ def test_service_shutdown_stops_everything(tmp_path, monkeypatch):
     svc.shutdown()
     assert unloaded == [svc.cfg.active_model(), svc.cfg.get("embed_model")]
     assert gone(server.pid) and gone(worker.pid) and not owned.running()
+
+
+CRASHER = ("import subprocess, sys, time\n"
+           "from kaiyou import owned\n"
+           "p = owned.track(subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']))\n"
+           "print(p.pid, flush=True)\n"
+           "time.sleep(60)")
+
+
+def test_tracked_process_ends_when_kaiyou_is_killed_hard():
+    env = dict(os.environ, PYTHONPATH=os.path.dirname(os.path.dirname(owned.__file__)))
+    parent = subprocess.Popen([sys.executable, "-c", CRASHER], stdout=subprocess.PIPE, text=True, env=env)
+    child = None
+    try:
+        child = int(parent.stdout.readline())
+        assert psutil.pid_exists(child)
+        parent.kill()  # no cleanup code runs
+        parent.wait(10)
+        assert gone(child)
+    finally:
+        parent.stdout.close()
+        if child and psutil.pid_exists(child):
+            psutil.Process(child).kill()
+
+
+@pytest.fixture
+def ours(tmp_path, monkeypatch):
+    """A stand-in server whose process name contains "ollama", and a state file in a temporary profile."""
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    exe = tmp_path / ("ollama-standin.exe" if sys.platform == "win32" else "ollama-standin")
+    try:
+        if sys.platform == "win32":
+            import shutil
+            shutil.copy(sys.executable, exe)
+            for dll in ("python3.dll", f"python{sys.version_info[0]}{sys.version_info[1]}.dll",
+                        "vcruntime140.dll", "vcruntime140_1.dll"):
+                src = os.path.join(os.path.dirname(sys.executable), dll)
+                if os.path.exists(src):
+                    shutil.copy(src, tmp_path / dll)
+        else:
+            os.symlink(sys.executable, exe)
+        proc = subprocess.Popen([str(exe), "-c", "import time; time.sleep(60)"],
+                                env=dict(os.environ, PYTHONHOME=sys.base_prefix))
+    except OSError:
+        pytest.skip("cannot make a stand-in process with this name")
+    time.sleep(0.5)
+    if "ollama" not in psutil.Process(proc.pid).name().lower():
+        proc.kill()
+        pytest.skip("stand-in process name does not contain ollama here")
+    yield proc
+    proc.kill()
+
+
+def test_earlier_ollama_of_ours_is_adopted_and_stopped(ours):
+    owned._write_ours(ours.pid, psutil.Process(ours.pid).create_time())
+    assert owned.adopt_ollama()
+    assert owned.stop_ollama(lambda: []) and gone(ours.pid)
+    assert not os.path.exists(owned._ours_file())
+
+
+def test_adoption_refuses_wrong_creation_time(ours):
+    owned._write_ours(ours.pid, psutil.Process(ours.pid).create_time() - 100)
+    assert not owned.adopt_ollama() and not owned.running()
+
+
+def test_adoption_refuses_reused_pid(ours):
+    stranger = subprocess.Popen(SLEEP)  # a process that is not ollama
+    try:
+        owned._write_ours(stranger.pid, psutil.Process(stranger.pid).create_time())
+        assert not owned.adopt_ollama() and not owned.running()
+        assert stranger.poll() is None
+    finally:
+        stranger.kill()
+
+
+def test_adoption_refuses_when_nothing_was_recorded(ours):
+    assert not owned.adopt_ollama()
