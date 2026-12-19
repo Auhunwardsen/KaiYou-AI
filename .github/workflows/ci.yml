@@ -1,50 +1,97 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
-jobs:
-  test:
-    # Same-repository PRs already run the identical commit on push.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
-    name: Python ${{ matrix.python-version }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    continue-on-error: ${{ matrix.python-version == '3.14' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ['3.12', '3.13', '3.14']
-    env:
-      PYTHONUTF8: '1'
+concurrency:
+  group: kaiyou-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
+env:
+  PYTHONUTF8: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+
+jobs:
+  preflight:
+    name: Installation and command checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-
       - uses: actions/setup-python@v6
         with:
-          python-version: ${{ matrix.python-version }}
+          python-version: '3.12'
+      - name: Install runtime dependencies
+        run: python -m pip install numpy Pillow psutil mido requests
+      - name: Verify every file in the integrity manifest
+        run: python verify.py
+      - name: Check installation and command registry
+        working-directory: nova-ai
+        run: |
+          python - <<'PY'
+          from nova import evolve
+          ok, report = evolve.validate_install()
+          print(report)
+          if not ok:
+              raise SystemExit(1)
+          PY
+      - name: Check malformed command inputs without running actions
+        run: python dev/check_command_inputs.py
 
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    continue-on-error: ${{ matrix.python == '3.14' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04]
+        python: ['3.12', '3.13', '3.14']
+        include:
+          - os: windows-latest
+            python: '3.12'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
       - name: Install test dependencies
+        run: python -m pip install pytest numpy Pillow psutil mido requests
+      - name: Install virtual display
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends xvfb xauth libtk8.6
-          python -m pip install pytest numpy Pillow psutil mido requests
-
-      - name: Verify checkout
-        id: integrity
-        run: python verify.py
-
-      - name: Run tests with a virtual display
-        if: ${{ !cancelled() && steps.integrity.outcome != 'skipped' }}
+      - name: Linux full suite with virtual display
+        if: runner.os == 'Linux'
         working-directory: nova-ai
         env:
           NOVA_HOME: ${{ runner.temp }}/kaiyou
           XDG_CACHE_HOME: ${{ runner.temp }}/kaiyou-cache
           XDG_CONFIG_HOME: ${{ runner.temp }}/kaiyou-config
           XDG_DATA_HOME: ${{ runner.temp }}/kaiyou-data
-        run: xvfb-run --auto-servernum python -m pytest -q -p no:cacheprovider tests ../project-board ../dev
+        run: xvfb-run --auto-servernum python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests ../project-board ../dev
+      - name: Windows desktop and background test isolation
+        if: runner.os == 'Windows'
+        working-directory: nova-ai
+        env:
+          NOVA_HOME: ${{ runner.temp }}/kaiyou
+        run: python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests/test_labs.py tests/test_job_panel.py tests/test_agent_chat.py tests/test_skins.py::test_window_crash_recovery tests/test_webmind_learning.py tests/test_learning_transport.py ../dev/test_local_monitor.py
+      - name: Save test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.os }}-${{ matrix.python }}
+          path: results.xml
+          if-no-files-found: warn
+          retention-days: 7

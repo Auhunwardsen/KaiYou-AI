@@ -512,6 +512,22 @@
       "title": "Native generation jobs panel",
       "owner": "Codex",
       "updated": "2026-12-19T22:59:25Z"
+    },
+    {
+      "id": "desktop-isolation",
+      "status": "done",
+      "detail": "Silent Windows tests passed including Cold Nights folder suppression and timer alert mock. 180 passed, one skipped in GUI-first order.",
+      "title": "Stop test exports opening Explorer",
+      "owner": "Codex",
+      "updated": "2026-12-19T23:08:32Z"
+    },
+    {
+      "id": "git-ci",
+      "status": "done",
+      "detail": "Verified three Linux versions on 77e0c24. Extended workflow adds Windows coverage, preflight and reports. Check Actions for run status.",
+      "title": "Verify published CI pipeline",
+      "owner": "Codex",
+      "updated": "2026-12-19T23:08:32Z"
     }
   ]
 }

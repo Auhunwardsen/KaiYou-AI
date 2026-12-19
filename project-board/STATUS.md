@@ -2,7 +2,7 @@
 
 [Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)
 
-**64 of 64 completed** · 0 running · 0 blocked · 0 queued
+**66 of 66 completed** · 0 running · 0 blocked · 0 queued
 
 Updated on each board command. Reopen this preview if your editor caches it.
 
@@ -10,6 +10,8 @@ Updated on each board command. Reopen this preview if your editor caches it.
 
 | Task | Owner | Latest report | Updated UTC |
 | --- | --- | --- | --- |
+| Stop test exports opening Explorer | Codex | Silent Windows tests passed including Cold Nights folder suppression and timer alert mock. 180 passed, one skipped in GUI-first order. | 2026-12-19T23:08:32Z |
+| Verify published CI pipeline | Codex | Verified three Linux versions on 77e0c24. Extended workflow adds Windows coverage, preflight and reports. Check Actions for run status. | 2026-12-19T23:08:32Z |
 | Windows regression checks and handoff | Codex | Windows 939 passed, 6 skipped. New jobs panel and queue 28 passed. Installer validated, GitHub CI tracked on the development branch. | 2026-12-19T23:00:41Z |
 | Native generation jobs panel | Codex | View &gt; Generation jobs. 28 checks passed including native Windows controls and draft-only retry. | 2026-12-19T22:59:25Z |
 | Cross-platform CI | Sol 4 | CI workflow added for 3.12, 3.13 and optional 3.14. Corrected Linux path handling and GPS fixture. Focused WSL rerun passed. | 2026-12-19T22:55:49Z |

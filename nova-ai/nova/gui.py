@@ -2428,6 +2428,10 @@ class NovaWindow:
         self.tr.add_sys(f"Time's up: {t['label']}")
         self.tr.scroll_end()
         self.toast(f"Timer done: {t['label']}", ms=10000)
+        self._timer_alert()
+
+    def _timer_alert(self):
+        """Audible and desktop notifications are separate from the timer state."""
         if IS_WIN:
             def beep():
                 try:
@@ -2549,8 +2553,9 @@ class NovaWindow:
             winstyle.apply(self.root, BG, BORDER, TEXT, dark=THEME_MODE == "dark")  # color-matched Windows 11 title bar
         except Exception:
             pass
-        self._start_hotkey()
-        self._enable_dnd()
+        if os.environ.get("KAIYOU_TEST_SESSION") != "1":
+            self._start_hotkey()
+            self._enable_dnd()
 
     def _start_hotkey(self):
         """Ctrl+Alt+N anywhere brings KaiYou to the front (Windows only)."""

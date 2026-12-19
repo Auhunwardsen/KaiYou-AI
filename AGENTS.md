@@ -31,6 +31,8 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 
 ## Tests
 
+Keep automated tests quiet. Use temporary profiles and headless mode for routine background runs. Use Xvfb on Linux for GUI tests. Mock desktop launches, playback, global hotkeys and timer alerts in test fixtures. Never use the owner's Live profile for test output. Check the exact GitHub Actions run for the commit before a release.
+
 Run from `nova-ai/`, headless so no windows open. Use targeted tests while working and the full suite once at the end.
 
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests/test_skins.py

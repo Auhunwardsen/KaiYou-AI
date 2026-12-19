@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Automated cover tests leave Explorer closed. Timer tests verify the expiry message without playing sound or raising the window. The test harness intercepts shell file opens, browser launches, Windows sound and widget bells.
+- CI now includes installation checks, malformed command routing, Linux virtual-display tests, focused Windows coverage and downloadable reports.
+
 - Added a native generation jobs window. Job commands can be restored to a draft without starting a new job.
 - Fixed a Windows recovery test that kept a journal handle open after simulated process exit. Skin Studio now reports failed journal resets. Fixed Linux monitor path handling and portable GPS test data.
 

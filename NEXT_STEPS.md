@@ -8,66 +8,13 @@ T-04 and T-07 now have implementations. T-08 adds a native generation jobs panel
 
 Written 2026-12-19 for `auhunwardsen/kaiyou-ai`. Part 1 is what to do in git now. Part 2 is the development plan and the rules to remember.
 
-## Original Git migration notes (historical)
-### Where things stand
+## Delivery and CI
 
-- `development` (1.5.1) holds all the code: my 1.4.0 and 1.5.0 work plus your 1.5.1 changes and the agent-runtime scaffold. Tests pass (623 + 27 GUI) and `verify.py` matches all 309 files.
-- `main` is behind. It has only the old base plus three uploaded files (two zips and the master plan docx), and none of the new code.
-- `main` is a direct ancestor of `development`, so merging is a fast-forward with no conflicts.
-
-### Steps (run in a terminal inside your local clone)
-
-1. Get the latest branches:
-
-       git fetch --all --prune
-
-2. Move main up to development:
-
-       git checkout main
-       git merge --ff-only origin/development
-
-   If this refuses, stop and send me the message. Do not force it.
-
-3. Publish main:
-
-       git push origin main
-
-4. Go back to development for day-to-day work:
-
-       git checkout development
-
-### Cleanup (optional, after step 3)
-
-- Delete the old remote branch `codex/kaiyou-1.3`. It is behind main and not needed:
-
-      git push origin --delete codex/kaiyou-1.3
-
-- Delete my local-only `kaiyou-1.4` branch if you have it. `development` already contains it:
-
-      git branch -d kaiyou-1.4
-
-### What changes on main after step 2
-
-- All code, tests, docs and checksums arrive.
-- The three uploaded files are removed from main. Their content now lives in `dev/` and `DEVELOPMENT_PLAN.md`. They stay in git history if you ever need them.
-
-### Check afterwards
-
-    python verify.py
-    cd nova-ai
-    python -m pytest -q
-
-`verify.py` should say it verified 309 files. On a machine without Tk it also reports that desktop libraries are missing; that is expected there.
-
-### Going forward
-
-- Work on `development`. Merge into `main` only when tests and `verify.py` pass.
-- Next planned work is in `dev/task_ledger.json` (T-07 is next; T-04 still has to be connected to the app).
-- Optional: add a GitHub Actions workflow that runs the tests and `verify.py` on every push. There is no CI yet.
-- Never put tokens or passwords in the repo. If one leaks, revoke it.
-
-
----
+- Work on development. Fetch first and verify the current branch and clean working tree. Never force-push. Keep profiles, temporary model outputs, machine-specific paths and credentials out of Git.
+- Use [GitHub Actions](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml) to check the exact commit. Pushes and pull requests run CI. For a manual run use Actions > CI > Run workflow. Reports are available as test artifacts for seven days.
+- The installation job runs verify.py, evolve.validate_install() and the malformed command input check. The routing check intentionally avoids executing handlers. Linux runs the full suite under Xvfb on 3.12 and 3.13 plus experimental 3.14. Windows checks native jobs, journal recovery, cover exports, the local monitor, agent chat and learning. CI uses mocks for model behavior. Real local model checks remain a separate gate.
+- Before publishing main, confirm the owner's instructions, review outgoing commits and check results for the exact development SHA. Only use a fast-forward when main is its ancestor. Keep working on development afterward.
+- Package from a clean source tree. Run package.py --candidate and package.py --candidate --portable with the clean runtime staged. Match SHA256SUMS.txt to the source candidate manifest and run verify.py. Regenerate after changes to the project board or guides. Keep the previous release for rollback.
 
 # Part 2: Development next steps and standing rules
 Status words: **built**, **partial**, **planned**.
@@ -107,7 +54,7 @@ Journal every PC change. Confirm destructive actions with "yes". Plugins from gi
 ### 2. Next steps, in order
 
 #### Step 0: land the git work
-Fast-forward `main` to `development` (see Part 1). Add a small GitHub Actions workflow that runs tests, GUI tests under xvfb and `verify.py` on every push. Run it on Python 3.12 and 3.13, and let 3.14 be allowed to fail until proven.
+Use the delivery checks above. The CI workflow lives in .github/workflows/ci.yml.
 
 #### Step 1: finish the foundation (task ledger, P0)
 | Task | What | Status |

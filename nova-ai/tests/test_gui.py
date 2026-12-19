@@ -92,11 +92,14 @@ def run_gui_test(shots=True):
     assert not win._pal_open
     win._set_input("")
 
-    # /timer (local)
+    # Exercise the real timer and transcript without sound, flashing or focus stealing.
+    from unittest.mock import Mock
+    win._timer_alert = Mock()
     n_chats = len(svc.chats)
     win.send("/timer 1s tea")
     assert win.timers and "tea" in win.st_timer.cget("text")
     assert _pump(win, lambda: not win.timers, 4)
+    win._timer_alert.assert_called_once_with()
     assert "Time's up: tea" in win.tr.t.get("1.0", "end")
     assert len(svc.chats) == n_chats, "/timer must not reach the service"
     assert gui.NovaWindow.parse_duration("1h30m") == 5400 and gui.NovaWindow.parse_duration("90s") == 90

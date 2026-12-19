@@ -161,6 +161,10 @@ def _split_paths(args):
 
 
 def _open_folder(path):
+    # Background self-repair and test subprocesses can write previews but
+    # must never send the temporary directory to the desktop shell.
+    if os.environ.get("KAIYOU_HEADLESS_TESTS") == "1" or os.environ.get("KAIYOU_TEST_SESSION") == "1":
+        return False
     try:
         if IS_WIN:
             os.startfile(path)  # noqa

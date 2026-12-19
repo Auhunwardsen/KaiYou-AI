@@ -1,5 +1,7 @@
 # KaiYou AI 1.5.1
 
+[![CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=development)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml) · [Release checks and next steps](NEXT_STEPS.md)
+
 Open **View > Generation jobs** or **Project progress > Generation jobs** for the same generation queue as `/jobs`. Select a job to check progress, pause, resume or cancel at a checkpoint. For a finished or interrupted job, **Copy to chat** fills a draft. Check the command and send it to run again. Agent reviews have their own `/team status` command.
 
 Use `/team run research,testing | How should I check a mix for clipping?` to queue two local reviews and a supervisor summary. Use `/team status` for the latest plan, `/team status <id>` for an older one and `/team cancel <id>` to stop work. Open `/team` for role names.

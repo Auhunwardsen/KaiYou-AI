@@ -88,7 +88,7 @@ def test_tag_limit_long_names():
 
 
 # ------------------------------------------------------------------ /cover
-def test_cover_pillow(home):
+def test_cover_pillow(home, desktop_launches):
     pytest.importorskip("PIL")
     r = _shape(labs.cover('"Cold Nights" "KaiYou" neon'))
     png = re.search(r"PNG 3000x3000\*\* \(distributors\): `(.+?)`", r["text"]).group(1)
@@ -99,6 +99,21 @@ def test_cover_pillow(home):
     # never overwrites: same title again -> new file
     png2 = re.search(r"PNG 3000x3000\*\* \(distributors\): `(.+?)`", labs.cover('"Cold Nights" "KaiYou" neon')["text"]).group(1)
     assert png2 != png and os.path.exists(png)
+    desktop_launches.startfile.assert_not_called()
+
+
+def test_open_folder_is_quiet_only_in_tests(home, monkeypatch, desktop_launches):
+    monkeypatch.setattr(labs, "IS_WIN", True)
+    monkeypatch.setattr(os, "startfile", desktop_launches.startfile, raising=False)
+    monkeypatch.delenv("KAIYOU_HEADLESS_TESTS", raising=False)
+    assert not labs._open_folder(str(home))
+    monkeypatch.delenv("KAIYOU_TEST_SESSION")
+    monkeypatch.setenv("KAIYOU_HEADLESS_TESTS", "1")
+    assert not labs._open_folder(str(home))
+    desktop_launches.startfile.assert_not_called()
+    monkeypatch.delenv("KAIYOU_HEADLESS_TESTS")
+    assert labs._open_folder(str(home))
+    desktop_launches.startfile.assert_called_once_with(str(home))
 
 
 def test_cover_parse():

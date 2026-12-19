@@ -7,6 +7,33 @@ import pytest as _pytest
 
 
 @_pytest.fixture(autouse=True)
+def desktop_launches(monkeypatch):
+    """Keep native window tests available, but intercept external shell launches."""
+    from unittest.mock import Mock
+    import webbrowser
+
+    monkeypatch.setenv("KAIYOU_TEST_SESSION", "1")
+    launches = Mock()
+    if hasattr(_os, "startfile"):
+        monkeypatch.setattr(_os, "startfile", launches.startfile)
+    monkeypatch.setattr(webbrowser, "open", launches.browser)
+    try:
+        import winsound
+    except ImportError:
+        pass
+    else:
+        for method in ("PlaySound", "Beep", "MessageBeep"):
+            monkeypatch.setattr(winsound, method, getattr(launches, method))
+    try:
+        import tkinter
+    except ImportError:
+        pass
+    else:
+        monkeypatch.setattr(tkinter.Misc, "bell", launches.bell)
+    return launches
+
+
+@_pytest.fixture(autouse=True)
 def _isolate_env(request):
     """Each test leaves NOVA_HOME and the polite-gate cache exactly as it found them."""
     saved = _os.environ.get("NOVA_HOME")
