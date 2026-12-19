@@ -34,49 +34,36 @@ import tkinter as tk
 import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
-from nova import uikit, winplace
+from nova import theme, uikit, winplace
 
 IS_WIN = sys.platform == "win32"
 
-# ---- palette (matches the FL Companion app) --------------------------------
-BG = "#111215"
-PANEL = "#1b1c20"
-PANEL2 = "#15161a"
-HOVER = "#27292f"
-BORDER = "#34363d"
-TEXT = "#f4f3f5"
-SOFT = "#d6d6dc"
-MUTED = "#a1a3af"
-ACCENT = "#ff994d"
-ACCENT_HI = "#ffb47c"
-ACCENT_BG = "#38271d"
-CODEBG = "#0b0c0f"
-CODEHDR = "#1c1d24"
-ICBG = "#24262d"
-GOOD = "#3ecf6e"
-BAD = "#ff5d5d"
-LINK = "#6cb6ff"
+# ---- palette: values live in nova/theme.py; apply_theme() copies the chosen theme in before widgets are built
+_P = theme.palette("dark")
+BG, PANEL, PANEL2, HOVER, BORDER = _P["BG"], _P["PANEL"], _P["PANEL2"], _P["HOVER"], _P["BORDER"]
+TEXT, SOFT, MUTED = _P["TEXT"], _P["SOFT"], _P["MUTED"]
+ACCENT, ACCENT_HI, ACCENT_BG, ON_ACCENT = _P["ACCENT"], _P["ACCENT_HI"], _P["ACCENT_BG"], _P["ON_ACCENT"]
+CODEBG, CODEHDR, ICBG, CODE_FG, IC_FG = _P["CODEBG"], _P["CODEHDR"], _P["ICBG"], _P["CODE_FG"], _P["IC_FG"]
+GOOD, BAD, LINK = _P["GOOD"], _P["BAD"], _P["LINK"]
+SCROLL, SCROLL_HI, LITE_FG = _P["SCROLL"], _P["SCROLL_HI"], _P["LITE_FG"]
+DANGER_BG, DANGER_FG, DANGER_HI = _P["DANGER_BG"], _P["DANGER_FG"], _P["DANGER_HI"]
+THEME_MODE = "dark"  # "dark" or "light": what is actually in use
 
-# Accent choices (Settings -> Appearance). Each: (accent, hover/bright, dark tint for selected chips)
-ACCENTS = {
-    "Orange": ("#ff994d", "#ffb47c", "#38271d"),
-    "Blue": ("#4c9dff", "#7ab6ff", "#14243a"),
-    "Teal": ("#2ec4b6", "#5ad8cc", "#0f2b29"),
-    "Green": ("#4cc76b", "#74d98d", "#132b1b"),
-    "Purple": ("#a77bff", "#bf9dff", "#251b3a"),
-    "Pink": ("#ff6fa8", "#ff93bf", "#3a1828"),
-    "Red": ("#ff5a5a", "#ff8080", "#3a1616"),
-}
+# Accent choices (Settings -> Appearance): see nova/theme.py
+ACCENTS = theme.ACCENTS
 UI_SCALES = [("Small (90%)", 0.9), ("Normal (100%)", 1.0), ("Large (115%)", 1.15), ("Larger (130%)", 1.3),
              ("Largest (150%)", 1.5)]
 UI_SCALE = 1.0
 
 
 def apply_theme(gui_cfg: dict | None):
-    """Set the accent color and UI scale from saved settings. Call before building any widgets."""
-    global ACCENT, ACCENT_HI, ACCENT_BG, UI_SCALE
+    """Set the colors (theme: system, dark or light, plus accent) and UI scale from saved settings. Call before
+    building any widgets."""
+    global UI_SCALE, THEME_MODE
     gui_cfg = gui_cfg or {}
-    ACCENT, ACCENT_HI, ACCENT_BG = ACCENTS.get(gui_cfg.get("accent") or "Orange", ACCENTS["Orange"])
+    choice = str(gui_cfg.get("theme") or "dark").lower()
+    THEME_MODE = theme.resolve_mode(choice, theme.system_prefers_dark() if choice == "system" else None)
+    globals().update(theme.palette(THEME_MODE, gui_cfg.get("accent") or "Orange"))
     try:
         UI_SCALE = min(1.6, max(0.8, float(gui_cfg.get("ui_scale") or 1.0)))
     except (TypeError, ValueError):
@@ -287,10 +274,10 @@ class FlatButton(tk.Button):
 
     @staticmethod
     def make_kinds():
-        return {"ghost": (PANEL, TEXT, HOVER), "accent": (ACCENT, "#14100c", ACCENT_HI),
+        return {"ghost": (PANEL, TEXT, HOVER), "accent": (ACCENT, ON_ACCENT, ACCENT_HI),
                 "chip": (PANEL, SOFT, HOVER), "chipon": (ACCENT_BG, ACCENT_HI, HOVER),
-                "bare": (BG, SOFT, PANEL), "rail": (PANEL2, SOFT, HOVER),
-                "danger": ("#4a1e22", "#ffd7d7", "#5e252b"),
+                "bare": (BG, SOFT, PANEL if THEME_MODE == "dark" else HOVER), "rail": (PANEL2, SOFT, HOVER),
+                "danger": (DANGER_BG, DANGER_FG, DANGER_HI),
                 "tab": (PANEL, SOFT, HOVER), "tabon": (ACCENT_BG, ACCENT_HI, HOVER)}
     KINDS: dict = {}
 
@@ -337,7 +324,8 @@ FlatButton.KINDS = FlatButton.make_kinds()
 class PEntry(tk.Entry):
     """Entry with a placeholder."""
 
-    def __init__(self, master, placeholder="", font=None, bg=PANEL2, **kw):
+    def __init__(self, master, placeholder="", font=None, bg=None, **kw):
+        bg = bg or PANEL2
         super().__init__(master, font=font, bg=bg, fg=TEXT, insertbackground=TEXT, relief="flat",
                          highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
                          disabledbackground=bg, **kw)
@@ -392,7 +380,7 @@ def _center(top, parent):
     top.deiconify()
     try:
         from nova import winstyle
-        winstyle.apply(top, PANEL, BORDER, TEXT)
+        winstyle.apply(top, PANEL, BORDER, TEXT, dark=THEME_MODE == "dark")
     except Exception:
         pass
 
@@ -518,7 +506,7 @@ class Transcript:
         T("quote", 10, 10, foreground=MUTED, font=f["italic"])
         T("hr", 0, 0, foreground=BORDER)
         T("codehdr", 0, 0, background=CODEHDR, foreground=MUTED, font=f["small"], spacing1=4, lmargincolor=BG, rmargincolor=BG)
-        T("code", 0, 0, background=CODEBG, font=f["mono"], foreground="#e6e1cf", wrap="char", spacing2=1, lmargincolor=BG, rmargincolor=BG)
+        T("code", 0, 0, background=CODEBG, font=f["mono"], foreground=CODE_FG, wrap="char", spacing2=1, lmargincolor=BG, rmargincolor=BG)
         T("table", 0, 0, font=f["mono"], wrap="none", spacing1=0, spacing3=0, spacing2=0)
         T("thead", 0, 0, font=f["mono_b"], foreground=TEXT)
         T("tline", 0, 0, foreground=BORDER)
@@ -528,7 +516,7 @@ class Transcript:
         T("act", 0, 0, foreground=MUTED, font=f["small"], spacing1=2, spacing3=2)
         T("limark", None, None, foreground=ACCENT)
         T("dim", None, None, foreground=MUTED)
-        T("ic", None, None, font=f["mono"], background=ICBG, foreground="#ffcf9a")
+        T("ic", None, None, font=f["mono"], background=ICBG, foreground=IC_FG)
         T("b", None, None, font=f["bold"])
         T("i", None, None, font=f["italic"])
         T("bi", None, None, font=f["bold_i"])
@@ -806,6 +794,7 @@ class NovaWindow:
         except Exception:
             self.settings = {}
         apply_theme(self.settings.get("gui") or {})
+        root.configure(bg=BG)  # again: the theme may just have changed the background
         try:
             from nova import icons
             icons.SCALE = UI_SCALE * max(1.0, root.winfo_fpixels("1i") / 96.0)
@@ -877,23 +866,17 @@ class NovaWindow:
     # ------------------------------------------------------------------ setup
     def _fonts(self):
         fams = tkfont.families(self.root)
-        ui = _pick(fams, ["Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", "DejaVu Sans", "Helvetica"],
-                   "TkDefaultFont")
-        disp = _pick(fams, ["Segoe UI Variable Display", "Segoe UI Semibold", "Inter", ui], ui)  # headings (Windows 11)
-        mono = _pick(fams, ["Cascadia Mono", "Consolas", "JetBrains Mono", "DejaVu Sans Mono", "Liberation Mono",
-                            "Courier New"], "TkFixedFont")
+        ui = _pick(fams, theme.UI_FONTS, "TkDefaultFont")
+        disp = _pick(fams, theme.DISPLAY_FONTS + [ui], ui)  # headings (Windows 11)
+        mono = _pick(fams, theme.MONO_FONTS, "TkFixedFont")
+        family = {"ui": ui, "disp": disp, "mono": mono}
 
         def F(fam, size, *style):
             size = max(5, round(size * UI_SCALE))
             return tkfont.Font(self.root, family=fam, size=size, weight="bold" if "bold" in style else "normal",
                                slant="italic" if "italic" in style else "roman")
-        self.fonts = {
-            "body": F(ui, 11), "bold": F(ui, 11, "bold"), "italic": F(ui, 11, "italic"),
-            "bold_i": F(ui, 11, "bold", "italic"), "small": F(ui, 9), "small_b": F(ui, 9, "bold"),
-            "small_i": F(ui, 9, "italic"), "tiny": F(ui, 5), "ui": F(ui, 10), "ui_b": F(ui, 10, "bold"),
-            "chip": F(ui, 9, "bold"), "h1": F(disp, 16, "bold"), "h2": F(disp, 13, "bold"), "h3": F(disp, 11, "bold"),
-            "hero": F(disp, 30, "bold"), "logo": F(disp, 19, "bold"), "mono": F(mono, 10), "mono_b": F(mono, 10, "bold"),
-        }
+        self.fonts = {name: F(family[kind], size, *(["bold"] if bold else []), *(["italic"] if italic else []))
+                      for name, (kind, size, bold, italic) in theme.FONT_SPECS.items()}
 
     def _style(self):
         st = ttk.Style(self.root)
@@ -905,9 +888,9 @@ class NovaWindow:
             ("Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})]
         for name, trough in (("KaiYou.Vertical.TScrollbar", BG), ("Side.Vertical.TScrollbar", PANEL)):
             st.layout(name, slim)
-            st.configure(name, troughcolor=trough, background="#3a3a48", bordercolor=trough,
-                         lightcolor="#3a3a48", darkcolor="#3a3a48", arrowsize=9, gripcount=0, relief="flat")
-            st.map(name, background=[("active", "#4a4a5a")])
+            st.configure(name, troughcolor=trough, background=SCROLL, bordercolor=trough,
+                         lightcolor=SCROLL, darkcolor=SCROLL, arrowsize=9, gripcount=0, relief="flat")
+            st.map(name, background=[("active", SCROLL_HI)])
         # dark dropdowns everywhere (Settings, dialogs)
         st.configure("TCombobox", fieldbackground=PANEL2, background=HOVER, foreground=TEXT, arrowcolor=TEXT,
                      bordercolor=BORDER, lightcolor=PANEL2, darkcolor=PANEL2, selectbackground=PANEL2,
@@ -1071,7 +1054,7 @@ class NovaWindow:
         self.st_dot.pack(side="left", padx=(10, 3), pady=3)
         self.st_model = tk.Label(bar, text="connecting…", bg=PANEL2, fg=SOFT, font=f["small"])
         self.st_model.pack(side="left")
-        self.st_lite = tk.Label(bar, text=" LITE ", bg=ACCENT, fg="#1a1006", font=f["small_b"])
+        self.st_lite = tk.Label(bar, text=" LITE ", bg=ACCENT, fg=LITE_FG, font=f["small_b"])
         self.st_alerts = FlatButton(bar, "", self.show_alerts, "accent", font=f["small_b"], padx=5, pady=0)
         self.st_counts = tk.Label(bar, text="", bg=PANEL2, fg=MUTED, font=f["small"])
         self.st_counts.pack(side="left", padx=10)
@@ -2014,10 +1997,10 @@ class NovaWindow:
 
         # ---- About you: optional, used to tailor answers (first-run setup fills it; any user, any interests)
         tk.Label(top, text="About you (optional)", bg=PANEL, fg=ACCENT, font=f["h3"], anchor="w").grid(
-            row=17, column=0, columnspan=2, sticky="w", pady=(14, 2))
-        entry(18, "user_name", "Your name", s.get("user_name", ""), "what KaiYou calls you")
-        entry(19, "user_interests", "Your interests", s.get("user_interests", ""), "e.g. photography, Python, music")
-        entry(20, "tone", "Answer style", s.get("tone", ""), "e.g. short and direct")
+            row=18, column=0, columnspan=2, sticky="w", pady=(14, 2))
+        entry(19, "user_name", "Your name", s.get("user_name", ""), "what KaiYou calls you")
+        entry(20, "user_interests", "Your interests", s.get("user_interests", ""), "e.g. photography, Python, music")
+        entry(21, "tone", "Answer style", s.get("tone", ""), "e.g. short and direct")
 
         # ---- Appearance: readable at any size, any accent
         gcfg = dict(self.settings.get("gui") or {})
@@ -2044,22 +2027,30 @@ class NovaWindow:
             sw.bind("<ButtonRelease-1>", lambda e, n=name: pick_accent(n))
             swatches[name] = sw
         pick_accent(accent_var.get())
-        tk.Label(top, text="Text size changes right away; a new accent color shows after KaiYou restarts.",
-                 bg=PANEL, fg=MUTED, font=f["small"], anchor="w").grid(row=13, column=1, sticky="w")
-        rows["_appearance"] = (scale_var, accent_var)
+        label(13, "Theme")
+        theme_names = [n for n, _v in theme.THEMES]
+        cur_theme = str(gcfg.get("theme") or "dark").lower()
+        theme_var = tk.StringVar(value=next((n for n, v in theme.THEMES if v == cur_theme), "Dark"))
+        ttk.Combobox(top, textvariable=theme_var, values=theme_names, state="readonly", width=22,
+                     font=f["ui"]).grid(row=13, column=1, sticky="w", pady=4)
+        tk.Label(top, text="Text size changes right away; the theme and a new accent color show after KaiYou "
+                 "restarts. System follows your operating system's light or dark setting.",
+                 bg=PANEL, fg=MUTED, font=f["small"], anchor="w", justify="left", wraplength=420).grid(
+            row=14, column=1, sticky="w")
+        rows["_appearance"] = (scale_var, accent_var, theme_var)
 
         # ---- Hardware: works with NVIDIA, AMD, Intel or no GPU; re-checked every start, so upgrades just work
         tk.Label(top, text="Hardware", bg=PANEL, fg=ACCENT, font=f["h3"], anchor="w").grid(
-            row=14, column=0, columnspan=2, sticky="w", pady=(14, 2))
-        label(15, "Video encoder")
+            row=15, column=0, columnspan=2, sticky="w", pady=(14, 2))
+        label(16, "Video encoder")
         enc_names = {"auto": "Auto (best GPU found)", "nvidia": "NVIDIA NVENC", "amd": "AMD AMF",
                      "intel": "Intel Quick Sync", "cpu": "CPU only (most compatible)"}
         enc_var = tk.StringVar(value=enc_names.get(str(s.get("video_encoder") or "auto"), enc_names["auto"]))
         ttk.Combobox(top, textvariable=enc_var, values=list(enc_names.values()), state="readonly", width=26,
-                     font=f["ui"]).grid(row=15, column=1, sticky="w", pady=4)
+                     font=f["ui"]).grid(row=16, column=1, sticky="w", pady=4)
         hw_lbl = tk.Label(top, text="Checking which GPU encoders work on this PC...", bg=PANEL, fg=MUTED,
                           font=f["small"], anchor="w", justify="left", wraplength=420)
-        hw_lbl.grid(row=16, column=1, sticky="w")
+        hw_lbl.grid(row=17, column=1, sticky="w")
         rows["_encoder"] = (enc_var, {v: k for k, v in enc_names.items()})
 
         def hw_report():
@@ -2095,14 +2086,15 @@ class NovaWindow:
             part["lite"] = bool(lite.get())
             part["watch_folders"] = [ln.strip() for ln in rows["watch_folders"].get("1.0", "end-1c").splitlines()
                                      if ln.strip()]
-            sv, av = rows["_appearance"]
+            sv, av, tv = rows["_appearance"]
             new_scale = dict(UI_SCALES).get(sv.get(), 1.0)
             g = dict(self.settings.get("gui") or {})
-            g.update(self.gui_state(), ui_scale=new_scale, accent=av.get())
+            g.update(self.gui_state(), ui_scale=new_scale, accent=av.get(),
+                     theme=dict(theme.THEMES).get(tv.get(), "dark"))
             part["gui"] = g
             try:
                 from nova import learn
-                learn.note("ui", "settings", True, scale=new_scale, accent=av.get())
+                learn.note("ui", "settings", True, scale=new_scale, accent=av.get(), theme=tv.get())
             except Exception:
                 pass
             self.settings["gui"] = g
@@ -2431,7 +2423,7 @@ class NovaWindow:
         except tk.TclError:
             zoomed = False
         geo = self._normal_geo if zoomed and self._normal_geo else self.root.geometry()
-        state = {k: v for k, v in (self.settings.get("gui") or {}).items() if k in ("accent", "ui_scale")}
+        state = {k: v for k, v in (self.settings.get("gui") or {}).items() if k in ("accent", "ui_scale", "theme")}
         state.update(geometry=geo, zoomed=zoomed, sidebar=bool(self.sidebar_on or self._auto_hidden))
         if self.sidebar_w is not None:
             state["sidebar_w"] = int(self.sidebar_w)
@@ -2482,7 +2474,7 @@ class NovaWindow:
     def _win_extras(self):
         try:
             from nova import winstyle
-            winstyle.apply(self.root, BG, BORDER, TEXT)  # dark, color-matched Windows 11 title bar
+            winstyle.apply(self.root, BG, BORDER, TEXT, dark=THEME_MODE == "dark")  # color-matched Windows 11 title bar
         except Exception:
             pass
         self._start_hotkey()

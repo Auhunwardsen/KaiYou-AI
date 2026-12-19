@@ -23,7 +23,7 @@ def _colorref(hex_color):
     return b << 16 | g << 8 | r  # COLORREF is 0x00BBGGRR
 
 
-def apply(window, caption="#101114", border="#2a2c34", text="#ececf1"):
+def apply(window, caption="#101114", border="#2a2c34", text="#ececf1", dark=True):
     if sys.platform != "win32":
         return False
     try:
@@ -38,8 +38,9 @@ def apply(window, caption="#101114", border="#2a2c34", text="#ececf1"):
             v = ctypes.c_int(value)
             return dwm(hwnd, attr, ctypes.byref(v), ctypes.sizeof(v)) == 0
 
-        if not setattr_(DWMWA_USE_IMMERSIVE_DARK_MODE, 1):
-            setattr_(DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, 1)
+        flag = 1 if dark else 0
+        if not setattr_(DWMWA_USE_IMMERSIVE_DARK_MODE, flag):
+            setattr_(DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, flag)
         setattr_(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND)
         setattr_(DWMWA_CAPTION_COLOR, _colorref(caption))   # Windows 11 only; ignored elsewhere
         setattr_(DWMWA_BORDER_COLOR, _colorref(border))

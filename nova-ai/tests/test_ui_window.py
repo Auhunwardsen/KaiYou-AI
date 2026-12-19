@@ -45,6 +45,7 @@ def _skip_unless_tk():
 
 
 def test_sidebar_splitter_saves_and_restores():
+    """NovaWindow sidebar splitter: limits, saved width, restore."""
     _skip_unless_tk()
     os.environ["NOVA_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
     win, svc = _make()
@@ -104,3 +105,34 @@ def test_saved_geometry_off_screen_is_pulled_back():
         assert any(m[0] <= x <= m[0] + m[2] - 100 and m[1] <= y <= m[1] + m[3] - 32 for m in mons), (root.geometry(), mons)
     finally:
         win.close()
+
+
+def test_theme_choice_applies_and_saves():
+    """NovaWindow builds with the saved theme; Settings offers System/Dark/Light and saves the choice."""
+    _skip_unless_tk()
+    os.environ["NOVA_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    from nova import gui, theme
+    try:
+        win, svc = _make({"theme": "light"})
+        try:
+            assert gui.THEME_MODE == "light" and gui.BG == theme.LIGHT["BG"]
+            assert win.root.cget("bg") == theme.LIGHT["BG"]
+            top = win.open_settings()
+            _pump(win, 0.3)
+            var = top._rows["_appearance"][2]
+            assert var.get() == "Light"
+            var.set("System")
+            top._save()
+            _pump(win, 0.3)
+            assert win.settings["gui"]["theme"] == "system"
+            assert not win.errors, win.errors
+        finally:
+            win.close()
+        assert svc.settings_db["gui"]["theme"] == "system"  # kept in the saved window state too
+        win, svc = _make({})
+        try:
+            assert gui.THEME_MODE == "dark" and gui.BG == theme.DARK["BG"] and gui.ACCENT == "#ff994d"
+        finally:
+            win.close()
+    finally:
+        gui.apply_theme({})
