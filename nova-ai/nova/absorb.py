@@ -19,6 +19,7 @@ import threading
 import time
 
 from nova import config
+from nova.replies import reply as _r
 
 ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engines", "blackhole")
 _lock = threading.Lock()
@@ -121,12 +122,6 @@ def root():
 
 def inbox():
     return os.path.join(root(), "inbox")
-
-
-def _r(t, **kw):
-    d = {"text": t, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
-    return d
 
 
 def _open():

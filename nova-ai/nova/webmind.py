@@ -24,6 +24,7 @@ import time
 import urllib.parse
 
 from nova import config
+from nova.replies import reply as _r
 
 ENGINE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "engines", "blackhole")
 WIKI = "https://en.wikipedia.org/api/rest_v1/page/summary/"
@@ -51,12 +52,6 @@ COMMANDS = {
                  "desc": "KaiYou's always-on web learning (1% of your internet, daily cap, polite)", "group": "Self"},
     "subyous": {"usage": "/subyous", "desc": "The focused mini-learners and what each has learned", "group": "Self"},
 }
-
-
-def _r(t, **kw):
-    d = {"text": t, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
-    return d
 
 
 def _hexbin():

@@ -22,6 +22,7 @@ import time
 import urllib.request
 
 from nova import config, journal, safe_archive
+from nova.replies import reply as _r
 
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
@@ -52,12 +53,6 @@ COMMANDS = {
               "desc": "Install, update and open ArtCraft's free creative apps (FilmCraft video, PhotoCraft photo...)",
               "group": "Media"},
 }
-
-
-def _r(t, **kw):
-    d = {"text": t, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
-    return d
 
 
 def _root():

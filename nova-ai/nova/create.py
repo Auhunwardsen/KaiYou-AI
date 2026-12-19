@@ -33,6 +33,7 @@ import threading
 import time
 
 from nova import config, hwprofile
+from nova.replies import reply as _r
 
 IS_WIN = sys.platform == "win32"
 LOW_PRIO = (0x08000000 | 0x00004000) if IS_WIN else 0  # no console window + below-normal priority
@@ -75,12 +76,6 @@ _lock = threading.Lock()
 
 
 # ------------------------------------------------------------------ small helpers
-def _r(t, **kw):
-    d = {"text": t, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
-    return d
-
-
 def _have(module):
     """True if a module can be imported (checked without importing it)."""
     import importlib.util

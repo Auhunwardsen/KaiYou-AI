@@ -33,6 +33,8 @@ import urllib.request
 import zlib
 from datetime import date, datetime, timedelta
 
+from nova.replies import reply as _r
+
 IS_WIN = sys.platform == "win32"
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 UA = "KaiYou/1.0 (local personal assistant)"
@@ -82,12 +84,6 @@ def _home():
 def _dir(*parts):
     d = os.path.join(_home(), *parts)
     os.makedirs(d, exist_ok=True)
-    return d
-
-
-def _r(text, **kw):
-    d = {"text": text, "needs_confirm": False, "confirm_cmd": None}
-    d.update(kw)
     return d
 
 

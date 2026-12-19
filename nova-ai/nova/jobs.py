@@ -25,6 +25,7 @@ import threading
 import time
 
 from nova import config
+from nova.replies import reply as _r
 
 COMMANDS = {"jobs": {"usage": "/jobs [pause|resume|cancel <id> | priority <id> high|normal|low | clear]",
                      "desc": "Show and control the picture, video and 3D job queue", "group": "Create"}}
@@ -376,10 +377,6 @@ def note_progress(text):
 
 
 # ------------------------------------------------------------------ /jobs
-def _r(text):
-    return {"text": text, "needs_confirm": False, "confirm_cmd": None}
-
-
 def _age(j):
     t = (j.finished or time.time()) - (j.started or j.created)
     return f"{int(t)} s" if t < 120 else f"{int(t // 60)} min"

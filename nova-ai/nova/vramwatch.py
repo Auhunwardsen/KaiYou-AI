@@ -21,8 +21,9 @@ import json
 import os
 import re
 import shutil
-import subprocess
 import sys
+
+from nova.hwprofile import _run as _hw_run
 
 GB = 1024 ** 3
 LADDER = ("fp16", "tiling", "offload", "offload_seq", "size")
@@ -39,11 +40,7 @@ class VramError(RuntimeError):
 
 # ------------------------------------------------------------------ reading free memory
 def _run(cmd, timeout=6):
-    try:
-        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, creationflags=NO_WINDOW)
-        return p.stdout if p.returncode == 0 else ""
-    except Exception:
-        return ""
+    return _hw_run(cmd, timeout=timeout)
 
 
 def _torch_free(backend):
