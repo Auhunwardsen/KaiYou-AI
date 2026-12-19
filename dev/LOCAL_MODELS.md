@@ -83,7 +83,7 @@ Sizes are from ollama.com library pages on 2026-12-19. "Fits" is worked out from
 | `gemma4:12b-it-qat` | 7.2 GB | Should fit the GPU with a smaller context |
 | `gemma4:26b-a4b-it-qat` | 16 GB | Mixture of experts (MoE), part in RAM |
 | `qwen3-coder:30b` | 19 GB | MoE, part in RAM |
-| `qwen3.6:35b-a3b` | 23 GB | MoE, part in RAM; tried, not worth it here (see above) |
+| `qwen3.6:35b-a3b` | 23 GB | MoE, part in RAM; tried, not worth it here (see above), deleted again |
 | `qwen3.8:27b` | 18 GB | Dense: runs partly on the CPU, 6.8 tokens/s. Used for the second opinion only |
 | `muse-glimmer:30b` | 18 GB | Dense, same problem |
 
