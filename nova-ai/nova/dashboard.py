@@ -17,11 +17,89 @@ from collections import Counter
 from tkinter import filedialog, ttk
 
 from nova import absorb, polite, webmind
-from nova import config, center, learn
+from nova import config, center, learn, theme, uikit, winplace
 
-BG, PANEL, PANEL2, TEXT, MUTED, ACCENT, GOOD, BAD = ("#101216", "#1b1e24", "#141519", "#ececf1", "#abb4c4",
-                                                    "#ff994d", "#3ecf6e", "#ff5d5d")
-BTN, BTN_HI = "#2b3039", "#2f323b"
+# Colors come from nova/theme.py and are refreshed by apply_palette() each time a window is created, so the Hub and the
+# Dashboard opened from the chat always follow the saved look (Settings, gui section).
+BG = PANEL = PANEL2 = HOVER = BORDER = TEXT = SOFT = MUTED = ACCENT = ACCENT_HI = ACCENT_BG = ON_ACCENT = ""
+GOOD = BAD = LINK = SCROLL = SCROLL_HI = BTN = BTN_HI = ""
+MODE = "dark"
+FONT = "Segoe UI"
+
+
+def apply_palette(pal, font=None):
+    """Copy the palette (theme.active()) into this module's color names. Call before building widgets."""
+    global BG, PANEL, PANEL2, HOVER, BORDER, TEXT, SOFT, MUTED, ACCENT, ACCENT_HI, ACCENT_BG, ON_ACCENT
+    global GOOD, BAD, LINK, SCROLL, SCROLL_HI, BTN, BTN_HI, MODE, FONT
+    BG, PANEL, PANEL2, HOVER, BORDER = pal["BG"], pal["PANEL"], pal["PANEL2"], pal["HOVER"], pal["BORDER"]
+    TEXT, SOFT, MUTED = pal["TEXT"], pal["SOFT"], pal["MUTED"]
+    ACCENT, ACCENT_HI, ACCENT_BG, ON_ACCENT = pal["ACCENT"], pal["ACCENT_HI"], pal["ACCENT_BG"], pal["ON_ACCENT"]
+    GOOD, BAD, LINK, SCROLL, SCROLL_HI = pal["GOOD"], pal["BAD"], pal["LINK"], pal["SCROLL"], pal["SCROLL_HI"]
+    BTN, BTN_HI = HOVER, BORDER
+    MODE = pal.get("MODE", "dark")
+    if font:
+        FONT = font
+
+
+def current_palette(svc=None, root=None):
+    """(palette, font family) for the saved look. Never raises; a missing service means the dark default."""
+    try:
+        gui = (svc.settings() or {}).get("gui") if svc is not None else {}
+    except Exception:
+        gui = {}
+    pal = theme.active(gui if isinstance(gui, dict) else {})
+    family = "Segoe UI"
+    try:
+        from tkinter import font as tkfont
+        family = theme.pick_font(tkfont.families(root), theme.UI_FONTS, "TkDefaultFont")
+    except Exception:
+        pass
+    return pal, family
+
+
+apply_palette(theme.active({}))
+
+
+def tooltip(widget, text):
+    """Small label under the widget after Enter, gone on Leave or click. One window at a time, no timers."""
+    state = {"win": None}
+
+    def hide(_e=None):
+        if state["win"] is not None:
+            try:
+                state["win"].destroy()
+            except tk.TclError:
+                pass
+            state["win"] = None
+
+    def show(_e=None):
+        hide()
+        try:
+            tip = state["win"] = tk.Toplevel(widget)
+            tip.overrideredirect(True)
+            tip.geometry(f"+{widget.winfo_rootx() + 8}+{widget.winfo_rooty() + widget.winfo_height() + 6}")
+            tk.Label(tip, text=text, bg=HOVER, fg=TEXT, padx=8, pady=4, font=(FONT, 9),
+                     highlightthickness=1, highlightbackground=BORDER).pack()
+        except tk.TclError:
+            state["win"] = None
+    widget.bind("<Enter>", show, add="+")
+    for seq in ("<Leave>", "<ButtonPress>", "<Destroy>"):
+        widget.bind(seq, hide, add="+")
+    return hide
+
+
+def row_text(values):
+    """One table row as plain text for the clipboard."""
+    return "  /  ".join(str(v) for v in values if str(v) != "")
+
+
+def slim_scrollbar_style(style, name, trough):
+    """Thin scrollbar like the chat window's: no arrows, flat thumb."""
+    style.layout(name, [("Vertical.Scrollbar.trough", {"sticky": "ns", "children": [
+        ("Vertical.Scrollbar.thumb", {"expand": "1", "sticky": "nswe"})]})])
+    style.configure(name, troughcolor=trough, background=SCROLL, bordercolor=trough, lightcolor=SCROLL,
+                    darkcolor=SCROLL, arrowsize=9, gripcount=0, relief="flat")
+    style.map(name, background=[("active", SCROLL_HI)])
 DURATIONS = [("15 min", 15), ("30 min", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480)]
 REFRESH_MS = 4000
 
@@ -71,16 +149,24 @@ class LearningDashboard:
         self.root, self.svc = root, svc
         self.q = queue.Queue()
         self.busy = False
+        pal, family = current_palette(svc, root)
+        apply_palette(pal, family)
+        self.pal, self.scale = pal, winplace.ui_scale(root)
         w = self.win = tk.Toplevel(root)
         w.title("KaiYou - Learning Dashboard")
         w.configure(bg=BG)
-        w.geometry("1050x730")
-        w.minsize(720, 570)
+        w.geometry(f"{round(1050 * self.scale)}x{round(730 * self.scale)}")
+        w.minsize(round(720 * self.scale), round(570 * self.scale))
+        try:
+            from nova import icons
+            icons.app_icon(w, "kaiyou")
+        except Exception:
+            pass
         self._style()
         self._build()
         try:
             from nova import winstyle
-            w.after(50, lambda: winstyle.apply(w, BG, "#2a2c34", TEXT))
+            w.after(50, lambda: winstyle.apply(w, BG, BORDER, TEXT, dark=MODE == "dark"))
         except Exception:
             pass
         w.protocol("WM_DELETE_WINDOW", self.close)
@@ -101,20 +187,31 @@ class LearningDashboard:
             ("Treeheading.padding", {"sticky": "nswe", "children": [
             ("Treeheading.text", {"sticky": "nswe"})]})]})])
         st.configure("Dash.Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
-                     borderwidth=0, rowheight=39, bordercolor=PANEL, lightcolor=PANEL, darkcolor=PANEL,
-                     font=("Segoe UI", 10))
+                     borderwidth=0, rowheight=round(39 * self.scale), bordercolor=PANEL, lightcolor=PANEL,
+                     darkcolor=PANEL, font=(FONT, 10))
         st.configure("Dash.Treeview.Heading", background=BTN, foreground=MUTED, relief="flat",
-                     borderwidth=0, padding=(2, 8), font=("Segoe UI", 9, "bold"))
-        st.map("Dash.Treeview", background=[("selected", "#493427")], foreground=[("selected", TEXT)])
+                     borderwidth=0, padding=(2, 8), font=(FONT, 9, "bold"))
+        st.map("Dash.Treeview", background=[("selected", ACCENT_BG)], foreground=[("selected", TEXT)])
         st.layout("Dash.TNotebook", [("Frame.border", {"sticky": "nswe"})])
         st.layout("Dash.TNotebook.Tab", [])
         st.configure("Dash.TNotebook", background=BG, borderwidth=0, tabmargins=0)
+        slim_scrollbar_style(st, "Dash.Vertical.TScrollbar", PANEL)
+        slim_scrollbar_style(st, "DashBg.Vertical.TScrollbar", BG)
+        for name in ("TCombobox", "TSpinbox"):
+            st.configure(name, fieldbackground=PANEL2, background=HOVER, foreground=TEXT, arrowcolor=TEXT,
+                         bordercolor=BORDER, lightcolor=PANEL2, darkcolor=PANEL2, padding=4)
+            st.map(name, fieldbackground=[("readonly", PANEL2)], foreground=[("readonly", TEXT)],
+                   selectbackground=[("readonly", PANEL2)], selectforeground=[("readonly", TEXT)])
+        st.configure("Horizontal.TProgressbar", background=ACCENT, troughcolor=PANEL2, borderwidth=0)
         self.win.option_add("*TCombobox*Listbox.background", PANEL2)
         self.win.option_add("*TCombobox*Listbox.foreground", TEXT)
+        self.win.option_add("*TCombobox*Listbox.selectBackground", ACCENT_BG)
+        self.win.option_add("*TCombobox*Listbox.selectForeground", TEXT)
+        self.win.option_add("*TCombobox*Listbox.font", (FONT, 10))
 
     def _label(self, parent, text, size=10, fg=TEXT, bold=False, **kw):
         return tk.Label(parent, text=text, bg=parent["bg"], fg=fg, anchor="w",
-                        font=("Segoe UI", size, "bold" if bold else "normal"), **kw)
+                        font=(FONT, size, "bold" if bold else "normal"), **kw)
 
     def _card(self, parent, title):
         f = tk.Frame(parent, bg=PANEL)
@@ -124,18 +221,19 @@ class LearningDashboard:
         return f, body
 
     def _btn(self, parent, text, cmd, accent=False):
-        return tk.Button(parent, text=text, bg=ACCENT if accent else BTN, fg="#21140b" if accent else TEXT,
-                         activebackground="#ffb67c" if accent else BTN_HI,
-                         activeforeground="#17100a" if accent else TEXT, relief="flat", bd=0,
-                         font=("Segoe UI", 10, "bold"), padx=13, pady=6, cursor="hand2", command=cmd)
+        return tk.Button(parent, text=text, bg=ACCENT if accent else BTN, fg=ON_ACCENT if accent else TEXT,
+                         activebackground=ACCENT_HI if accent else BTN_HI,
+                         activeforeground=ON_ACCENT if accent else TEXT, relief="flat", bd=0,
+                         font=(FONT, 10, "bold"), padx=13, pady=6, cursor="hand2", command=cmd)
 
     def _table(self, parent, cols, height=4):
         table = ttk.Treeview(parent, style="Dash.Treeview", columns=[c[0] for c in cols],
                              show="headings", height=height, selectmode="browse")
         for key, name, width in cols:
             table.heading(key, text=name, anchor="w")
-            table.column(key, width=width, minwidth=50, stretch=key in ("task", "what", "p"))
-        bar = ttk.Scrollbar(parent, command=table.yview)
+            table.column(key, width=round(width * self.scale), minwidth=round(50 * self.scale),
+                         stretch=key in ("task", "what", "p"))
+        bar = ttk.Scrollbar(parent, command=table.yview, style="Dash.Vertical.TScrollbar")
         def scroll(lo, hi):
             bar.set(lo, hi)
             if float(lo) <= 0 and float(hi) >= 1:
@@ -155,10 +253,12 @@ class LearningDashboard:
         outer.pack(fill="both", expand=True, padx=24, pady=18)
         head = tk.Frame(outer, bg=BG)
         head.pack(fill="x")
-        logo = self.logo = tk.Canvas(head, width=40, height=40, bg=BG, highlightthickness=0)
+        sc = self.scale
+        logo = self.logo = tk.Canvas(head, width=round(40 * sc), height=round(40 * sc), bg=BG, highlightthickness=0)
         logo.pack(side="left", padx=(0, 12))
         for x, h in enumerate((12, 26, 38, 20, 30, 12)):
-            logo.create_line(5 + x*6, 20-h/2, 5+x*6, 20+h/2, fill=ACCENT, width=4, capstyle="round")
+            logo.create_line((5 + x*6) * sc, (20-h/2) * sc, (5 + x*6) * sc, (20+h/2) * sc, fill=ACCENT,
+                             width=round(4 * sc), capstyle="round")
         self.heading = self._label(head, "Command Center", 19, TEXT, True)
         self.heading.pack(side="left")
         self.summary = self._label(head, "Checking status...", 10, MUTED, True)
@@ -191,8 +291,8 @@ class LearningDashboard:
         stats = self.stats = tk.Frame(self.center, bg=BG)
         stats.pack(fill="x", pady=(0, 14))
         self.metrics = []
-        for i, (title, color) in enumerate((("Workers", ACCENT), ("Knowledge base", "#85c5ff"),
-                                             ("Local model", "#79ddbe"))):
+        for i, (title, color) in enumerate((("Workers", ACCENT), ("Knowledge base", LINK),
+                                             ("Local model", GOOD))):
             stats.columnconfigure(i, weight=1, uniform="metric")
             card = tk.Frame(stats, bg=PANEL)
             card.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 6, 0 if i == 2 else 6))
@@ -219,14 +319,16 @@ class LearningDashboard:
         foot.pack(fill="x", pady=(12, 0))
         self.pill_state = self._label(foot, "", 10, MUTED)
         self.pill_state.pack(side="left", fill="x", expand=True)
-        self._btn(foot, "Refresh", lambda: self.refresh(True)).pack(side="right")
+        refresh_button = self._btn(foot, "Refresh", lambda: self.refresh(True))
+        refresh_button.pack(side="right")
+        tooltip(refresh_button, "Refresh (F5)")
         search_button = self._btn(foot, "Search knowledge", lambda: self.hub.navigate("library") if self.hub else self.tabs.select(library), True)
         self.accent_widgets.append(search_button)
         search_button.pack(side="right", padx=10)
 
         search = tk.Frame(library, bg=PANEL, padx=14, pady=12)
         search.pack(fill="x")
-        self.query = tk.Entry(search, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat", font=("Segoe UI", 11))
+        self.query = tk.Entry(search, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat", font=(FONT, 11))
         self.query.pack(side="left", fill="x", expand=True, ipady=7)
         self.query.bind("<Return>", self._search)
         self._btn(search, "Search local files", self._search, True).pack(side="left", padx=(10, 0))
@@ -241,10 +343,13 @@ class LearningDashboard:
             button.configure(takefocus=True, highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
             button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
             button.pack(side="left", padx=(0, 8))
-        self.result = tk.Text(library, bg=PANEL, fg=TEXT, padx=16, pady=12, relief="flat", height=5,
-                              font=("Segoe UI", 10), wrap="word", state="disabled", spacing3=5)
-        self.result.pack(fill="both", expand=True)
-        self.result.tag_configure("title", foreground=ACCENT, font=("Segoe UI", 11, "bold"))
+        result_box = tk.Frame(library, bg=PANEL)
+        result_box.pack(fill="both", expand=True)
+        self.result = tk.Text(result_box, bg=PANEL, fg=TEXT, padx=16, pady=12, relief="flat", height=5,
+                              font=(FONT, 10), wrap="word", state="disabled", spacing3=5, highlightthickness=0,
+                              selectbackground=ACCENT_BG, selectforeground=TEXT, inactiveselectbackground=ACCENT_BG)
+        self._text_scroll(self.result)
+        self.result.tag_configure("title", foreground=ACCENT, font=(FONT, 11, "bold"))
         self._search_id = 0
         self._searching = False
         self._knowledge_body = ""
@@ -265,7 +370,7 @@ class LearningDashboard:
         focus.pack(fill="x")
         row = tk.Frame(fb, bg=PANEL)
         row.pack(fill="x")
-        self.topic = tk.Entry(row, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat", font=("Segoe UI", 11))
+        self.topic = tk.Entry(row, bg=BG, fg=TEXT, insertbackground=ACCENT, relief="flat", font=(FONT, 11))
         self.topic.pack(side="left", fill="x", expand=True, ipady=7)
         self.topic.insert(0, "e.g. vocal mixing")
         self.topic.bind("<FocusIn>", lambda e: self.topic.get().startswith("e.g.") and self.topic.delete(0, "end"))
@@ -309,14 +414,85 @@ class LearningDashboard:
         study_button.pack(side="left", padx=(8, 0))
         self.ctrl_lbl = self._label(self.controls, "", fg=MUTED, wraplength=620, justify="left")
         self.ctrl_lbl.pack(fill="x", pady=10)
-        self.act = tk.Text(history, bg=PANEL, fg=TEXT, relief="flat", font=("Segoe UI", 10), height=6,
-                           wrap="word", padx=16, pady=14, state="disabled", spacing3=8)
+        act_box = tk.Frame(history, bg=PANEL)
+        act_box.pack(fill="both", expand=True)
+        self.act = tk.Text(act_box, bg=PANEL, fg=TEXT, relief="flat", font=(FONT, 10), height=6,
+                           wrap="word", padx=16, pady=14, state="disabled", spacing3=8, highlightthickness=0,
+                           selectbackground=ACCENT_BG, selectforeground=TEXT, inactiveselectbackground=ACCENT_BG)
         self.act.tag_configure("src", foreground=ACCENT)
         self.act.tag_configure("muted", foreground=MUTED)
-        self.act.pack(fill="both", expand=True)
+        self._text_scroll(self.act)
+        self._context_menus()
         self._refreshing = False
         self._pending = False
         self._sources = None
+
+    def _text_scroll(self, text):
+        """Pack a read-only Text with a slim scrollbar that only shows when the text is longer than the box."""
+        bar = ttk.Scrollbar(text.master, command=text.yview, style="Dash.Vertical.TScrollbar")
+
+        def scroll(lo, hi):
+            bar.set(lo, hi)
+            if float(lo) <= 0 and float(hi) >= 1:
+                bar.pack_forget()
+            elif not bar.winfo_manager():
+                bar.pack(side="right", fill="y", before=text)
+        text.configure(yscrollcommand=scroll)
+        text.pack(fill="both", expand=True)
+
+    def popup(self, event, items):
+        """Context menu at the pointer. `items` is a list of (label, command) or None for a separator."""
+        menu = tk.Menu(self.win, tearoff=0, bg=PANEL, fg=TEXT, activebackground=ACCENT_BG, activeforeground=TEXT,
+                       bd=0, relief="flat", font=(FONT, 10))
+        for item in items:
+            if item is None:
+                menu.add_separator()
+            else:
+                menu.add_command(label=item[0], command=item[1])
+        try:
+            menu.tk_popup(event.x_root, event.y_root)
+        finally:
+            menu.grab_release()
+        return "break"
+
+    def copy_text(self, text):
+        self.win.clipboard_clear()
+        self.win.clipboard_append(text)
+
+    def table_menu(self, table):
+        """Right-click on a table row: select it, then copy its text or refresh."""
+        def handler(event):
+            row = table.identify_row(event.y)
+            if row:
+                table.selection_set(row)
+            items = []
+            if row:
+                items.append(("Copy row text", lambda: self.copy_text(row_text(table.item(row, "values")))))
+            items.append(("Refresh", lambda: self.refresh(True)))
+            return self.popup(event, items)
+        uikit.bind_context(table, handler)
+
+    def text_menu(self, text):
+        """Right-click on read-only text: copy the selection or select everything."""
+        def copy():
+            try:
+                self.copy_text(text.get("sel.first", "sel.last"))
+            except tk.TclError:
+                pass
+
+        def select_all():
+            text.tag_add("sel", "1.0", "end-1c")
+
+        def handler(event):
+            text.focus_set()
+            return self.popup(event, [("Copy", copy), ("Select all", select_all)])
+        uikit.bind_context(text, handler)
+        uikit.accel(text, "a", lambda e: (select_all(), "break")[1])
+
+    def _context_menus(self):
+        self.table_menu(self.workers)
+        self.text_menu(self.result)
+        self.text_menu(self.act)
 
     def _detail(self, event=None):
         selected = self.workers.selection()
@@ -742,7 +918,7 @@ class MarkdownStudyPanel:
         scroll = ttk.Scrollbar(output)
         scroll.pack(side="right", fill="y")
         self.output = tk.Text(output, bg=PANEL, fg=TEXT, padx=12, pady=10, wrap="word", relief="flat",
-                              font=("Segoe UI", 11), yscrollcommand=scroll.set, takefocus=True,
+                              font=(FONT, 11), yscrollcommand=scroll.set, takefocus=True,
                               highlightthickness=1, highlightbackground=PANEL, highlightcolor=TEXT)
         self.output.pack(fill="both", expand=True)
         scroll.configure(command=self.output.yview)
@@ -757,7 +933,7 @@ class MarkdownStudyPanel:
 
     def entry(self, parent, **options):
         return tk.Entry(parent, bg=PANEL, fg=TEXT, insertbackground=TEXT, relief="flat",
-                        font=("Segoe UI", 11), highlightthickness=1, highlightbackground=PANEL,
+                        font=(FONT, 11), highlightthickness=1, highlightbackground=PANEL,
                         highlightcolor=TEXT, **options)
 
     def show_import_status(self):
