@@ -34,6 +34,7 @@ BTN, BTN_HI, SEL, TRACK = "#24262d", "#30333c", "#2c2118", "#2f323b"
 FONT, MONO = "Segoe UI", "Consolas"
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tga", ".tif", ".tiff"}
 WIRE = (90, 220, 255, 215)
+FULL_WIRE = 1024  # px of the cached whole-UV wireframe used while the view moves (fast to rescale)
 
 VIEWS = [("Base Color", "color"), ("Durability (Alpha)", "wear"), ("Material / Patina Mask", "material"),
          ("Roughness", "roughness"), ("Height", "height"), ("Normal Map", "normal"),
@@ -321,6 +322,9 @@ class SkinStudio:
         self._alive = True
         self._exporting = False
         self._wire_cache = (None, None)
+        self._full_wire = (None, None)  # whole-UV wireframe at FULL_WIRE px, reused while panning/zooming
+        self._view_moving = False
+        self._view_job = self._redraw_job = None
         self._check = None
         self._drag = None
         self._guide = self._settings_win = None
@@ -328,6 +332,7 @@ class SkinStudio:
         self.yaw, self.pitch = 0.6, 0.25
         self._ev3, self._req3, self._last3 = threading.Event(), None, 0.0
         self._render3d_id = 0
+        self._tex_maps = None
         self.frame3d_count = 0
         self.last_quality = None
         if self._mounted:
@@ -665,6 +670,121 @@ class SkinStudio:
         self._changed(relist=True, rebuild_props=True)
         self._status(f"Added {layers[0]['name']} as editable layers. Ctrl+Z to undo.")
 
+    # ------------------------------------------------------------ material generator
+    def open_material_generator(self):
+        """Pick a material type (chrome, candy, pearlescent, iridescent, ...), tune it, preview it on the current
+        model, and add it as editable layers: base color, roughness, metal mask, pearlescent mask and height."""
+        if not self.doc:
+            return
+        g = self._dialog("Material Generator", 460, 640)
+        kinds = finish_library.GENERATOR_LABELS
+        state = {"kind": next(iter(kinds))}
+        state.update(finish_library.generator_defaults(state["kind"]))
+        body = tk.Frame(g, bg=BG)
+        body.pack(fill="both", expand=True, padx=self.S(14), pady=self.S(10))
+        prev = tk.Label(body, bg=PANEL2, height=self.S(9))
+        prev.pack(fill="x", pady=(0, self.S(8)))
+        controls = tk.Frame(body, bg=BG)
+        controls.pack(fill="x")
+        job = [None]
+
+        def refresh_preview():
+            job[0] = None
+            if not g.winfo_exists():
+                return
+            try:
+                params = {k: state[k] for k in ("base", "accent", "roughness", "metal", "pearl", "pearl_scale",
+                                                 "flake", "scale", "seed")}
+                mat = finish_library.generate_material(state["kind"], 192, **params)
+                width = max(200, g.winfo_width() - self.S(28))
+                if self.m3 is not None and sk.np is not None:
+                    tex = sk.np.asarray(mat["color"], dtype=sk.np.float32)
+                    maps = sk.np.stack([sk.np.asarray(mat[c], dtype=sk.np.float32)
+                                        for c in ("roughness", "material", "pearl")], axis=2)
+                    img = sk.render_3d(self.m3, tex, self.yaw, self.pitch, width, self.S(150), bg=(20, 21, 25),
+                                       maps=maps, pearl_scale=mat["pearl_scale"])
+                else:
+                    img = mat["color"].resize((width, self.S(150)))
+                ph = ImageTk.PhotoImage(img)
+                self._imgs["matgen"] = ph
+                prev.configure(image=ph, height=self.S(150))
+            except Exception as exc:
+                prev.configure(text=f"Preview failed: {exc}", fg=MUTED, image="")
+
+        def changed(*_):
+            if job[0] is not None:
+                g.after_cancel(job[0])
+            job[0] = g.after(120, refresh_preview)
+
+        def build_controls():
+            for w in controls.winfo_children():
+                w.destroy()
+
+            def row(label):
+                r = tk.Frame(controls, bg=BG)
+                r.pack(fill="x", pady=self.S(3))
+                tk.Label(r, text=label, bg=BG, fg=MUTED, font=self.F(9), width=12, anchor="w").pack(side="left")
+                return r
+
+            def pick_kind(label):
+                state["kind"] = _inv(kinds)[label]
+                state.update(finish_library.generator_defaults(state["kind"]))
+                build_controls()
+                changed()
+            r = row("Material")
+            self._combo(r, list(kinds.values()), kinds[state["kind"]], pick_kind, 24).pack(side="left", fill="x",
+                                                                                           expand=True)
+            r = row("Colors")
+            for key in ("base", "accent"):
+                self._swatch(r, state[key], lambda col, key=key: (state.__setitem__(key, col), changed())).pack(
+                    side="left", padx=(0, self.S(6)))
+            tk.Label(r, text="base / accent (flakes, pearl shift, bands)", bg=BG, fg=MUTED,
+                     font=self.F(8)).pack(side="left")
+            for key, label, lo, hi, res in (("roughness", "Roughness", 0, 255, 1), ("metal", "Metal", 0, 255, 1),
+                                            ("pearl", "Pearl mask", 0, 255, 1), ("pearl_scale", "Pearl scale", 0, 6, 0.05),
+                                            ("flake", "Flakes", 0, 1, 0.01), ("scale", "Pattern scale", 0.25, 4, 0.05)):
+                r = row(label)
+                Slider(r, lo, hi, float(state[key]), res,
+                       lambda v, key=key, res=res: (state.__setitem__(key, v if res < 1 else int(v)), changed()),
+                       self.acc, self.k, BG).pack(side="left", fill="x", expand=True)
+            r = row("Seed")
+            seed_lbl = tk.Label(r, text=str(state["seed"]), bg=BG, fg=TEXT, font=self.F(10), width=6, anchor="w")
+            seed_lbl.pack(side="left")
+
+            def reseed():
+                state["seed"] = random.randint(1, 99999)
+                seed_lbl.configure(text=str(state["seed"]))
+                changed()
+            self._btn(r, "Randomize", reseed).pack(side="left")
+
+        def apply():
+            folder = self.folder or sk.project_dir(self.doc["name"])
+            updated = copy.deepcopy(self.doc)
+            params = {k: state[k] for k in ("base", "accent", "roughness", "metal", "pearl", "pearl_scale",
+                                             "flake", "scale", "seed")}
+            try:
+                layers = finish_library.apply_generated(updated, folder, state["kind"], **params)
+            except (OSError, ValueError, KeyError) as exc:
+                self._status(f"Could not generate material: {exc}")
+                return
+            self._before()
+            self.doc, self.folder = updated, folder
+            self.sel = self.doc["layers"].index(layers[0]) if layers else 0
+            self._changed(relist=True, rebuild_props=True)
+            self._status(f"Added {kinds[state['kind']]} as {len(layers)} editable layer(s). Ctrl+Z to undo.")
+            g.destroy()
+
+        build_controls()
+        foot = tk.Frame(g, bg=BG)
+        foot.pack(fill="x", side="bottom", padx=self.S(14), pady=self.S(10))
+        self._btn(foot, "Add to Project", apply, accent=True).pack(side="right")
+        self._btn(foot, "Cancel", g.destroy).pack(side="right", padx=(0, self.S(8)))
+        tk.Label(foot, text="Adds layers you can still edit, mask or delete.", bg=BG, fg=MUTED,
+                 font=self.F(8)).pack(side="left")
+        g.after(60, refresh_preview)
+        self._matgen = g
+        return g
+
     # ------------------------------------------------------------ document
     def _free_name(self, base):
         n = sk.safe_name(base)
@@ -966,6 +1086,7 @@ class SkinStudio:
         self.mesh = self.m3 = None
         self.cv3.delete("all")
         self._wire_cache = (None, None)
+        self._full_wire = (None, None)
         self._sync_model_choice()
         path, slug, valve_slug = self._model_source(self.doc)
         if path and os.path.isfile(path):
@@ -1050,6 +1171,7 @@ class SkinStudio:
         self.mesh_lbl.configure(text=f"Weapon: {mesh['name']}\n{len(mesh['tris']):,} triangles, {n_uv:,} with UVs",
                                 fg=TEXT)
         self._wire_cache = (None, None)
+        self._full_wire = (None, None)
         self.schedule_render(0)
         self.request_3d(force=True)
         self._status(f"Loaded {mesh['name']}.")
@@ -1255,6 +1377,11 @@ class SkinStudio:
                     lambda v: self.set_doc("size", int(v.split()[0]), render=True), 10).pack(side="left")
         self._slider("UV Padding", float(d.get("padding", 8)), 0, 32,
                      lambda v: self.set_doc("padding", int(v), render=False), 1, "{:.0f} px")
+        self._slider("Pearlescent", float(d.get("pearl_scale", 0.0)), 0, 6, self._set_pearl_scale, 0.05, "{:.2f}")
+        self._note("Pearlescent scale: how strongly colors shift with the viewing angle where the Pearlescent "
+                   "Mask is white. Enter the same value in Workshop Tools; the 3D tab previews it.")
+        self._btn(self.props, "Material Generator...", self.open_material_generator).pack(
+            fill="x", padx=self.S(14), pady=(self.S(6), self.S(2)))
         if d.get("style") in sk.PATTERN_STYLES:
             r = self._row("Colors 1-4")
             for i, c in enumerate(d.get("palette", sk.DEFAULT_PALETTE)[:4]):
@@ -1287,6 +1414,10 @@ class SkinStudio:
         self.export_lbl.bind("<Button-1>", lambda e: self.open_export_folder())
         if self.last_export:
             self._show_export(self.last_export)
+
+    def _set_pearl_scale(self, v):
+        self.set_doc("pearl_scale", round(float(v), 2), render=False)
+        self.request_3d(force=True)
 
     def _pick_style(self, label):
         self.style_var.set(_inv(sk.STYLES)[label])
@@ -1423,6 +1554,8 @@ class SkinStudio:
                 else:
                     img = sk.composite(doc, size, view, isl, folder, cache).convert("RGBA")
                 self.q.put(("render", req["id"], img, isl, color, time.time() - t0, req["fast"]))
+                if not req["fast"] and sk.np is not None:  # material preview for the 3D view (small, cheap)
+                    self.q.put(("maps", req["id"], sk.surface_maps(doc, 256, folder, cache)))
             except Exception as e:
                 self.q.put(("status", f"Render error: {e}"))
             finally:
@@ -1484,7 +1617,7 @@ class SkinStudio:
         k = nz / self.zoom
         self.pan = (e.x - (e.x - self.pan[0]) * k, e.y - (e.y - self.pan[1]) * k)
         self.zoom, self._fit = nz, False
-        self.redraw()
+        self._view_motion()
 
     def _pan_start(self, e):
         self._drag = ("pan", e.x, e.y, self.pan)
@@ -1494,7 +1627,7 @@ class SkinStudio:
             _, x, y, p = self._drag
             self.pan = (p[0] + e.x - x, p[1] + e.y - y)
             self._fit = False
-            self.redraw()
+            self._view_motion()
 
     def _move_start(self, e):
         l = self.layer()
@@ -1532,6 +1665,39 @@ class SkinStudio:
             self._check = img
         return self._check.crop((0, 0, w, h))
 
+    def _view_motion(self):
+        """Pan/zoom: at most one redraw per frame (mouse events arrive far faster than frames), using the
+        cached whole-UV wireframe; the crisp wireframe for the exact view is drawn once motion stops."""
+        self._view_moving = True
+        if self._redraw_job is None:
+            self._redraw_job = self.win.after(16, self._redraw_tick)
+        if self._view_job is not None:
+            self.win.after_cancel(self._view_job)
+        self._view_job = self.win.after(180, self._view_settled)
+
+    def _redraw_tick(self):
+        self._redraw_job = None
+        if self._alive and self.win.winfo_exists():
+            self.redraw()
+
+    def _view_settled(self):
+        self._view_job = None
+        self._view_moving = False
+        if self._alive and self.win.winfo_exists():
+            self.redraw()
+
+    def _wire_layer(self, box, P, size, S, ox, oy, x0, y0, x1, y1):
+        if self._view_moving:
+            key = (id(self.mesh), len(self.mesh.get("edges", ())))
+            if self._full_wire[0] != key:
+                self._full_wire = (key, sk.uv_wire(self.mesh, FULL_WIRE, FULL_WIRE, WIRE))
+            wbox = tuple(v / P * FULL_WIRE for v in box)
+            return self._full_wire[1].resize(size, Image.NEAREST, box=wbox)  # moving: speed over crispness
+        key = (round(S, 2), round(ox - x0, 1), round(oy - y0, 1), x1 - x0, y1 - y0)
+        if self._wire_cache[0] != key:
+            self._wire_cache = (key, sk.uv_wire(self.mesh, x1 - x0, y1 - y0, WIRE, ox - x0, oy - y0, S, S))
+        return self._wire_cache[1]
+
     def redraw(self):
         c = self.cv
         c.delete("all")
@@ -1554,7 +1720,7 @@ class SkinStudio:
         box = (clamp((x0 - ox) / S * P), clamp((y0 - oy) / S * P), clamp((x1 - ox) / S * P), clamp((y1 - oy) / S * P))
         if box[2] - box[0] <= 0 or box[3] - box[1] <= 0:
             return
-        rs = Image.NEAREST if S > P * 1.5 else Image.BILINEAR
+        rs = Image.NEAREST if S > P * 1.5 or self._view_moving else Image.BILINEAR
         part = self.tex.resize((x1 - x0, y1 - y0), rs, box=box)
         out = Image.alpha_composite(self._checker(x1 - x0, y1 - y0).convert("RGBA"), part)
         if self.uv_var.get() and self.mesh is not None:
@@ -1565,10 +1731,7 @@ class SkinStudio:
                 dim = Image.new("RGBA", out.size, (8, 9, 11, 0))
                 dim.putalpha(isl.point(lambda v: 0 if v else 150))
                 out = Image.alpha_composite(out, dim)
-            key = (round(S, 2), round(ox - x0, 1), round(oy - y0, 1), x1 - x0, y1 - y0)
-            if self._wire_cache[0] != key:
-                self._wire_cache = (key, sk.uv_wire(self.mesh, x1 - x0, y1 - y0, WIRE, ox - x0, oy - y0, S, S))
-            out = Image.alpha_composite(out, self._wire_cache[1])
+            out = Image.alpha_composite(out, self._wire_layer(box, P, out.size, S, ox, oy, x0, y0, x1, y1))
         img = ImageTk.PhotoImage(out.convert("RGB"))
         self._imgs["2d"] = img
         c.create_image(x0, y0, image=img, anchor="nw")
@@ -1620,15 +1783,16 @@ class SkinStudio:
         # Keep imported high-poly models responsive; static models still use the same path,
         # and small models retain the existing crisp 860x620 release preview.
         if faces > 150_000:
-            cap = (min(cap[0], 420), min(cap[1], 306))
-        elif faces > 50_000:
-            cap = (min(cap[0], 600), min(cap[1], 435))
+            cap = (min(cap[0], 420), min(cap[1], 306)) if force else (300, 225)
+        elif faces > 40_000:
+            cap = (min(cap[0], 600), min(cap[1], 435)) if force else (340, 255)
         if self.settings.get("preview_quality") == "Low":
             cap = (320, 240)
         w, h = max(80, min(cw, cap[0])), max(60, min(ch, cap[1]))
         self._render3d_id += 1
+        maps = self._tex_maps if self.settings.get("preview_quality") != "Low" else None
         self._req3 = (self._mesh_revision, self._render3d_id, self.m3, self._tex_color,
-                      self.yaw, self.pitch, w, h)
+                      self.yaw, self.pitch, w, h, maps, float((self.doc or {}).get("pearl_scale", 0.0)), not force)
         self._ev3.set()
 
     def _worker3d(self):
@@ -1643,7 +1807,7 @@ class SkinStudio:
             req, self._req3 = self._req3, None
             if not req:
                 continue
-            revision, render_id, m3, tex, yaw, pitch, w, h = req
+            revision, render_id, m3, tex, yaw, pitch, w, h, maps, pearl_scale, dragging = req
             try:
                 if tex is None:
                     tex_rgb = Image.new("RGB", (64, 64), (150, 150, 155))
@@ -1659,7 +1823,8 @@ class SkinStudio:
                 if tex is None:
                     tex_array = sk.np.asarray(tex_rgb, dtype=sk.np.float32)
                 self.q.put(("3d", revision, render_id,
-                            sk.render_3d(m3, tex_array, yaw, pitch, w, h, bg=(20, 21, 25))))
+                            sk.render_3d(m3, tex_array, yaw, pitch, w, h, bg=(20, 21, 25), maps=maps,
+                                         pearl_scale=pearl_scale, cull=dragging)))
             except Exception as e:
                 self.q.put(("status", f"3D preview error: {e}"))
 
@@ -1671,7 +1836,9 @@ class SkinStudio:
         self._imgs["3d"] = ph
         c.create_image(c.winfo_width() // 2, c.winfo_height() // 2, image=ph)
         c.create_text(self.S(10), self.S(10), anchor="nw", fill=MUTED, font=self.F(9),
-                      text=f"Drag to orbit · {len(self.m3['F']):,} faces · base color preview · approximate shading")
+                      text=f"Drag to orbit · {len(self.m3['F']):,} faces · "
+                           + ("material preview (roughness, metal, pearlescent)" if self._tex_maps is not None
+                              else "base color preview") + " · approximate shading")
 
     # ------------------------------------------------------------ wear + export
     def on_wear(self):
@@ -1922,6 +2089,11 @@ class SkinStudio:
                     self._workshop_downloading = False
                     self.workshop_button.configure(text="Download Workshop models", state="normal")
                     self._status(f"Workshop download failed: {msg[1]}")
+                elif k == "maps":
+                    if msg[1] >= self._shown_id:
+                        self._tex_maps = msg[2]
+                        if self.tab == "3d":
+                            self.request_3d(force=True)
                 elif k == "3d":
                     if msg[1] == self._mesh_revision and msg[2] == self._render3d_id:
                         self._on_3d(msg[3])
@@ -1947,7 +2119,8 @@ class SkinStudio:
         self._alive = False
         self._ev.set()
         self._ev3.set()
-        for job in (self._render_job, self._settle_job, self._poll_job, self._style_job):
+        for job in (self._render_job, self._settle_job, self._poll_job, self._style_job, self._view_job,
+                    self._redraw_job):
             if job:
                 self.win.after_cancel(job)
         if self._save_job:

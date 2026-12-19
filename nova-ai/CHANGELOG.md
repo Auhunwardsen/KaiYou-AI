@@ -16,6 +16,12 @@
 - FL Studio, Ableton, Logic, Reaper, Bitwig and other audio apps are detected on Windows, macOS and Linux.
 - `/gpu` and `/pc` show any vendor's GPU, not only NVIDIA. Texts no longer assume a specific graphics card.
 
+**Skin Studio**
+- Much smoother: panning and zooming draws at most one frame per screen refresh and reuses a cached UV wireframe (about 70 ms down to 4 ms per frame on a 59k-triangle weapon). Orbiting the 3D view skips back-facing triangles while you drag, which halves the work; the frame when you let go is exact.
+- Material Generator (Finish panel, or `/skin material <name> <type>`): chrome, polished gold, brushed metal, candy metallic, metal flake, pearlescent, iridescent / oil slick, anodized, gloss and matte paint, worn rust and carbon fiber. Each adds editable base color, roughness, metal, pearlescent and height layers, with color, gloss, metal, pearl, flake, scale and seed controls and a live 3D preview.
+- The 3D preview now shows the material: glossy highlights from roughness, tinted metal reflections and the pearlescent color shift, and the weapon fills the frame.
+- Pearlescent Scale setting, previewed in 3D and listed in the export notes so it can be copied into Workshop Tools.
+
 **Smaller and cleaner**
 - The portable download drops unused Python parts (IDE, installers, demos, C test modules) and large example media, and now includes pytest so self-repair can test its changes on every PC.
 - Output the tests write again on every run is no longer stored or shipped. Self-build testing copies are a few MB.

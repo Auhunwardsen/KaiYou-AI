@@ -101,6 +101,9 @@ GUIDE = """How to get it into CS2
    counter-strike.net/workshop/workshopresources - then use "Load Weapon OBJ" here to see its UV layout.
 2. Design: add layers (fill, gradient, camo/hex/carbon patterns, your own art, text). Set a pattern layer's
    "Clip To" mask to "UV Islands" so only the parts that exist on the gun get paint.
+   For a full material (chrome, gold, candy, metal flake, pearlescent, iridescent, anodized, rust, carbon...)
+   use Material Generator in the Finish panel: it adds base color, roughness, metal, pearlescent and height
+   layers at once, and the 3D tab previews gloss, metal and the pearlescent color shift.
 3. Pick the finish style and texture size (2048 is the usual choice) and press Export. You get TGA files
    that never overwrite earlier exports, plus a PNG contact sheet.
 4. Open CS2 -> Workshop Tools (install them from CS2's settings if needed) -> "Workshop item tools"
@@ -109,7 +112,8 @@ GUIDE = """How to get it into CS2
    (items/assets/paintkits/workshop under CS2's content folder). Copy your TGAs there and select them.
 6. For textures baked to the weapon's UVs (Custom Paint Job, Gunsmith): texture scale 1, offsets 0,
    rotation 0 and tick "ignore weapon size scale".
-7. Preview every wear level and seed in Workshop Tools (the wear view here is only approximate), then submit
+7. If the project uses a Pearlescent Mask, enter the same Pearlescent Scale as in the Finish panel.
+8. Preview every wear level and seed in Workshop Tools (the wear view here is only approximate), then submit
    through the Workshop from the item editor.
 Valve requires that you own the rights to your art: use original designs only - no copyrighted logos, brands or characters."""
 
@@ -1131,6 +1135,8 @@ def export(doc, folder, style=None, size=None, mesh=None, cache=None, settings=N
         settings = load_settings()
     islands = islands_mask(mesh, size, size) if mesh is not None else None
     maps, notes, flat = build_maps(doc, size, folder, mesh, cache, islands)
+    if float(doc.get("pearl_scale") or 0) > 0:
+        notes = list(notes) + [f"set Pearlescent Scale to {float(doc['pearl_scale']):g} in Workshop Tools"]
     st = settings
     out_dir = os.path.join(st["export_dir"], doc["name"]) if st.get("export_dir") else os.path.join(folder, "export")
     pattern = st.get("name_pattern") or SETTINGS_DEFAULTS["name_pattern"]
@@ -1179,9 +1185,34 @@ def prepare_mesh3d(mesh):
     return {"V": V, "F": F, "TV": tv, "VT": VT, "has_uv": has_uv, "normals": normals}
 
 
-def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
+def surface_maps(doc, size=256, folder=None, cache=None):
+    """HxWx3 float32 array (roughness, metal/material mask, pearlescent mask), 0..255, for the 3D material preview.
+    Defaults match an empty project: mid roughness, no metal, no pearl."""
+    if np is None:
+        return None
+    chans = [np.asarray(composite(doc, size, t, None, folder, cache), dtype=np.float32)
+             for t in ("roughness", "material", "pearl")]
+    return np.stack(chans, axis=2)
+
+
+def _hue_rotate(col, angle):
+    """Rotate the hue of Nx3 float colors by per-pixel `angle` radians (luma-preserving YIQ-style matrix)."""
+    c, s = np.cos(angle)[:, None], np.sin(angle)[:, None]
+    r, g, b = col[:, 0:1], col[:, 1:2], col[:, 2:3]
+    nr = (.299 + .701 * c + .168 * s) * r + (.587 - .587 * c + .330 * s) * g + (.114 - .114 * c - .497 * s) * b
+    ng = (.299 - .299 * c - .328 * s) * r + (.587 + .413 * c + .035 * s) * g + (.114 - .114 * c + .292 * s) * b
+    nb = (.299 - .300 * c + 1.25 * s) * r + (.587 - .588 * c - 1.05 * s) * g + (.114 + .886 * c - .203 * s) * b
+    return np.concatenate([nr, ng, nb], axis=1)
+
+
+def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=None, pearl_scale=0.0, cull=False):
     """Orthographic z-buffered render with a PIL RGB texture or reusable HxWx3 float RGB array and simple shading, fully
-    vectorized with numpy. Returns a PIL RGB image."""
+    vectorized with numpy. Returns a PIL RGB image.
+    With `maps` (surface_maps: roughness, metal, pearl) the preview also shows an approximate material: glossy
+    highlights from roughness, tinted metal reflections, and a view-angle hue shift scaled by `pearl_scale`
+    (CS2's pearlescent scale). An approximation for judging looks, not Workshop Tools' renderer.
+    `cull` skips triangles facing away (about half the work) for fast frames while orbiting; open meshes may
+    show small gaps then, so the settled frame renders both sides."""
     out = np.empty((h, w, 3), dtype=np.uint8)
     out[:] = bg
     if m3 is None:
@@ -1189,16 +1220,21 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
     cy, sy, cp, sp = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch)
     R = np.array([[cy, 0, sy], [sp * sy, cp, -sp * cy], [-cp * sy, sp, cp * cy]], dtype=np.float32)
     P = m3["V"] @ R.T
-    k = 0.92 * min(w, h) / 2
-    sx = P[:, 0] * k + w / 2
-    sy_ = -P[:, 1] * k + h / 2
+    # fit the model's projected outline to the frame (a side-on rifle uses the full width, not just the height)
+    lo, hi = P[:, :2].min(axis=0), P[:, :2].max(axis=0)
+    span = np.maximum(hi - lo, 1e-6)
+    k = 0.9 * min(w / span[0], h / span[1])
+    mid = (lo + hi) / 2
+    sx = (P[:, 0] - mid[0]) * k + w / 2
+    sy_ = -(P[:, 1] - mid[1]) * k + h / 2
     z = -P[:, 2]  # smaller = nearer
     F = m3["F"]
     x0, x1, x2 = sx[F[:, 0]], sx[F[:, 1]], sx[F[:, 2]]
     y0, y1, y2 = sy_[F[:, 0]], sy_[F[:, 1]], sy_[F[:, 2]]
     area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
     # Discard wholly off-screen faces before building their pixel bounding boxes.
-    visible = ((np.maximum(np.maximum(x0, x1), x2) >= 0) &
+    visible = ((area < 0 if cull else True) &
+               (np.maximum(np.maximum(x0, x1), x2) >= 0) &
                (np.minimum(np.minimum(x0, x1), x2) < w) &
                (np.maximum(np.maximum(y0, y1), y2) >= 0) &
                (np.minimum(np.minimum(y0, y1), y2) < h))
@@ -1247,7 +1283,8 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
     # shading from the face normal (two-sided)
     n = m3["normals"] @ R.T
     light = np.array([0.35, 0.55, 0.76], dtype=np.float32)
-    shade = (0.38 + 0.62 * np.abs(n @ light))[face][:, None]
+    ndl = np.abs(n @ light)
+    shade = (0.38 + 0.62 * ndl)[face][:, None]
     if isinstance(tex, np.ndarray):
         tex_a = tex
         if tex_a.ndim != 3 or tex_a.shape[2] != 3:
@@ -1265,7 +1302,31 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25)):
     col = tex_a[tvv, tu]
     col[~m3["has_uv"][face]] = 150.0
     flat = out.reshape(-1, 3)
-    flat[pix] = np.clip(col * shade, 0, 255).astype(np.uint8)
+    if maps is None:
+        flat[pix] = np.clip(col * shade, 0, 255).astype(np.uint8)
+        return Image.fromarray(out, "RGB")
+    mh, mw = maps.shape[:2]
+    mu = np.clip(((u % 1.0) * mw).astype(np.int64), 0, mw - 1)
+    mv = np.clip((((1.0 - v) % 1.0) * mh).astype(np.int64), 0, mh - 1)
+    surf = maps[mv, mu] / 255.0
+    rough, metal, pearl = surf[:, 0:1], surf[:, 1:2], surf[:, 2:3]
+    nf = n[face]
+    nf = nf * np.sign(nf[:, 2:3] + 1e-9)  # two-sided: face the viewer
+    ndv = np.clip(nf[:, 2:3], 0.0, 1.0)
+    if pearl_scale:
+        angle = (pearl[:, 0] * float(pearl_scale) * (1.0 - ndv[:, 0]) * 2.4).astype(np.float32)
+        col = np.where(pearl > 0.004, _hue_rotate(col, angle), col)
+    half = light + np.array([0.0, 0.0, 1.0], dtype=np.float32)
+    half /= np.linalg.norm(half)
+    ndh = np.clip(nf @ half, 0.0, 1.0)[:, None]
+    gloss = (1.0 - rough) ** 2
+    spec = ndh ** (4.0 + 160.0 * gloss) * (0.08 + 1.1 * gloss)
+    fres = 0.04 + 0.5 * (1.0 - ndv) ** 5 * gloss  # rim reflection on glossy paint
+    spec_col = (1.0 - metal) * 255.0 + metal * col  # metal tints its reflection with the base color
+    diffuse = col * shade * (1.0 - 0.8 * metal)
+    sky = np.clip(0.5 + 0.5 * nf[:, 1:2], 0.0, 1.0) ** 2  # fake studio environment: bright above, dark below
+    env = metal * col * (0.12 + gloss * (0.1 + 1.05 * sky))
+    flat[pix] = np.clip(diffuse + env + spec_col * (spec + fres), 0, 255).astype(np.uint8)
     return Image.fromarray(out, "RGB")
 
 
@@ -1280,6 +1341,9 @@ def _help():
             "- `/skin new <name> [1024|2048|4096]` - new project (2048 is the usual size)\n"
             "- `/skin camo <name> [seed]` - quick procedural camo starter (new project, or adds a camo layer)\n"
             "- `/skin list` - your projects\n"
+            "- `/skin material <name> <type> [seed]` - generate a full material (color, roughness, metal, "
+            "pearlescent, height) as layers. Types: chrome, polished-gold, brushed-metal, candy, metal-flake, "
+            "pearlescent, iridescent, anodized, gloss-paint, matte-paint, worn-rust, carbon-fiber\n"
             "- `/skin export <name> [style]` - versioned TGAs + contact sheet. Styles: " +
             ", ".join(f"`{k}`" for k in STYLES) + "\n"
             "- Open the window with `/skinstudio` (layers, UV overlay, wear slider, 3D preview, settings)\n\n" +
@@ -1330,6 +1394,24 @@ def run(name, args=""):
             prev = save_preview(doc, folder)
             return _r(f"{'Added a camo layer to' if exists else 'Created'} **{name_}** (seed {seed}).\n"
                       f"Folder: {folder}\nPreview: {prev}\nTry another look: `/skin camo {name_} {seed + 1}`")
+        if sub == "material":
+            from nova import finish_library
+            kinds = finish_library.GENERATOR
+            if len(parts) < 3 or parts[2].lower() not in kinds:
+                return _r("Usage: /skin material <name> <type> [seed]. Types: " + ", ".join(kinds))
+            name_, kind = safe_name(parts[1]), parts[2].lower()
+            seed = int(parts[3]) if len(parts) > 3 and parts[3].isdigit() else random.randint(1, 9999)
+            folder = project_dir(name_)
+            exists = os.path.isfile(os.path.join(folder, "project.json"))
+            doc, folder = load_project(folder) if exists else (new_doc(name_, 2048), folder)
+            os.makedirs(folder, exist_ok=True)
+            layers = finish_library.apply_generated(doc, folder, kind, seed=seed)
+            save_project(doc, folder)
+            prev = save_preview(doc, folder)
+            extra = f" Pearlescent scale {doc['pearl_scale']:g}: set the same in Workshop Tools." if doc.get("pearl_scale") else ""
+            return _r(f"{'Added' if exists else 'Created'} **{name_}** with {finish_library.GENERATOR_LABELS[kind]} "
+                      f"({len(layers)} layers, seed {seed}).{extra}\nFolder: {folder}\nPreview: {prev}\n"
+                      f"Fine-tune it in `/skins` (Material Generator in the Finish panel).")
         if sub == "export":
             if len(parts) < 2:
                 return _r("Usage: /skin export <name> [style]  (styles: " + ", ".join(STYLES) + ")")

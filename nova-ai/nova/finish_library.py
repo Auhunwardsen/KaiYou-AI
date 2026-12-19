@@ -160,3 +160,158 @@ def apply_preset(doc, folder, preset, *, seed=1):
         raise
     doc.setdefault("layers", [])[0:0] = layers
     return layers
+
+
+# ------------------------------------------------------------------ material generator
+# Each kind: label, default base/accent color, roughness (0 glossy..255 rough), metal mask (0..255),
+# pearlescent mask (0..255), suggested CS2 pearlescent scale, and the surface it draws.
+GENERATOR = {
+    "chrome":        ("Chrome",              "#c9ced6", "#6f7c8c", 12, 255, 0, 0.0, "chrome"),
+    "polished-gold": ("Polished Gold",       "#d4a63c", "#7a5414", 38, 255, 0, 0.0, "chrome"),
+    "brushed-metal": ("Brushed Metal",       "#8d96a0", "#3e454e", 95, 255, 0, 0.0, "brushed"),
+    "candy":         ("Candy Metallic",      "#b3122e", "#ff5a6e", 34, 255, 70, 0.6, "flake"),
+    "metal-flake":   ("Metal Flake",         "#1f4fb4", "#9cc4ff", 58, 200, 90, 0.8, "flake"),
+    "pearlescent":   ("Pearlescent Paint",   "#e9e4ea", "#7fd6ff", 52, 0, 255, 2.5, "smooth"),
+    "iridescent":    ("Iridescent / Oil Slick", "#3a2a7a", "#25c7a8", 38, 255, 255, 4.0, "oil"),
+    "anodized":      ("Anodized",            "#1fa3c9", "#0c4a66", 76, 255, 40, 0.5, "mottle"),
+    "gloss-paint":   ("Gloss Paint",         "#d9661c", "#ffffff", 28, 0, 0, 0.0, "smooth"),
+    "matte-paint":   ("Matte Paint",         "#3d4a35", "#20271b", 215, 0, 0, 0.0, "smooth"),
+    "worn-rust":     ("Worn Rust",           "#7a3f1d", "#c27a3a", 205, 90, 0, 0.0, "rust"),
+    "carbon-fiber":  ("Carbon Fiber",        "#1a1e24", "#3a4554", 70, 0, 0, 0.0, "carbon"),
+}
+GENERATOR_LABELS = {key: v[0] for key, v in GENERATOR.items()}
+
+
+def generator_defaults(kind):
+    label, base, accent, rough, metal, pearl, pscale, _surface = GENERATOR[kind]
+    return {"base": base, "accent": accent, "roughness": rough, "metal": metal, "pearl": pearl,
+            "pearl_scale": pscale, "flake": 0.35, "scale": 1.0, "seed": 1}
+
+
+def _shade(rgb, k):
+    return tuple(max(0, min(255, round(c * k))) for c in rgb)
+
+
+def _hex(rgb):
+    return skins.rgb_hex(rgb)
+
+
+def _hue_cycle(base, accent, n=6):
+    """Colors from base to accent and around the hue wheel (oil-slick bands)."""
+    import colorsys
+    h1, l1, s1 = colorsys.rgb_to_hls(*(c / 255 for c in skins.hex_rgb(base)))
+    h2, _l2, _s2 = colorsys.rgb_to_hls(*(c / 255 for c in skins.hex_rgb(accent)))
+    span = ((h2 - h1) % 1.0) or 0.5
+    out = []
+    for i in range(n):
+        h = (h1 + span * 1.6 * i / (n - 1)) % 1.0
+        r, g, b = colorsys.hls_to_rgb(h, max(.25, min(.62, l1 + .1)), max(.55, s1))
+        out.append(_hex((round(r * 255), round(g * 255), round(b * 255))))
+    return out
+
+
+def generate_material(kind, size, base=None, accent=None, roughness=None, metal=None, pearl=None,
+                      pearl_scale=None, flake=0.35, scale=1.0, seed=1):
+    """Original procedural material: {"color": RGB, "roughness": L, "material": L, "pearl": L, "height": L|None,
+    "pearl_scale": float}. Everything is generated here; nothing is copied from a game."""
+    if kind not in GENERATOR:
+        raise ValueError(f"Unknown material: {kind}")
+    if not 16 <= int(size) <= max(skins.SIZES):
+        raise ValueError("Material size is outside the supported range")
+    skins._need_pil()
+    d = generator_defaults(kind)
+    surface = GENERATOR[kind][7]
+    base = base or d["base"]
+    accent = accent or d["accent"]
+    rough = int(d["roughness"] if roughness is None else roughness)
+    met = int(d["metal"] if metal is None else metal)
+    prl = int(d["pearl"] if pearl is None else pearl)
+    pscale = float(d["pearl_scale"] if pearl_scale is None else pearl_scale)
+    size, seed = int(size), int(seed)
+    scale = max(0.25, min(4.0, float(scale)))
+    rng = random.Random(seed * 1009 + len(kind))
+    b, a = skins.hex_rgb(base), skins.hex_rgb(accent)
+    Image, Chops = skins.Image, skins.ImageChops
+    cells = max(2, round(4 * scale))
+    field = skins._noise(size, size, seed, cells, octaves=4)
+    height = None
+    rough_img = Image.new("L", (size, size), rough)
+    if surface == "chrome":  # fake environment: sky/ground bands with soft noise, base-tinted
+        grad = Image.linear_gradient("L").resize((size, size)).point(
+            lambda v: round(255 * (0.5 + 0.5 * math.sin(v / 255 * math.pi * 3.0))))
+        mix = Image.blend(grad, field, 0.3)
+        color = _color_ramp(mix, (_hex(_shade(a, .45)), _hex(_shade(b, .8)), _hex(b), _hex(_shade(b, 1.18)),
+                                  "#ffffff"))
+    elif surface == "brushed":
+        strip = Image.frombytes("L", (48, size), rng.randbytes(48 * size))
+        strip = strip.resize((size * 2, size), Image.BICUBIC).crop((0, 0, size, size))
+        mix = Image.blend(field, strip, 0.65)
+        color = _color_ramp(mix, (_hex(a), _hex(b), _hex(_shade(b, 1.2))))
+        height = strip.point(lambda v: 128 + (v - 128) // 6)
+        rough_img = strip.point(lambda v: max(0, min(255, rough + (v - 128) // 5)))
+    elif surface == "oil":
+        bands = field.point(lambda v: round(255 * (0.5 + 0.5 * math.sin(v / 255 * math.tau * 3.0))))
+        color = _color_ramp(bands, _hue_cycle(base, accent))
+    elif surface == "mottle":
+        soft = skins._noise(size, size, seed + 3, max(2, cells // 2), octaves=2)
+        color = _color_ramp(Image.blend(field, soft, 0.6), (_hex(_shade(b, .7)), _hex(b), _hex(_shade(b, 1.15))))
+    elif surface == "rust":
+        color = _color_ramp(field, ("#2a1a12", _hex(_shade(b, .8)), _hex(b), _hex(a), "#d9a06a"))
+        height = field.point(lambda v: 128 + (v - 128) // 3)
+        rough_img = field.point(lambda v: max(0, min(255, rough - 40 + v // 5)))
+    elif surface == "carbon":
+        color = skins.render_pattern("carbon", size, size, seed, scale=0.78 * scale,
+                                     colors=[base, accent]).convert("RGB")
+        height = color.convert("L").point(lambda v: 128 + (v - 60) // 3)
+    else:  # smooth paint
+        color = _color_ramp(field, (_hex(_shade(b, .9)), _hex(b), _hex(_shade(b, 1.06))))
+    if surface == "flake" or (surface == "smooth" and prl):
+        color = _color_ramp(field, (_hex(_shade(b, .55)), _hex(b), _hex(_shade(b, 1.12))))
+        amount = max(0.0, min(1.0, float(flake)))
+        if amount > 0:
+            dots = Image.frombytes("L", (size, size), rng.randbytes(size * size))
+            cut = 255 - round(4 + 30 * amount)
+            sparkle = dots.point(lambda v: 255 if v >= cut else 0).filter(skins.ImageFilter.MaxFilter(3)
+                                                                          if size >= 1024 else skins.ImageFilter.BLUR)
+            color = Image.composite(Image.new("RGB", (size, size), _shade(a, 1.0)), color,
+                                    sparkle.point(lambda v: round(v * (0.35 + 0.5 * amount))))
+            rough_img = Chops.subtract(rough_img, sparkle.point(lambda v: v // 6))
+            height = sparkle.point(lambda v: 128 + v // 10)
+    color = _grain(color, rng, 3)
+    pearl_img = Image.new("L", (size, size), prl)
+    if surface == "oil" and prl:
+        pearl_img = field.point(lambda v: round(prl * (0.6 + 0.4 * v / 255)))
+    return {"color": color, "roughness": rough_img, "material": Image.new("L", (size, size), met),
+            "pearl": pearl_img, "height": height, "pearl_scale": pscale, "label": GENERATOR[kind][0]}
+
+
+def apply_generated(doc, folder, kind, **params):
+    """Add a generated material as a group of layers (color, roughness, metal mask, pearlescent mask, height) on top
+    of the stack. Uniform maps become solid layers; varying ones are saved as PNG layers. Returns the layers."""
+    mat = generate_material(kind, int(doc.get("size", 2048)), **params)
+    label = mat["label"]
+    layers = []
+    for target, key in (("color", "color"), ("roughness", "roughness"), ("material", "material"),
+                        ("pearl", "pearl"), ("height", "height")):
+        img = mat[key]
+        if img is None:
+            continue
+        name = label if target == "color" else f"{label} · {skins.TARGETS[target].split(' (')[0]}"
+        lo, hi = img.convert("L").getextrema() if target != "color" else (0, 1)
+        if target != "color" and lo == hi:
+            if target in ("pearl", "material") and lo == 0:
+                continue  # nothing to add: an all-black mask is the default
+            layers.append(skins.new_layer("solid", name=name, target=target,
+                                          params={"color": skins.rgb_hex((lo, lo, lo))}))
+            continue
+        layer_id = "L" + uuid4().hex
+        relative = f"layers/{layer_id}.png"
+        path = Path(folder) / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as output:
+            img.save(output, format="PNG", compress_level=4)
+        layers.append(skins.new_layer("image", name=name, id=layer_id, target=target, params={"path": relative}))
+    if mat["pearl_scale"]:
+        doc["pearl_scale"] = mat["pearl_scale"]
+    doc.setdefault("layers", [])[0:0] = layers
+    return layers

@@ -568,3 +568,48 @@ if __name__ == "__main__":
     ok = run_window_test(shots=True)
     print("Skin Studio window test passed" if ok else "FAILED")
     print("screens:", sorted(f for f in os.listdir(SHOTS) if f.startswith("skinstudio")))
+
+
+def test_material_generator_kinds_and_layers(tmp_path):
+    from nova import skins
+    from nova import finish_library as fl
+    for kind in fl.GENERATOR:
+        m = fl.generate_material(kind, 64, seed=2)
+        assert m["color"].size == (64, 64) and m["roughness"].mode == "L"
+    pearl = fl.generate_material("pearlescent", 64)
+    assert pearl["pearl"].getextrema() == (255, 255) and pearl["pearl_scale"] > 0
+    chrome = fl.generate_material("chrome", 64)
+    assert chrome["material"].getextrema() == (255, 255) and chrome["roughness"].getextrema()[1] < 40
+    doc = skins.new_doc("gen", 1024)
+    layers = fl.apply_generated(doc, str(tmp_path), "iridescent", seed=5)
+    targets = {l["target"] for l in layers}
+    assert {"color", "roughness", "material", "pearl"} <= targets and doc["pearl_scale"] > 0
+    assert skins.has_target(doc, "pearl")
+    res = skins.run("skin", "material")
+    assert "Usage" in res["text"] and "chrome" in res["text"]
+
+
+def test_render_3d_material_shading(tmp_path):
+    from nova import skins
+    import pytest
+    if skins.np is None:
+        pytest.skip("numpy not installed")
+    np = skins.np
+    from PIL import Image
+    m3 = skins.prepare_mesh3d(skins.parse_obj(write_obj(str(tmp_path))))
+    tex = np.full((32, 32, 3), 120.0, dtype=np.float32)
+    plain = skins.render_3d(m3, tex, 0.0, 0.0, 120, 90)
+    matte = np.stack([np.full((16, 16), v, dtype=np.float32) for v in (255, 0, 0)], axis=2)
+    glossy_metal = np.stack([np.full((16, 16), v, dtype=np.float32) for v in (0, 255, 0)], axis=2)
+    a = np.asarray(skins.render_3d(m3, tex, 0.0, 0.0, 120, 90, maps=matte), dtype=np.int32)
+    b = np.asarray(skins.render_3d(m3, tex, 0.0, 0.0, 120, 90, maps=glossy_metal), dtype=np.int32)
+    assert a.shape == b.shape == np.asarray(plain).shape
+    assert (a != b).any()  # the material changes the look
+    tint = np.stack([np.full((16, 16), v, dtype=np.float32) for v in (40, 0, 255)], axis=2)
+    colored = np.zeros((32, 32, 3), dtype=np.float32)
+    colored[..., 0] = 200.0
+    p0 = np.asarray(skins.render_3d(m3, colored, 0.5, 0.4, 120, 90, maps=tint, pearl_scale=0.0))
+    p1 = np.asarray(skins.render_3d(m3, colored, 0.5, 0.4, 120, 90, maps=tint, pearl_scale=6.0))
+    assert (p0 != p1).any()  # pearlescent scale shifts hue with the view angle
+    maps = skins.surface_maps(skins.new_doc("m", 1024), 32)
+    assert maps.shape == (32, 32, 3) and float(maps[0, 0, 0]) == 128.0
