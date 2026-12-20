@@ -190,7 +190,27 @@ class PlanRunner:
         self._paused = threading.Event()
 
     # -- control ---------------------------------------------------------
-    def submit(self, plan):
+    def research(self, plan, topics=None):
+        """Look the plan's technique up before it runs, and keep it in the shared store.
+
+        Best-effort: offline or a busy PC simply means the plan runs without a reference, never that it fails.
+        Returns the number of topics that were found.
+        """
+        try:
+            from . import references
+        except Exception:
+            return 0
+        wanted = list(topics or [plan.title])[:6]
+        found = 0
+        for topic in wanted:
+            try:
+                if references.lookup(topic, store=self.store) is not None:
+                    found += 1
+            except Exception:
+                continue
+        return found
+
+    def submit(self, plan, research=True):
         with self._lock:
             if self._stop:
                 raise ValueError("the plan runner was shut down")
@@ -199,6 +219,11 @@ class PlanRunner:
             self._plans[plan.plan_id] = plan
             self._order.append(plan.plan_id)
             self._ensure_thread()
+        if research:
+            try:
+                self.research(plan)
+            except Exception:
+                pass
         return plan.plan_id
 
     def _ensure_thread(self):

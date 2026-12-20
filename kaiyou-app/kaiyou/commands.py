@@ -1072,6 +1072,34 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("ref", "/ref <topic> | facts <topic> | sources [add <https url>]",
+         "Look a technique up (PBR, Unreal materials, ...) and keep the source in the shared store",
+         "Knowledge")
+def cmd_ref(args, ctx):
+    """References: research before acting. Polite (idle PC only), bounded, and cached in the shared store."""
+    from . import references as R
+    text = (args or "").strip()
+    if not text:
+        yield "**/ref**: give a topic, e.g. `/ref physically based rendering`."
+        return
+    action = text.split()[0].lower()
+    if action == "sources":
+        rest = text.split(None, 1)[1].strip() if len(text.split()) > 1 else ""
+        if rest.lower().startswith("add "):
+            ok, msg = R.remember_source(rest[4:].strip())
+            yield f"**/ref sources**: {msg}."
+            return
+        rows = R.sources()
+        yield ("Reference sources: " + ", ".join(rows)) if rows else "No extra reference sources yet."
+        return
+    if action == "facts":
+        topic = text[5:].strip()
+        rows = R.facts(topic)
+        yield "\n".join(f"- {row}" for row in rows) if rows else f"Nothing stored about {topic!r} yet. Try `/ref {topic}`."
+        return
+    yield R.brief([text])
+
+
 @command("plan", "/plan <title> | <tool>:<op> [out=path] ... | status [id] | pause|resume|stop <id>",
          "Run heavy creative work step by step, only when the machine has room (governed plan)", "Create")
 def cmd_plan(args, ctx):

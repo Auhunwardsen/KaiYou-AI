@@ -402,6 +402,16 @@ def run(tool, op, script=None, out=None, extra=None, timeout=DEFAULT_TIMEOUT, st
     return result
 
 
+def reference_for(topic, store=None, fetch=None):
+    """The reference note a run can lean on: the stored sentence(s) about the technique, or ""."""
+    try:
+        from . import references
+        rows = references.facts(topic, store=store, limit=3)
+        return " ".join(rows)
+    except Exception:
+        return ""
+
+
 def _record(result, store=None, author="agent"):
     """Write the run into the shared store so the next run can see what was tried."""
     try:
