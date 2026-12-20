@@ -45,6 +45,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | `dev/` | Development tools. Not part of the app |
 | `project-board/` | Live progress board and its data |
 | `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
+| `nova-ai/` | Leftover from the old name: `nova/appmenu.py` and its test, merged from `work-menu`. Not part of the app. Move or delete in T-11 |
 | `Samples/`, `Screenshots/` | Example files and pictures |
 
 Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs) and the user's
@@ -55,8 +56,24 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 | Branch | Meaning |
 | --- | --- |
 | `main` | What users get. `/update` reads it |
-| `development` | Finished work that passed the tests |
+| `development` | Finished work that passed the tests. The active 1.6 line; can be ahead of `main` |
 | `work-*` | One piece of unfinished work each. See ROADMAP.md for what is in them |
+| `work-ledger` | Task ledger and structure edits (T-10, T-11) |
+
+## Working copies (worktrees)
+
+One repository, several folders. `git worktree list` shows them all; they share one `.git`, so a commit
+in any folder is visible to the others.
+
+| Folder | Branch |
+| --- | --- |
+| `KaiYou-AI/` | Canonical checkout. Use this one; keep it on `development` |
+| `work/main/` | `main` or a ledger branch |
+| `work/<name>/` | The matching `work-<name>` branch |
+| `KaiYou-next/` | `work-links` (explorer, media-to-text, readers). Merge, then retire |
+
+A folder named `KaiYou-next` is not a newer app. It is the same repository on another branch. Check the
+branch with `git branch --show-current` before editing.
 
 ## Adding a feature
 

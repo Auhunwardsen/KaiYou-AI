@@ -9,6 +9,7 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 | How do the AI, its learning and its agents fit together? | [AI.md](AI.md) |
 | What was asked for, and is it done? | [FEATURES.md](FEATURES.md) |
 | What gets built next, in what order? | [ROADMAP.md](ROADMAP.md) |
+| Research and performance ideas (v5, reference only, not a task list) | [reference/MASTER_PLAN_V5.docx](reference/MASTER_PLAN_V5.docx) |
 | What ideas are waiting, parked or declined? | [IDEAS.md](IDEAS.md) |
 | Small open work items | [../TODO.md](../TODO.md) |
 | Task state and evidence for coding agents | [../dev/task_ledger.json](../dev/task_ledger.json) |
