@@ -122,6 +122,43 @@ and keeps the winner; a **Studio tab** in the hub that shows the installed tools
 library; and a **shared capability probe** at startup (encoders, GPU, disk, model size) that `/help` and the model
 can consult.
 
+### Imaginary hardware: a slice, not the machine
+
+The newest answer to "how does a heavy job run extremely well without loading the PC" is not a throttle. It is
+a **contract**, and it has three parts (`kaiyou/hardware_layer.py`, `/hw`):
+
+- **A Device is imaginary** - a set of numbers: cores, RAM, VRAM, seconds, a named GPU. It is what a job may
+  *see* of the machine, and it is a ceiling, not a claim.
+- **A Lease rents it from the real machine.** The governor is asked first (owner busy? RAM free? on battery?),
+  `vramwatch` reports the real free VRAM, and only then is the slice handed out. A lease is `held`, `released`,
+  `deferred` or `refused` - a refused lease names the number that is missing (`RAM 6144 MB > 2048 MB free`).
+  **No lease, no launch.**
+- **The Router picks where the work runs**, cheapest first: `local-now` -> `local-deferred` (an idle window) ->
+  `remote` (a machine the owner named) -> `refused`. It never invents capacity: a slice the real pools cannot
+  back is refused, not faked.
+
+The slice becomes real arguments (`apply_limits`): `--threads N`, `-noaudio`, `-nullrhi`, `--factory-startup`,
+plus a thread-capped environment (`OMP_NUM_THREADS`, `KAIYOU_SLICE_CORES`), so the OS scheduler enforces the
+slice instead of trusting the tool to be polite. Free cores and free VRAM stay free for the owner.
+
+### The compute fabric: the algorithm that makes it cheap
+
+`kaiyou/compute_fabric.py` (`/fabric`) is the algorithm on top of the lease. Four moves:
+
+1. **Split** a job into *atoms* that can be done in any order and any number at a time: a tile of a picture, a
+   frame range, a material variant. Atoms are counted, not guessed, and a job is never split past the point
+   where splitting would change the result.
+2. **Price** each atom (seconds, RAM, VRAM). The price is measured the first time and *remembered*, so a job is
+   never priced twice.
+3. **Place** each atom on the cheapest tier that can hold it, cheapest atom first, so a small slice is filled
+   before anything touches a bigger one. An atom no tier can hold is `refused` with its number.
+4. **Run one slice per atom** and give it back: the machine never holds the whole job.
+
+What that buys: **bounded peak load** (the largest atom, not the sum - a 16 GB job runs as 32 atoms in 4 GB
+slices), **pause/stop/resume for free** (atoms are independent), and **reuse instead of recompute** (a done atom
+is skipped). What it cannot do: it cannot invent compute. A slice larger than the real pool is refused, never
+pretended - that is the line that keeps the whole idea honest.
+
 ### What would make it more universal (not committed)
 
 - One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).

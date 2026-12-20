@@ -358,8 +358,14 @@ def preflight(tool, op):
     return problems
 
 
-def run(tool, op, script=None, out=None, extra=None, timeout=DEFAULT_TIMEOUT, store=None, author="agent"):
-    """Run one operation of one tool, headless, with a timeout. Returns a Run; never raises for tool failure."""
+def run(tool, op, script=None, out=None, extra=None, timeout=DEFAULT_TIMEOUT, store=None, author="agent",
+        device=None):
+    """Run one operation of one tool, headless, with a timeout. Returns a Run; never raises for tool failure.
+
+    `device` is an imaginary-hardware slice (`hardware_layer.Device`). When it is given the command line is
+    limited to it (`--threads N`, `-noaudio`, `-nullrhi`) and the child sees a thread-capped environment, so the
+    slice is enforced instead of hoped for. Without it the run is unchanged.
+    """
     started = time.time()
     result = Run(tool=tool, op=op, out=str(out or ""))
     problems = preflight(tool, op)
@@ -385,8 +391,18 @@ def run(tool, op, script=None, out=None, extra=None, timeout=DEFAULT_TIMEOUT, st
             f.write(body)
         result.script = script_path
     argv = _argv_for(tool, op, info.path, script_path, out=out, extra=extra or {})
+    env = None
+    if device is not None:
+        try:
+            from . import hardware_layer as HL
+            argv = HL.apply_limits(argv, device, tool=tool, op=op)
+            env = dict(os.environ, **HL.env_for(device, tool=tool))
+            if device.seconds:
+                timeout = min(timeout, float(device.seconds))
+        except Exception:
+            env = None
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout,
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=env,
                               creationflags=NO_WINDOW if IS_WIN else 0)
         result.exit_code = done.returncode
         result.output = ((done.stdout or "") + ("\n" + done.stderr if done.stderr else ""))[-MAX_OUTPUT:]

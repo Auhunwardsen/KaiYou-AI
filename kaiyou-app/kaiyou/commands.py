@@ -1072,6 +1072,110 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("fabric", "/fabric plan <label> atoms=<n> [ram=<mb>] [vram=<mb>] [seconds=<s>] | status",
+         "The compute fabric: split a job into atoms, price them, place each on the cheapest tier, run one slice at a time",
+         "Create")
+def cmd_fabric(args, ctx):
+    """The compute fabric: the expensive part is never done on the machine the owner is using."""
+    from . import compute_fabric as F
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "status"
+    if head == "status":
+        rows = F.recent(store=getattr(ctx, "store", None), limit=3)
+        if not rows:
+            yield "**/fabric**: no job has been split yet."
+            return
+        for row in rows:
+            value = row.get("value")
+            try:
+                data = json.loads(value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else value)
+            except Exception:
+                continue
+            peak = data.get("peak") or {}
+            total = data.get("total") or {}
+            yield (f"- {total.get('atoms', '?')} atoms · peak {peak.get('ram_mb', '?')} MB RAM, "
+                   f"{peak.get('vram_mb', '?')} MB VRAM, {peak.get('seconds', '?')}s")
+        return
+    if head == "plan":
+        label = words[1] if len(words) > 1 else "work"
+        nums = {}
+        for token in words[2:]:
+            key, _, value = token.partition("=")
+            try:
+                nums[key] = int(float(value))
+            except Exception:
+                continue
+        atoms = max(1, nums.get("atoms", 1))
+        work = {"label": label, "seconds": nums.get("seconds", 30 * atoms),
+                "ram_mb": nums.get("ram", F.DEFAULT_ATOM_RAM_MB),
+                "vram_mb": nums.get("vram", 0)}
+        try:
+            fab = F.Fabric(store=getattr(ctx, "store", None))
+            fab.plan(work, atoms=atoms)
+        except Exception as exc:
+            yield f"**/fabric**: {type(exc).__name__}: {exc}"
+            return
+        yield fab.describe()
+        yield F.describe(fab.plan_)
+        return
+    yield "**/fabric**: `/fabric plan <label> atoms=<n> [ram=] [vram=] [seconds=]` splits a job; `/fabric status` shows the last."
+
+
+@command("hw", "/hw status | lease <cores> [ram=<mb>] [vram=<mb>] [seconds=<s>] | routes",
+         "Imaginary hardware: what the real machine can back now, rent a slice, and what the router decided",
+         "Create")
+def cmd_hw(args, ctx):
+    """The imaginary hardware layer: a described slice, leased from the real machine, never faked."""
+    from . import hardware_layer as HL
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "status"
+    if head == "routes":
+        rows = HL.recent_routes(store=getattr(ctx, "store", None), limit=8)
+        if not rows:
+            yield "**/hw routes**: no slice has been leased yet."
+            return
+        for row in rows:
+            dev = row.get("device") or {}
+            yield (f"- {row.get('status')} · {row.get('route')} · {dev.get('cores', '?')} cores, "
+                   f"{dev.get('ram_mb', '?')} MB RAM" + (f" · {row.get('reason')}" if row.get("reason") else ""))
+        return
+    if head == "lease":
+        nums = {}
+        rest = words[1:]
+        cores = None
+        for token in rest:
+            if "=" in token:
+                key, _, value = token.partition("=")
+                try:
+                    nums[key] = int(float(value))
+                except Exception:
+                    continue
+            elif cores is None:
+                try:
+                    cores = int(float(token))
+                except Exception:
+                    continue
+        if cores is None:
+            yield "**/hw lease**: give the cores, e.g. `/hw lease 4 ram=6144 vram=4096 seconds=1800`."
+            return
+        device = HL.Device(cores=cores, ram_mb=nums.get("ram", HL.DEFAULT_RAM_MB),
+                           vram_mb=nums.get("vram", 0), seconds=nums.get("seconds", HL.DEFAULT_SECONDS))
+        lease_ = HL.lease(device, store=getattr(ctx, "store", None), author="chat")
+        yield HL.describe(lease_)
+        if lease_.held:
+            yield "The slice is held; a tool launched with it stays inside those numbers."
+        return
+    info = HL.probe()
+    biggest = info["biggest"]
+    yield ("**imaginary hardware** — biggest slice this machine can back right now: "
+           f"{biggest['cores']} cores, {biggest['ram_mb']} MB RAM, {biggest['vram_mb']} MB VRAM, "
+           f"{biggest['seconds']}s" + (" · the owner is busy" if info["busy"] else "")
+           + (" · on battery" if info["on_battery"] else ""))
+    yield "`/hw lease <cores> [ram=] [vram=] [seconds=]` rents a slice; `/hw routes` shows the last decisions."
+
+
 @command("quantum", "/quantum <param>=<v1>,<v2>,... | show",
          "Hold every candidate at once, let the evidence interfere, measure one (a superposition of options)",
          "Create")

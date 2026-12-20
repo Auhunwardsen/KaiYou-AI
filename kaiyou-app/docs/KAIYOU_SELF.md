@@ -147,3 +147,13 @@ Six pieces in a loop, each with its own tests:
 
 What is still open: an experiment step that varies a proven recipe and keeps the winner; a Studio tab in the hub;
 and a capability probe at startup.
+
+## How I keep a heavy job off the machine you are using
+
+I do not run a heavy job on the whole computer. I **draw an imaginary device** - a few cores, some RAM, some
+VRAM, a time limit - and rent that slice from the real machine only when the governor and the VRAM watcher say
+it is free. If the machine cannot back the slice, the answer is "refused" with the number that is missing; I
+never pretend capacity I do not have. Then I cut the job into **atoms** (a tile, a frame range, a variant),
+price each one, place each on the cheapest tier that can hold it, and run **one slice per atom**, giving it back
+afterwards. So the machine never holds more than one atom at a time, and every atom that already ran is skipped
+next time instead of being done again.

@@ -112,11 +112,13 @@ class Step:
     seconds: float = 0.0
     note: str = ""
     grid: dict = field(default_factory=dict)   # {param: [values]} -> the step is chosen by measurement
+    device: object = None                      # hardware_layer.Device: the slice this step may use
 
     def as_dict(self):
         return {"tool": self.tool, "op": self.op, "out": self.out, "status": self.status,
                 "seconds": round(self.seconds, 2), "note": self.note,
-                "grid": self.grid or {}, "chosen": self.extra or {}}
+                "grid": self.grid or {}, "chosen": self.extra or {},
+                "device": self.device.as_dict() if self.device is not None else {}}
 
 
 @dataclass
@@ -340,6 +342,12 @@ class PlanRunner:
             plan.note = f"waiting: {reason}"
             time.sleep(max(0.1, self.cooldown))
             return
+        if getattr(step, "device", None) is not None:
+            lease_ = self._lease_step(step)
+            if lease_ is not None and not lease_.held:
+                plan.note = f"waiting: {lease_.reason or 'no slice for this step'}"
+                time.sleep(max(0.1, self.cooldown))
+                return
         self._run(plan, step)
 
     def _collapse(self, step):
@@ -366,6 +374,21 @@ class PlanRunner:
         source = getattr(self, "rng", None)
         return source() if callable(source) else source
 
+    def _lease_step(self, step):
+        """Rent the step's slice before it runs. Returns the Lease (or None when the step names no device)."""
+        if getattr(step, "device", None) is None:
+            return None
+        try:
+            from . import hardware_layer as HL
+            lease_ = HL.lease(step.device, store=self.store, author="plan")
+            if lease_ is not None and lease_.held:
+                return lease_
+            if lease_ is not None:
+                step.note = f"waiting: {lease_.reason}"[:200]
+            return lease_
+        except Exception:
+            return None
+
     def _run(self, plan, step):
         with self._lock:
             step.status = "running"
@@ -382,13 +405,20 @@ class PlanRunner:
             else:
                 from . import studio_bridge as SB
                 result = SB.run(step.tool, step.op, script=SB.script_for(step.tool, step.op), out=step.out or None,
-                                extra=dict(step.extra or {}), timeout=step.timeout, store=self.store)
+                                extra=dict(step.extra or {}), timeout=step.timeout, store=self.store,
+                                device=step.device)
             step.status = "done" if getattr(result, "ok", False) else "failed"
             step.note = "" if getattr(result, "ok", False) else str(getattr(result, "error", "") or "")[:200]
         except Exception as exc:
             step.status = "failed"
             step.note = f"{type(exc).__name__}: {exc}"[:200]
         step.seconds = time.time() - started
+        if getattr(step, "device", None) is not None:
+            try:
+                from . import hardware_layer as HL
+                HL.release(getattr(step, "_lease", None) or HL.Lease(step.device, status="held"), store=self.store)
+            except Exception:
+                pass
         if step.status == "failed" and step.note:
             with self._lock:
                 plan.note = f"step failed: {step.note}"
