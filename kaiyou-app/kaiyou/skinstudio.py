@@ -362,12 +362,15 @@ class _PreviewClient:
         if self.client is None:
             return self.local.render(req)
         scene = req.get("scene")
+        # Preview frames are tiny (a few ms to render); poll the pipe fast so a drag does not wait a 200 ms
+        # tick per frame (the default poll used by long generation jobs).
+        fast_poll = 0.002
         if scene and self.scene and all(a is b for a, b in zip(scene, self.scene)):
-            result = self.client.request("skin_preview", dict(req, scene=None))
+            result = self.client.request("skin_preview", dict(req, scene=None), poll=fast_poll)
             if result is not None:
                 return result
         self.scene = None
-        result = self.client.request("skin_preview", req)
+        result = self.client.request("skin_preview", req, poll=fast_poll)
         self.scene = scene
         return result
 

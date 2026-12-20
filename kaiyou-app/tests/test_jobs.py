@@ -409,3 +409,19 @@ def test_now_flag_skips_the_polite_gate(home, monkeypatch):
     assert "ok\n" in list(create.run("image", "a fox --now"))
     out = list(create.run("image", "a fox"))
     assert "ok\n" not in out and any("stayed busy" in s for s in out)
+
+
+def test_real_job_leases_a_hardware_layer_slice(home):
+    """The imaginary-hardware layer is attached to real jobs: a run job leases a slice, records the route in the
+    shared store, and gives the slice back when it finishes."""
+    from kaiyou import hardware_layer, hexstore
+    q = make_queue(home)
+    r = Runner(q)
+    r.start("A")
+    r.join()
+    assert q.get(1).state == "done"
+    routes = hardware_layer.recent_routes(store=hexstore.shared_store(), limit=8)
+    statuses = [row.get("status") for row in routes]
+    assert "held" in statuses and "released" in statuses, routes
+    assert any(row.get("device", {}).get("cores", 0) >= 1 for row in routes)
+    assert "slice:" in (q.get(1).note or "")

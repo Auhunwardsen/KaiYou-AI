@@ -101,6 +101,7 @@ class WorkerClient:
         self.last_activity = 0.0
         self._ids = itertools.count(1)
         self._lock = threading.RLock()
+        self.env_extra = {}        # extra environment (e.g. slice thread caps) for the worker process
         self._log = os.path.join(config.home(), "data", "genworker.log")
 
     # -- process life -------------------------------------------------
@@ -114,6 +115,8 @@ class WorkerClient:
         env["KAIYOU_GENWORKER_KEY"] = key.hex()
         env["KAIYOU_GENWORKER_IDLE"] = str(float(self.idle_minutes))
         env["PYTHONUNBUFFERED"] = "1"
+        for k, v in (self.env_extra or {}).items():
+            env[str(k)] = str(v)
         return env
 
     def _tail(self, n=3):
