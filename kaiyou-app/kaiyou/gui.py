@@ -817,6 +817,8 @@ class KaiYouWindow:
                 gui.get("right_panel_w"), None, UI_SCALE, int(56 * UI_SCALE), lo=180, hi=420)
         self.right_panel_on = bool(gui.get("right_panel", False))
         self._right_auto_hidden = False
+        self._narrow = False
+        self._wbucket = None
         if not self.hosted:
             geo = gui.get("geometry") or "1100x750"
             try:  # a saved position on a monitor that is gone (or off the edge) is pulled back onto a screen
@@ -1792,24 +1794,6 @@ class KaiYouWindow:
         else:
             self.right_panel.grid_remove()
             self.right_panel_splitter.grid_remove()
-
-    def _sync_right_panel_visibility(self, window_w=None):
-        if not self.right_panel_on:
-            return
-        if window_w is None:
-            window_w = self.root.winfo_width()
-        visible = self.right_panel.winfo_ismapped()
-        minimum = self._right_panel_min_width()
-        if visible and window_w < minimum:
-            self.right_panel.grid_remove()
-            self.right_panel_splitter.grid_remove()
-            self._right_auto_hidden = True
-        elif self._right_auto_hidden and window_w >= minimum + 40:
-            self.right_panel.grid()
-            self.right_panel_splitter.grid()
-            self._right_auto_hidden = False
-        if self.right_panel.winfo_ismapped():
-            self._apply_right_panel_width()
 
     def _on_root_resize(self, e):
         if e.widget is not self.root:

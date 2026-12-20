@@ -13,11 +13,10 @@ import re
 import threading
 import time
 import unicodedata
-import zipfile
 from array import array
 from collections import OrderedDict, deque
 
-from . import agent_tools, preferences
+from . import agent_tools, preferences, readers
 from .llm import Cancelled, OllamaError, ToolCalls
 from .store import jaccard, tokens, trust_level, trust_rank
 
@@ -36,7 +35,8 @@ KEYWORD_MIN_MATCH = 0.3   # share of a question's informative words a stored fac
 TEXT_EXT = {".txt", ".md", ".markdown", ".py", ".js", ".ts", ".json", ".csv", ".log", ".html", ".htm", ".xml", ".ini",
             ".cfg", ".yaml", ".yml", ".bat", ".ps1", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".toml",
             ".rtf", ".lua", ".sh"}
-DOC_EXT = {".pdf", ".docx"}
+DOC_EXT = readers.DOC_EXT
+MAX_DOC_BYTES = 64 * 1024 * 1024
 SKIP_DIRS = {"node_modules", ".git", "__pycache__", "venv", ".venv", "env", ".idea", ".vs", "site-packages",
              ".cache", "dist", "build", "$recycle.bin", "appdata"}
 
@@ -89,25 +89,11 @@ FORGET_CUE = re.compile(
 
 # ---------------------------------------------------------------- file reading
 def read_file_text(path):
-    """Best-effort plain text from a file (txt/code/pdf/docx). Returns '' if unreadable."""
+    """Best-effort plain text from a file (txt/code and documents). Returns '' if unreadable."""
     ext = os.path.splitext(path)[1].lower()
     try:
-        if ext == ".pdf":
-            try:
-                from pypdf import PdfReader
-            except ImportError:
-                return ""
-            reader = PdfReader(path)
-            return "\n\n".join((p.extract_text() or "") for p in reader.pages[:500])
-        if ext == ".docx":
-            try:
-                import docx  # python-docx
-                return "\n".join(p.text for p in docx.Document(path).paragraphs)
-            except ImportError:
-                with zipfile.ZipFile(path) as z:
-                    xml = z.read("word/document.xml").decode("utf-8", "replace")
-                xml = re.sub(r"</w:p>", "\n", xml)
-                return re.sub(r"<[^>]+>", "", xml)
+        if ext in DOC_EXT:
+            return readers.read_document(path)
         with open(path, "rb") as f:
             raw = f.read(MAX_FILE_BYTES)
         if b"\x00" in raw[:4096]:
@@ -498,6 +484,7 @@ class Brain:
         msgs += hist
         msgs.append({"role": "user", "content": text})
         used = [m["id"] for m in ctx["memories"]]
+        self._last_context = (ctx["knowledge"], bool(ctx["memories"] or ctx["knowledge"] or ctx["examples"]))
         if sources is not None:
             sources.extend(self._file_sources(ctx["knowledge"]))
             if used:
@@ -511,6 +498,7 @@ class Brain:
         try:
             sources = []
             msgs, used = self.build_messages(conv_id, text, exclude_mid, sources=sources)
+            passages, known = self._last_context
             streamed = False
             try:
                 for piece in self._stream_answer(msgs, cancel):
@@ -537,6 +525,7 @@ class Brain:
                 self.store.touch_items(used)
                 if not streamed:
                     return
+            self._explorer("after_answer", text, passages, known)
             if conv_id and (cancel is None or not cancel.is_set()):
                 with self._act_lock:
                     self._answer_sources[conv_id] = tuple(sources)
@@ -545,6 +534,14 @@ class Brain:
                         self._answer_sources.popitem(last=False)
         finally:
             self._end()
+
+    def _explorer(self, event, *args):
+        """Tell the web explorer what an answer used or missed. Learning must never break the chat."""
+        try:
+            from . import explorer
+            getattr(explorer, event)(self, *args)
+        except Exception:
+            log.exception("explorer %s failed", event)
 
     def _stream_answer(self, msgs, cancel):
         """Plain streaming, or a bounded tool-calling loop when `agent_tools` is on."""
@@ -682,6 +679,10 @@ class Brain:
         question = self.store.prev_user_message(msg["conv_id"], message_id)
         if not question or question.startswith("/"):
             return
+        if rating < 0:
+            with self._act_lock:
+                sources = self._answer_sources.get(msg["conv_id"])
+            self._explorer("bad_answer", question, sources)
         meta = {"question": _clip(question, 1000), "answer": _clip(msg["content"], 2500), "message_id": message_id}
         if rating > 0:
             self.add_item("example", _clip(question, 300), meta=meta, embed_text=question, dedupe=False)
@@ -1175,7 +1176,8 @@ class Brain:
                     full = os.path.join(dirpath, fn)
                     try:
                         from .markdown_import import EXTENSIONS
-                        if ext not in EXTENSIONS and os.path.getsize(full) > MAX_FILE_BYTES:
+                        limit = MAX_DOC_BYTES if ext in DOC_EXT else MAX_FILE_BYTES
+                        if ext not in EXTENSIONS and os.path.getsize(full) > limit:
                             continue
                     except OSError:
                         continue
