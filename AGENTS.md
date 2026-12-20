@@ -91,6 +91,34 @@ Keep CI aligned with the whole project: update workflow test selectors, dependen
 alongside feature changes. Check the Actions result for the exact pushed commit; CI maintenance is ongoing, not only
 a release task.
 
+## Agent routing and model allocation
+
+Explicit user instructions override these routing defaults. Respect requests to work alone, use a particular model, or inspect a named file directly. Follow the permissions and agent limits of the active session.
+
+1. **Scout first.** Before reading large files or planning changes, send one or more independent, targeted lookups to Scouts in parallel when available. Ask for relevant paths and line numbers. Avoid whole-repository dumps. Stop after discovery for simple lookups and summaries.
+2. **Builder for scoped work.** Pass only the relevant evidence and ownership boundaries. A mid-tier parent can handle a well-defined change directly.
+3. **Architect for complex work.** Give the Architect the Scout's map and a specific question. Summarize findings between tiers. Keep file discovery with Scouts.
+
+| Tier | Preferred models | Scope and output |
+| --- | --- | --- |
+| Scout | `gpt-6-luna`, Haiku or a lightweight local model | Strictly read-only. Locate files and definitions, map packages, summarize configuration and identify log or test errors. No edits or destructive commands. Return bullets under 150 words total with exact paths, line numbers and brief evidence. |
+| Builder | `gpt-6.2-sol` or Sonnet | Implement isolated changes in 1–3 files, write tests, types or docs, refactor known targets or trace one package. Stay within assigned files or directories. Run targeted tests before reporting and disclose any checks that could not run. |
+| Architect | `gpt-6.3-astra` or Opus, high or extra-high reasoning | Plan architecture and multi-service migrations, investigate subtle races, leaks and dependency cycles, review authentication, permissions, payments and data integrity, or resolve repeated ambiguous failures. Start from Scout evidence. |
+
+## Git safety reserve and WIP checkpoints
+
+Reserve the final **15–20% of the turn and context budget** for Git and handoff. In a long conversation or near compaction, do not begin a multi-file refactor, large test suite or deep agent search. Use the emergency save below and ask the user to start a fresh session.
+
+**After each logical subtask**, including a module change or passing test, checkpoint immediately. Do not wait for the whole feature. The coordinating agent owns Git operations in a shared checkout. Run `git status -s` before staging. Check for secrets, `.env` files, private data, build output and unrelated work. Stage only reviewed project changes. Use `git add -A` when everything listed belongs in the checkpoint. Otherwise stage the intended paths explicitly. Check `git diff --cached --stat`, then run `git commit -m "wip: <concise summary of completed step>"` and `git push`. Confirm with `git status -sb`.
+
+**Emergency WIP save.** When interrupted, low on context, repeatedly blocked or asked to wrap up with unfinished work, stop editing immediately. Do not attempt one more fix. Apply the same status and staging checks, then commit with `git commit -m "wip: partial progress on <task> - <what remains>"` and run `git push`. If the branch lacks upstream tracking, use `git push -u origin HEAD`. Never force a push. If there is nothing to commit, verify existing commits are pushed. Report any failed save accurately.
+
+End with a three-bullet handoff and request a fresh session when needed.
+
+- **Files touched** — paths and purpose.
+- **Current state** — branch, commit, push outcome, checks and known failures.
+- **Next step** — first remaining action and any blocker.
+
 ## Git: save first, always
 
 For every AI model, helper and person. Work that is not on GitHub does not count as saved.
@@ -99,7 +127,7 @@ For every AI model, helper and person. Work that is not on GitHub does not count
    push it before anything else. Never discard it.
 2. **During:** commit and push after every finished step and before every long one. Do not wait until tokens or time
    run low: a session can end without warning.
-3. **Unfinished work is fine.** Push it to your own `work-*` branch. Start the message with `WIP:` and say what is
+3. **Unfinished work is fine.** Push it to your own `work-*` branch. Start the message with `wip:` and say what is
    done, what is broken and what is next. It does not need to pass tests.
 4. Use one development branch per planned main app version. The current `development` branch is the active 1.6 line;
    start each later version from updated `main`. Promote a finished version through a PR to `main` with the owner's

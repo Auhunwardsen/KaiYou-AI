@@ -1,4 +1,5 @@
 """Shared interface-craft helpers: pure parts run anywhere; widgets only where Tk can start."""
+
 import pytest
 
 from kaiyou import skeletons
@@ -7,7 +8,9 @@ from kaiyou import skeletons
 def test_skeleton_widths_never_zero():
     rows = skeletons.skeleton_widths(320)
     assert rows and all(w >= 24 and h >= 6 for w, h in rows)
-    assert skeletons.skeleton_widths(10)[0][0] >= 24  # narrow panel still has a visible bar
+    assert (
+        skeletons.skeleton_widths(10)[0][0] >= 24
+    )  # narrow panel still has a visible bar
 
 
 def test_skeleton_colours_follow_theme():
@@ -29,7 +32,13 @@ def test_progress_text_and_toast_seconds():
 
 
 def test_notice_colours_kinds():
-    colors = {"PANEL2": "#111", "TEXT": "#eee", "DANGER_FG": "#fdd", "GOOD": "#0f0", "ACCENT": "#fa0"}
+    colors = {
+        "PANEL2": "#111",
+        "TEXT": "#eee",
+        "DANGER_FG": "#fdd",
+        "GOOD": "#0f0",
+        "ACCENT": "#fa0",
+    }
     for kind in ("info", "good", "warn", "bad"):
         bg, fg = skeletons.notice_colours(colors, kind)
         assert bg.startswith("#") and fg.startswith("#")
@@ -39,7 +48,9 @@ def test_notice_colours_kinds():
 
 def test_motion_ok_returns_bool():
     assert isinstance(skeletons.motion_ok("win32"), bool)
-    assert isinstance(skeletons.motion_ok("linux", env={"GTK_THEME": "Adwaita:reduce"}), bool)
+    assert isinstance(
+        skeletons.motion_ok("linux", env={"GTK_THEME": "Adwaita:reduce"}), bool
+    )
 
 
 def test_shimmer_step_sweeps_zero_to_one():
@@ -50,14 +61,18 @@ def test_shimmer_step_sweeps_zero_to_one():
 
 def test_skeleton_widget_starts_and_stops():
     from tests.tk_test import tk_available
+
     if not tk_available():
         pytest.skip("Tk cannot start here")
     import tkinter as tk
+
     root = tk.Tk()
     try:
         frame = tk.Frame(root, bg="#111")
         frame.pack()
-        skel = skeletons.Skeleton(frame, {"PANEL2": "#222", "HOVER": "#333"}, animate=False)
+        skel = skeletons.Skeleton(
+            frame, {"PANEL2": "#222", "HOVER": "#333"}, animate=False
+        )
         assert skel.frame.winfo_exists()
         skel.stop()
         assert not skel.frame.winfo_exists()
