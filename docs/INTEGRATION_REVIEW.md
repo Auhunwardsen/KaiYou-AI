@@ -1,14 +1,30 @@
 # KaiYou integration review
 
-First pass against main at d6ea244. Locations refer to that revision. Keep this list updated with evidence, user impact and a closing check.
+Audit base 3f29d04. Evidence comes from the isolated work-stability-audit branch.
+All test paths below are relative to kaiyou-app/tests unless indicated.
 
-| Priority | Finding and location | How to close |
+## Findings by impact
+
+| Priority | User impact and change | Evidence and limits |
 |---|---|---|
-| High | Preview recovery coverage is incomplete. TODO.md line 9, dev/NEXT_SESSION.md lines 32–33 and docs/ROADMAP.md line 71 still flag exports, thumbnails and mid-render faults. This is a test gap, not a reproduced crash. | In a disposable profile, interrupt rendering, confirm the previous output and edits survive, and verify a subsequent render succeeds. |
-| Medium | Video planning has no documented handoff to rendering. TODO.md line 64, kaiyou-app/kaiyou/commands.py lines 1094–1099 and kaiyou-app/kaiyou/video_plan.py line 180. The chat command deliberately plans only. | Trace the current video generation path and test a user-confirmed plan-to-render action with a fake frame renderer. Keep planning free of side effects. |
-| Medium | The model command policy sends mixed signals. kaiyou-app/kaiyou/agent_tools.py lines 38 and 142 describe videoplan as a plan and also say the model may never run it. Runtime behavior needs verification. | Compare direct user invocation, registry classification and agent dispatch with and without arguments. Assert no render starts. |
-| Low | Stale handoff pointer. AGENTS.md line 124 highlights a work-links merge while dev/NEXT_SESSION.md lines 22 and 34 record it completed under T-10. | Point the startup note to the current ledger and remove the obsolete merge reminder. |
+| High | One failed callback could stop chat and worker delivery. gui.py now reschedules polling while open. activity_panel.py coalesces requests and skips hidden windows. | test_ui_window.py exercises callback failure, shutdown, hidden windows and retry. Ten rapid refreshes with one blocked response submitted 10 calls before and 1 after. |
+| High | Skin Studio could stay stuck exporting after a save or thread launch exception. It now resets and reports the failure. Failed seed generation keeps the last usable strip. | test_skins.py injects startup, export, thumbnail and preview worker faults, verifies retry and scene resend, and checks minimized rendering. T-09 remains open for real device loss and interruption during multi-file writes. |
+| High | Video planning did not carry settings into a usable render request. commands.py now formats a separate /makevideo request for compatible square plans. Ambiguous prompts and rectangular plans get generic guidance. | test_video_plan.py checks parameters, zero automatic submissions and no implicit confirmation. The registry classifies /videoplan as read-only. agent_tools.check_command refuses it with or without arguments. |
+| Medium | Generation could compete with foreground work. genworker.main calls polite.background_thread once in the child before serving requests. | test_genworker.py checks startup order, worker errors, timeout, cancellation and subsequent requests. Windows lowers the serving thread priority. POSIX raises the child’s nice value. GPU scheduling and frame times were not measured. |
+| Medium | FL Companion accumulated console rows and links and could drain callbacks indefinitely. companion.pyw trims at 2,201 lines to 2,000, retires obsolete tags and yields after 64 callbacks. | test_fl_companion.py verifies link identity, ordering, continuation and shutdown. Pending commands remain queued. One slow callback can still stall Tk. |
+| Medium | A dashboard render failure could make the next identical snapshot appear live without drawing it. board.js restores the previous snapshot and retries. | dev/test_board_refresh.js runs the script against a fake DOM. project-board/test_board.py checks server contracts. |
+| Medium | The source ZIP omitted audit tools. package.py now includes both scripts in source handoffs and hashes and verifies archive members in 1 MiB chunks. | project-board/test_verify.py exercises both archive modes with a stub portable runtime. A single 16 MiB repeated-byte fixture measured 46.52 to 3.23 MiB peak Python allocations and 0.197 to 0.145 s elapsed via tracemalloc and perf_counter. These are local fixture results. |
 
-## Resume
+## Architecture and next changes
 
-Check the active version branch before changing code. Start with the preview failure cases and record evidence here. Keep tests silent and isolated from desktop launches. No runtime changes or large regression run in this checkpoint.
+1. Keep Tk and Python responsible for UI, policy, job scheduling and model ownership. The generated source map flags files over 300 lines. The original flat app directory had 45 of 107 Python files above that threshold. Activity scheduling moved out of gui.py with its public methods intact. dev/test_module_map.py checks import cycles. Next isolate transcript formatting from widget state, then isolate argument parsing from dispatch in commands.py. Preserve command names and test each boundary separately.
+2. Keep the clip worker contract in genclient.py and genworker.py. videogen.run submits through jobs.submit_run and the worker emits progress, result or error messages. The fake worker tests check frame files and fallback. video_plan.render is a separate per-frame API. The clip backend needs temporal context and returns a sequence. Connecting it once per frame would duplicate whole clips. A future frame backend must support frame identity, cancellation, resume and cache validation before connecting that API.
+3. Benchmark skins.render_3d and _span_pixels on fixed meshes and compare frame latency and peak memory before considering Rust or C++ extensions. Require matching pixel coverage, alpha and color, cancellation and a Python fallback. Keep existing native NumPy, Pillow and FFmpeg processing. No measured case supports a second .NET UI, a TypeScript runtime for the native app or a new FFI dependency. The existing project board remains a separate development tool.
+4. In Skin Studio, stage each version before publishing the export set. Inject disk-full and worker termination between file writes in a disposable profile. Require the prior version, journal edits and a successful retry. Keep thumbnail bitmap creation on Tk and measure material generation before moving it off-thread.
+5. Keep the owner's engine modules unchanged. The audit did not exercise live games, audio applications, physical GPU failure, real model downloads or cross-vendor performance.
+
+## Build and CI
+
+The map uses tracked paths in Git and a filtered traversal in unpacked handoffs. It includes .pyw launchers, CI and large files. At the map checkpoint the index decreased from 302,949 to 193,668 characters excluding newlines while growing from 321 to 328 files. Regenerate it after structural changes.
+
+The workflow keeps installation, checksum and command checks. Main, tags, manual dispatch and PRs targeting main receive the full matrix. Other docs-only changes stop at preflight. Board-only changes use board contract tests. Unknown diffs default to full coverage. Python dependency downloads are cached by the shared requirements file. Action revisions are pinned. Obsolete runs cancel per event and ref. Linux runs the existing Xvfb suite, Windows checks desktop isolation and macOS runs headless smoke tests. Python 3.14 remains advisory. No release was published.

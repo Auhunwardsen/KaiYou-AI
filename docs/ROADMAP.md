@@ -68,8 +68,8 @@ Still open, most useful first:
    where the pool definitions live.
 2. **T-12 the gate** - the approval tiers exist and are wired; `commands.GATED_TIERS` stays empty until the owner
    names which commands must ask first.
-3. **T-09 fault tests** - Skin Studio / Editor preview isolation: exports, thumbnails and a mid-render hardware
-   fault.
+3. **T-09 fault tests** - Interrupt a multi-file export and a live rendering device in a disposable profile.
+   Mocked thumbnail, startup and scene recovery checks are in test_skins.py.
 4. **T-11 branch review** - the remaining `work-*` branches: keep what is better, delete the rest.
 5. **T-22 the rest of the GUI** - `skeletons.py` is used in the dashboard only; the chat window and the other
    windows still to adopt it.
