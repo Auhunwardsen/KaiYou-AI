@@ -2,6 +2,8 @@
 
 Order, not dates. One stage is finished before the next becomes the focus. Status per feature: [FEATURES.md](FEATURES.md).
 
+Research and performance ideas from the v5 plan, and what is real in them: [MASTER_PLAN_V5_NOTES.md](reference/MASTER_PLAN_V5_NOTES.md).
+
 ## Now: 1.6, organized and trustworthy
 
 1. KaiYou name everywhere, one docs folder, save-first Git rule.
