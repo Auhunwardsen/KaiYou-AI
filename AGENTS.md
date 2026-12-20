@@ -23,6 +23,31 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 12. Project rules guide current work but can evolve when the owner directs a change. Update the relevant rule
     deliberately; do not silently bypass it or weaken safety, privacy or reversibility.
 
+## Read this before changing anything
+
+The idea, the decisions and the layering are in `docs/IDEAS.md` ("The universal application idea"). It is the
+reference for what KaiYou is for: one native app that drives the whole machine (hardware, OS, files, media, apps)
+on any PC. If a change does not fit a layer in that table, it is the wrong place for it.
+
+The record of what was decided and why, kept so every agent reads the same page:
+
+| What | Where |
+| --- | --- |
+| Rules that never bend, and why | `docs/RULES.md` |
+| What KaiYou is made of, and where new code goes | `docs/STRUCTURE.md` |
+| How the AI, its learning and its agents fit together | `docs/AI.md` |
+| Concepts, decisions and the universal-application idea | `docs/IDEAS.md` |
+| What was asked for, and is it done (with the check) | `docs/FEATURES.md` |
+| Order of work | `docs/ROADMAP.md` |
+| Task state and evidence (the `T-##` ledger) | `dev/task_ledger.json` |
+| What the v5 research says, and what is real in it | `docs/reference/MASTER_PLAN_V5_NOTES.md` |
+| Start of a session: folders, branches, what is next | `dev/NEXT_SESSION.md` |
+| Small open items | `TODO.md` |
+
+When you decide something that a later agent would otherwise have to re-derive — a rule, a refusal, a split
+between layers, a reason a branch was dropped — write it in the file above that owns it, in the same commit as the
+code. Do not start a new status file: extend one of these.
+
 ## Where things are
 
 - `kaiyou-app/kaiyou/` the app. `commands.py` loads the command modules by name; a command is `fn(args, ctx)` with `args`

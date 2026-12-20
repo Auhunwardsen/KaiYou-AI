@@ -19,6 +19,71 @@ Not commitments. When the owner says yes to one, move it to FEATURES.md.
 | One window trial with Qt (PySide6) | Docking and a more modern look, but a large download and rewriting each window |
 | Watching which apps are used to suggest help | Useful for "learns my habits", but private. Would need to be off by default and stay local |
 
+## The universal application idea
+
+KaiYou is meant to be one native app that drives the whole machine: hardware, operating system, files, media and the
+apps on it, on any PC. The sections below are the concepts and decisions that follow from that. They are the
+reference for what gets built and for what gets refused.
+
+### What "universal" means here
+
+- **One surface for every capability.** Anything KaiYou can do is a registered command, with one usage line, one
+  description, one group and one effect. `capabilities.py` is the single list; the window, the palette, `/help`,
+  the plugin API and the chat model all read it.
+- **Nothing is hard-coded to one machine.** Hardware is detected (`hwprofile.py`, `vramwatch.py`, `hwenc.py`), not
+  assumed: NVIDIA, AMD, Intel, Apple or CPU only; Windows, macOS or Linux.
+- **Nothing is hard-coded to one job.** KaiYou is not a music tool, a game tool or a media tool. Gaming, music and
+  creative work are *priorities* for when background work must stop (`polite.py`), not the only uses.
+- **The same three rules everywhere.** Anything that changes the PC is journaled and undoable (`journal.py`),
+  anything destructive needs a typed `yes`, and anything that touches files moves to quarantine instead of deleting.
+- **The model is not the app.** Chat and agent roles share one configured local model; every specialist tool
+  (ffmpeg, Blender, Whisper, yt-dlp, Blender, FL Companion) is a feature backend, never a second assistant.
+- **Works offline first.** Core features run with local models and no credits. Optional downloads are offered and
+  sized, never installed without a yes.
+
+### The layers, and who owns each one
+
+| Layer | Owner | Rule |
+| --- | --- | --- |
+| Hardware facts | `hwprofile.py`, `vramwatch.py`, `hwenc.py`, `pctools.py` | Detect, never assume. Every capability check asks this layer |
+| OS and settings | `pctools.py`, `optimize.py`, `journal.py`, `safemode.py` | Read freely; change only through the journal, and only after a yes |
+| Files | `powertools.py`, `disk_cache.py`, `safe_archive.py` | Quarantine, never delete; keep an undo entry |
+| Media | `powertools.py`, `export_presets.py`, `editor.py`, `hwenc.py` | One ffmpeg path, GPU encoders when present, CPU always works |
+| Knowledge | `store.py`, `webmind.py`, `explorer.py`, `absorb.py`, `learn.py` | Learning stays intact and local; the web is budgeted and bounded |
+| Making things | `create.py`, `videogen.py`, `model3d.py`, `craft.py`, `skins.py` | A description in, a file out; workers and queues, never the chat loop |
+| The interface | `gui.py`, `hub.py`, `service.py`, `server.py` | Native tkinter only. The window is one of many ways in, not the only one |
+
+### Decisions that shape it
+
+- **One checkout, branches only.** No worktrees: `KaiYou-AI/` is the one folder; `main` is what users get,
+  `development` is the active line.
+- **Tiers are derived, never declared.** A plugin cannot claim to be safe: the tier comes from the effect, and
+  anything unproven is tier 3 (confirm).
+- **The gate asks only where the owner says so.** `commands.GATED_TIERS` is the list; it starts empty.
+- **Commands that already ask for a typed `yes` are tier 2, not tier 3.** They hold a preview behind the word.
+- **Research is reference, not a task list.** The v5 document is read for ideas; only gaps that are testable become
+  `T-##` tasks in `dev/task_ledger.json`.
+- **Say what was checked.** Every status in `FEATURES.md` names the test or the measurement behind it.
+
+### Where a new capability goes
+
+1. Ask whether an existing module already owns that layer (table above). Extend it.
+2. Otherwise add a module with a `COMMANDS` table and a `run()`; register it in `commands.py`.
+3. Give it a test in `kaiyou-app/tests/` and a row in `FEATURES.md` with what was checked.
+4. If it changes the PC, it must journal and offer `/revert`; if it is destructive, it needs a typed `yes`.
+5. If it needs a new dependency or download, it is optional and sized, never silent.
+
+### What would make it more universal (not committed)
+
+- One registry-driven **capability manifest** the chat model can read: every command with its effect and tier, so
+  the model can say "I can do that with `/clean`, it needs your yes" instead of guessing.
+- **A hardware-independent capability probe** at startup (what can this PC actually do today: encoders, GPU, disk
+  space, model size) that `/help` and the model can consult.
+- **One job queue for every long task** (already in `jobs.py`): make it the only place work is scheduled so gaming
+  and audio pauses apply to everything.
+- **Per-OS backends behind one interface** for the few places that are Windows-only today (`pctools`, `optimize`,
+  `winplace`, `winstyle`), so macOS and Linux get the same commands with a clear "not on this OS yet".
+
 ## Good candidates
 
 - GPU 3D viewer for Skin Studio, with the current renderer as fallback.

@@ -7,6 +7,7 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 | What must never be broken? | [RULES.md](RULES.md) |
 | What is KaiYou made of, and where does new code go? | [STRUCTURE.md](STRUCTURE.md) |
 | How do the AI, its learning and its agents fit together? | [AI.md](AI.md) |
+| What is KaiYou for, and what has been decided? | [IDEAS.md](IDEAS.md) (the universal-application idea, decisions, the layer table) |
 | What was asked for, and is it done? | [FEATURES.md](FEATURES.md) |
 | What gets built next, in what order? | [ROADMAP.md](ROADMAP.md) |
 | Research and performance ideas (v5, reference only, not a task list) | [reference/MASTER_PLAN_V5.docx](reference/MASTER_PLAN_V5.docx) · [what it means for KaiYou](reference/MASTER_PLAN_V5_NOTES.md) |
@@ -26,3 +27,7 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 2. When it is scheduled, it gets a place in ROADMAP.md, and small steps go in TODO.md.
 3. When it is built, update the FEATURES.md status with how it was checked, and `KAIYOU_SELF.md`, in the same commit.
 4. Do not add another status or plan file. Extend one of the files above.
+5. A decision, a refusal, a layering split or a concept goes in IDEAS.md under the section it belongs to, so the next
+   agent does not have to re-derive it. Record the reason, not just the choice.
+6. The `T-##` ledger (`dev/task_ledger.json`) is the only place task state and evidence live; the docs above
+   describe intent and behaviour, never the status of a task.
