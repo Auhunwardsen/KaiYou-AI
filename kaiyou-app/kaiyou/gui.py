@@ -21,6 +21,7 @@ Windows-only extras (each guarded and optional; failure just turns them off):
 """
 from __future__ import annotations
 
+from collections import deque
 import os
 import queue
 import re
@@ -779,9 +780,9 @@ class KaiYouWindow(ActivityPanelMixin):
         self.kind = None  # None = chats tab
         self.timers: list[dict] = []
         self._timer_job = None
-        self.history: list[str] = []
+        self.history: deque[str] = deque(maxlen=500)  # input recall only, separate from saved chat
         self._hist_i = None
-        self.pending: list[str] = []
+        self.pending: deque[str] = deque()  # never evict an unsent request
         self.status_data: dict = {}
         self._last_render = 0.0
         self._toast_job = None
@@ -1600,7 +1601,7 @@ class KaiYouWindow(ActivityPanelMixin):
         self.refresh_convs()
         self.refresh_status()
         if self.pending:
-            nxt = self.pending.pop(0)
+            nxt = self.pending.popleft()
             self.root.after(50, lambda: self.send(nxt))
 
     def stop(self):

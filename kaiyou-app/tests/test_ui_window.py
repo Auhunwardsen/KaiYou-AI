@@ -309,3 +309,19 @@ def test_poll_recovers_after_callback_error_and_stops_on_close():
     win._poll()
     assert win._closed
     assert win.root.after.call_count == 1
+
+
+def test_pending_replies_preserve_fifo_order():
+    from collections import deque
+    from unittest.mock import Mock
+    from kaiyou import gui
+
+    win = Mock(cur=None, pending=deque(["first", "second"]))
+    gui.KaiYouWindow._finish_reply(win)
+    assert list(win.pending) == ["second"]
+    win.root.after.call_args.args[1]()
+    win.send.assert_called_once_with("first")
+    gui.KaiYouWindow._finish_reply(win)
+    win.root.after.call_args.args[1]()
+    assert not win.pending
+    assert [call.args[0] for call in win.send.call_args_list] == ["first", "second"]

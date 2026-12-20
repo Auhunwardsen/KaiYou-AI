@@ -102,6 +102,7 @@ jobs:
           tests/test_skins.py::test_seed_images_recover_and_deduplicate tests/test_skins.py::test_preview_crash_resends_scene_without_local_replay
           tests/test_fl_companion.py::test_companion_rail_dispatch_is_distinct_from_studio
           tests/test_capabilities.py::test_module_recovers_after_transient_import_failure
+          tests/test_ui_window.py::test_pending_replies_preserve_fifo_order
 
   test:
     needs: preflight
