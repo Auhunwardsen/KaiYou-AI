@@ -1,6 +1,6 @@
 # Master plan v5: what it means for KaiYou
 
-Source: [MASTER_PLAN_V5.docx](MASTER_PLAN_V5.docx) (the owner's 19 December 2026 research document, v5.0).
+Source: [MASTER_PLAN_V5.docx](guides/MASTER_PLAN_V5.docx) (the owner's 19 December 2026 research document, v5.0).
 It is research and performance ideas, not a task list. This file maps it onto what exists, so a task only
 appears in [dev/task_ledger.json](../../dev/task_ledger.json) when it is real, owned and testable.
 
