@@ -118,3 +118,22 @@ owner explicitly changes them.
 Before merging to `main`: the full test suite and GUI tests pass, `python verify.py` passes after
 `python dev/update_manifest.py`, `evolve.validate_install()` and `dev/check_command_inputs.py` pass, CI is green for
 that exact commit, and the changelog, FEATURES.md and `KAIYOU_SELF.md` are current.
+
+## Docs must evolve with the code (always on)
+
+Every change that lands a feature, a module, a decision or a refusal updates the docs that own it **in the same
+commit**, and says so in the commit message:
+
+| A change to... | is recorded in |
+| --- | --- |
+| a feature that exists now | `docs/FEATURES.md` (the row) and `kaiyou-app/docs/KAIYOU_SELF.md` (what KaiYou says about itself) |
+| a concept, a design idea, a decision, a refusal | `docs/IDEAS.md` (concepts and decisions) |
+| a rule every agent must follow | `docs/RULES.md` and `AGENTS.md` (the same rule in both) |
+| the task state or what is next | `dev/task_ledger.json` (task + evidence + checkpoint) |
+| the layout, a new folder or module | `docs/STRUCTURE.md` |
+| a test or a module | `.github/workflows/ci.yml` (see "CI must stay in step") |
+
+A doc that contradicts the code is a bug. When a decision changes, the old wording is **replaced**, not left to
+argue with the new one; when something is dropped, it is moved to "Declined" or "Parked" with the reason, never
+silently deleted. The manifest (`python dev/update_manifest.py`) is regenerated before the commit, and
+`python verify.py` must pass. Docs are not a report written at the end; they are part of the change.

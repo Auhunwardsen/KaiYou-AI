@@ -110,6 +110,15 @@ For every AI model, helper and person. Work that is not on GitHub does not count
 Use the repo's configured no-reply identity. Run `python dev/update_manifest.py` before a commit that goes to
 `development`; `python verify.py` must pass.
 
+## Docs must evolve with the code
+
+A change is not finished until the docs that own it are updated in the same commit (the full table is in
+[docs/RULES.md](docs/RULES.md)): `docs/FEATURES.md` and `kaiyou-app/docs/KAIYOU_SELF.md` for a feature,
+`docs/IDEAS.md` for a concept, decision or refusal, `docs/RULES.md` + this file for a rule, `dev/task_ledger.json`
+for task state and evidence, `docs/STRUCTURE.md` for the layout, `.github/workflows/ci.yml` for a test or module.
+Replace wording that changed rather than leaving two versions to argue; move dropped ideas to "Declined" or
+"Parked" with the reason. Regenerate the manifest and run `python verify.py` before the commit.
+
 ## Handoff between AIs
 
 Start of a session: read [dev/NEXT_SESSION.md](dev/NEXT_SESSION.md) — where the folders and branches are, what is done, and the one merge that matters (`work-links`).

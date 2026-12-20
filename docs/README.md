@@ -12,6 +12,8 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 | What gets built next, in what order? | [ROADMAP.md](ROADMAP.md) |
 | Research and performance ideas (v5, reference only, not a task list) | [reference/MASTER_PLAN_V5.docx](reference/MASTER_PLAN_V5.docx) · [what it means for KaiYou](reference/MASTER_PLAN_V5_NOTES.md) |
 | What ideas are waiting, parked or declined? | [IDEAS.md](IDEAS.md) |
+| How does the studio loop work (research -> plan -> measure -> act -> record -> remember)? | [IDEAS.md](IDEAS.md) "The studio loop" and `kaiyou-app/docs/KAIYOU_SELF.md` |
+| What must a change update before it counts as finished? | [RULES.md](RULES.md) "Docs must evolve with the code" |
 | Small open work items | [../TODO.md](../TODO.md) |
 | Task state and evidence for coding agents | [../dev/task_ledger.json](../dev/task_ledger.json) |
 | Start of a session: folders, branches, the next merge | [../dev/NEXT_SESSION.md](../dev/NEXT_SESSION.md) |

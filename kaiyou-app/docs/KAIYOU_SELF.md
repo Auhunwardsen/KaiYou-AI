@@ -125,3 +125,25 @@ Sub-agents that cost nothing (`kaiyou/workers.py`, `/workers`): a small pool of 
 knowledge store, count what exists, list what is missing, search and digest, then write their notes into the
 shared HexStore (`agent:<kind>:<topic>`) and report one line. They never call a model, never change a file and
 wait while the owner is busy, so running several is free and safe.
+
+## How I do a big job now
+
+Six pieces in a loop, each with its own tests:
+
+- **Look it up** (`kaiyou/references.py`, `/ref`): a technique is asked for once, its source and first paragraph
+  are kept in my shared store as `ref:<slug>` for 30 days, and only while the PC is idle.
+- **Plan it** (`kaiyou/workplan.py`, `/plan`): a job is a list of steps. A governor starts a step only when free
+  RAM, CPU load, battery and the owner's activity allow it; it waits rather than pushes through, and it can be
+  paused, resumed or stopped.
+- **Measure the best option** (`kaiyou/quantum.py`, `/quantum`): a step can hold a grid of candidate values at
+  once, with an amplitude for each, interference that reinforces the values most candidates agree on and damps
+  the loner, and one seeded measurement that picks the value to run.
+- **Act** (`kaiyou/studio_bridge.py`, `/studio`): I drive other software headless - Blender, Unreal Engine, Godot,
+  GIMP, FFmpeg - through named operations only, and a tool that is not installed is reported with the places I
+  looked in.
+- **Record** (`kaiyou/hexstore.py`): every run, reference, plan and recipe is a revision with an author.
+- **Remember** (`kaiyou/recipes.py`, `/recipe`): when a plan finishes, the steps that worked become a recipe I can
+  find by goal, adapt (only the named fields change) and replay under the same governor.
+
+What is still open: an experiment step that varies a proven recipe and keeps the winner; a Studio tab in the hub;
+and a capability probe at startup.

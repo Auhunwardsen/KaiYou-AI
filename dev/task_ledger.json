@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 20,
+ "checkpoint": 21,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -220,6 +220,14 @@
    "owner": null,
    "objective": "Quantum choice: a superposition of candidate values per step, amplitude from evidence and cost, interference that reinforces agreement and damps the loner, one seeded measurement; wired into workplan steps and /quantum.",
    "evidence": "kaiyou/quantum.py (Candidate, Space.probabilities/interfere/measure/collapse, vary, choose, describe), /quantum command, workplan.Step.grid + PlanRunner._collapse, recipes keep the grid; tests/test_quantum.py. Verified by hand: 2-of-3 agreement gives the agreeing pair 0.3745 each and the loner 0.2511; a measured step recorded roughness=0.1."
+  },
+  {
+   "task_id": "T-28",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Docs that evolve with the code: the studio loop recorded as a concept, a standing rule that every change updates the docs that own it, and the layout table extended for the new modules.",
+   "evidence": "docs/IDEAS.md 'The studio loop' (six pieces, the loop in one line, what 'quantum' means and does not, what is still open); docs/RULES.md 'Docs must evolve with the code' (owner table); AGENTS.md same rule; docs/README.md pointers; docs/STRUCTURE.md 'Studio: other software' row; kaiyou-app/docs/KAIYOU_SELF.md 'How I do a big job now'. verify.py 440 files."
   }
  ],
  "roadmap": [

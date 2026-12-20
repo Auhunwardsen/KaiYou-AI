@@ -95,6 +95,33 @@ reverted, swaying gently while it is on screen. Built from the activity feed onl
 a picture of what already happened, never a control panel. Deterministic for the same profile, capped so it stays
 readable, drawn with the native Canvas in the theme colours, and animated only while visible.
 
+### The studio loop: research, plan, measure, record, remember
+
+The newest idea in KaiYou is not a feature, it is a loop that closes on itself. It was built in six pieces and
+each one is a module with its own tests:
+
+| Piece | Module | What it does |
+| --- | --- | --- |
+| Research | `references.py` | Look a technique up (Wikipedia's open API), keep the source, the first paragraph and the time in the shared HexStore as `ref:<slug>`, reuse it for 30 days. Only while the PC is idle; offline returns what is stored |
+| Plan | `workplan.py` | A big job is a list of steps; a **governor** starts each step only when free RAM, CPU load, battery and the owner's activity allow it; pause, resume, stop; a failed step fails the plan with its reason |
+| Measure | `quantum.py` | A step may hold a **grid** of candidate values at once: an amplitude per candidate from its evidence and its cost, **interference** so the values most candidates agree on reinforce and the loner damps, then **one seeded measurement** picks the value to run |
+| Act | `studio_bridge.py` | Drive other software headless: Blender (`-b --python`), Unreal (`-ExecutePythonScript= -unattended -nullrhi`), Godot, GIMP, FFmpeg. Named, tiered operations only; a tool that is not installed is reported with the places it looked in |
+| Record | `hexstore.py` | Every run, every reference, every recipe is a revision with an author; `studio:run:<n>`, `ref:<slug>`, `recipe:<slug>`, `plan:<id>` |
+| Remember | `recipes.py` | When a plan finishes, its exact step list, the reference it used and how often it worked become a recipe; `find()` matches the goal in different words, `adapt()` replaces only the named fields, `plan_from()` replays it under the same governor |
+
+The loop in one line: **look it up -> plan it -> measure the best option -> run it when the machine has room ->
+record it -> remember what worked -> start from the recipe next time and adapt only the difference.**
+
+What makes it "quantum" and what does not: the candidate space, the amplitude, the interference and the
+measurement are real and exact arithmetic, written so anyone can check every number. It is not a physical
+quantum computer and claims nothing about one. It is a way to keep many options alive at once and let evidence,
+not guesswork, cancel the weak ones.
+
+What is still open in the loop: an **experiment step** that varies a proven recipe, runs both under the governor
+and keeps the winner; a **Studio tab** in the hub that shows the installed tools, the running plan and the recipe
+library; and a **shared capability probe** at startup (encoders, GPU, disk, model size) that `/help` and the model
+can consult.
+
 ### What would make it more universal (not committed)
 
 - One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).
