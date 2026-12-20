@@ -315,6 +315,12 @@ class PlanRunner:
                 plan.status = "failed" if failed else "done"
                 plan.finished = time.time()
             self._record(plan)
+            if plan.status == "done":
+                try:                      # what worked once becomes a recipe others start from
+                    from . import recipes
+                    recipes.learn_from(plan, store=self.store)
+                except Exception:
+                    pass
             return
         if time.time() - plan.started > MAX_PLAN_SECONDS:
             with self._lock:

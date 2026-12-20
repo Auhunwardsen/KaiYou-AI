@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 18,
+ "checkpoint": 19,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -204,6 +204,14 @@
    "owner": null,
    "objective": "References: research before acting - look a technique up, keep the source and the facts in the shared HexStore, and let a governed plan quote them.",
    "evidence": "kaiyou/references.py (lookup/facts/brief/remember_source/sources/describe), /ref command, workplan.PlanRunner.research on submit, studio_bridge.reference_for, tests/test_references.py; verified by hand: lookup stores ref:pbr-materials, second lookup makes no request, offline returns None, facts quote albedo/roughness."
+  },
+  {
+   "task_id": "T-26",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Recipes: a sequence that worked once is saved with its reference, found again by goal, adapted (only the named fields replaced), and replayed as a plan.",
+   "evidence": "kaiyou/recipes.py (key, learn_from, find, all_recipes, adapt, plan_from, forget, describe), /recipe command, workplan._advance saves a recipe on a finished plan, tests/test_recipes.py; verified by hand: plan done -> recipe saved, same recipe bumped to 2 uses, find by different wording, adapt replaced out/extra, unknown field refused, forget removed it."
   }
  ],
  "roadmap": [

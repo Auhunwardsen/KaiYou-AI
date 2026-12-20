@@ -1072,6 +1072,51 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("recipe", "/recipe list | show <name> | use <name> [out=<path>] | forget <name>",
+         "Proven step sequences that worked once, ready to adapt and run again", "Create")
+def cmd_recipe(args, ctx):
+    """Recipes: what worked becomes a starting point; only what changed is replaced."""
+    from . import recipes as R
+    parts = (args or "").strip().split(None, 1)
+    action = parts[0].lower() if parts else "list"
+    rest = parts[1].strip() if len(parts) > 1 else ""
+    if action == "list":
+        yield R.describe_all()
+        return
+    if action == "show":
+        rec = R.get(rest) if rest else None
+        yield R.describe(rec) if rec else f"No recipe called {rest!r}."
+        return
+    if action == "forget":
+        rec = R.get(rest) if rest else None
+        if not rec:
+            yield f"No recipe called {rest!r}."
+            return
+        yield ("Forgotten: " + rec.name) if R.forget(rec.name) else "Could not forget it."
+        return
+    if action == "use":
+        name, _, overrides = rest.partition(" ")
+        rec = R.get(name) if name else None
+        if rec is None:
+            yield f"No recipe called {name!r}. `/recipe list` shows the ones KaiYou has."
+            return
+        fields = {}
+        for word in overrides.split():
+            if word.startswith("out="):
+                fields["out"] = word[4:]
+        try:
+            plan = R.plan_from(rec, overrides=fields or None)
+        except ValueError as exc:
+            yield f"**/recipe**: {exc}"
+            return
+        from . import workplan as W
+        runner = W.shared(getattr(ctx, "brain", None))
+        runner.submit(plan)
+        yield f"Plan {plan.plan_id} queued from recipe {rec.name} ({len(plan.steps)} step(s)). `/plan status {plan.plan_id}`."
+        return
+    yield "**/recipe**: use `list`, `show <name>`, `use <name> [out=...]` or `forget <name>`."
+
+
 @command("ref", "/ref <topic> | facts <topic> | sources [add <https url>]",
          "Look a technique up (PBR, Unreal materials, ...) and keep the source in the shared store",
          "Knowledge")
