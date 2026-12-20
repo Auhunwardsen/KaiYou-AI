@@ -4,23 +4,27 @@ Read this first. It is the short hand-off for whoever (person or AI) picks up Ka
 
 ## Where things are
 
-| Folder | Branch | Use |
-| --- | --- | --- |
-| `KaiYou-AI/` | `development` (canonical checkout) | Work here |
-| `work/development/` | `development` (this worktree) | Same branch, second copy |
-| `work/main/` | `work-ledger` | Ledger edits |
-| `KaiYou-next/` | `work-links` | Explorer, media-to-text, readers. Merge, then retire |
-| `work/<name>/` | `work-<name>` | One saved branch each |
+One folder, one checkout: `KaiYou-AI/`. It is on `development`. Branches are just branches.
 
-One repository, several folders (`git worktree list` shows all). A folder name is not a version: check
-`git branch --show-current` before editing. `KaiYou-next` is **not** a newer app.
+```
+git switch development      # the active 1.6 line
+git switch main             # what users get
+git switch work-links       # the one branch with big unmerged work
+```
+
+There are no extra worktrees any more. `KaiYou-next/` and `work/` were removed; their branches are
+still in `git branch` and on GitHub, so nothing was lost. If you want a second folder, do not make one:
+switch branches in `KaiYou-AI/`.
 
 ## Branches
 
 - `main` — what users get. `/update` reads it. Currently `af4f12e`.
 - `development` — the active 1.6 line. **Ahead of `main`** (31 commits at this writing). This is where new work lands.
-- `work-*` — one piece each. `work-links` is the only one with a lot of unmerged work.
-- `work-ledger` — ledger and structure edits; already merged into `development`.
+- `work-links` — the one branch with big unmerged work (explorer, media-to-text, readers). Merge it (T-10).
+- `work-*` — one piece each, mostly WIP snapshots. See T-11.
+- `work-ledger` — ledger and structure edits; its content is already in `development`.
+
+To see them: `git branch` (local) and `git branch -r` (on GitHub). Nothing is hidden in other folders.
 
 ## What is done (ledger checkpoint 4, 16 tasks)
 
@@ -38,7 +42,7 @@ was asked for and its state. `docs/reference/MASTER_PLAN_V5_NOTES.md` says what 
 
 ## The one merge that matters: `work-links`
 
-`work-links` (in `KaiYou-next/`) has 10 commits that no other branch has: `explorer.py`, `media_text.py`,
+`work-links` has 10 commits that no other branch has: `explorer.py`, `media_text.py`,
 `readers.py` and their tests, plus small edits to `brain.py`, `commands.py`, `bandwidth.py`, `learner.py`.
 A trial merge into `development` went through with **no conflicts** — but only because it was a
 fast-forward-style merge that silently dropped `development`'s newer docs. Do not trust that.
@@ -47,11 +51,11 @@ Do it properly:
 
 1. `git fetch origin`
 2. `git switch -c merge/work-links development`
-3. `git merge origin/work-links`
+3. `git merge work-links`
 4. Resolve conflicts **in favour of `development`** for docs that describe the newer behaviour:
    - `kaiyou-app/docs/KAIYOU_SELF.md` (development's tray/learning text is newer)
    - `docs/AI.md`, `docs/RULES.md`, `AGENTS.md` (the one-reasoning-model rule is newer)
-   - `docs/STRUCTURE.md` (keep the worktree/branch tables added in checkpoint 3)
+   - `docs/STRUCTURE.md` (keep the branch table added in checkpoint 3)
    - `docs/reference/MODULE_REFERENCE.md`, `docs/reference/OPERATIONS.md`
 5. Keep `work-links`' code changes to `brain.py`, `commands.py`, `bandwidth.py`, `learner.py` — they wire
    the three new modules in.

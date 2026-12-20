@@ -60,20 +60,18 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 | `work-*` | One piece of unfinished work each. See ROADMAP.md for what is in them |
 | `work-ledger` | Task ledger and structure edits (T-10, T-11) |
 
-## Working copies (worktrees)
+## Working copies
 
-One repository, several folders. `git worktree list` shows them all; they share one `.git`, so a commit
-in any folder is visible to the others.
+One folder, one checkout: `KaiYou-AI/`. Branches are just branches; switch them in place.
 
-| Folder | Branch |
-| --- | --- |
-| `KaiYou-AI/` | Canonical checkout. Use this one; keep it on `development` |
-| `work/main/` | `main` or a ledger branch |
-| `work/<name>/` | The matching `work-<name>` branch |
-| `KaiYou-next/` | `work-links` (explorer, media-to-text, readers). Merge, then retire |
+```
+git switch development
+git switch main
+git switch work-links
+```
 
-A folder named `KaiYou-next` is not a newer app. It is the same repository on another branch. Check the
-branch with `git branch --show-current` before editing.
+There are no extra worktrees. `KaiYou-next/` and `work/` were removed; their branches are still in
+`git branch` and on GitHub.
 
 ## Adding a feature
 
