@@ -213,9 +213,10 @@ class LearningDashboard:
         self.tabs.pack(fill="both", expand=True, pady=(14, 0))
         self.center, library, self.controls, history = [tk.Frame(self.tabs, bg=self.colors["BG"]) for _ in range(4)]
         self.history = history
+        self.tree_page = tk.Frame(self.tabs, bg=self.colors["BG"])
         self._nav = {}
         for page, title in ((self.center, "Overview"), (library, "Knowledge"), (self.controls, "Learning controls"),
-                            (history, "Activity")):
+                            (history, "Activity"), (self.tree_page, "World Tree")):
             self.tabs.add(page)
             block = tk.Frame(nav, bg=self.colors["BG"])
             block.pack(side="left", padx=(0, 20))
@@ -230,7 +231,10 @@ class LearningDashboard:
                 active = name == self.tabs.select()
                 button.configure(fg=self.colors["ACCENT"] if active else self.colors["MUTED"])
                 line.configure(bg=self.colors["ACCENT"] if active else self.colors["BG"])
+            self._tree_visible()
         self.tabs.bind("<<NotebookTabChanged>>", select)
+        self.tree_view = None
+        self._build_tree()
         select()
         stats = self.stats = tk.Frame(self.center, bg=self.colors["BG"])
         stats.pack(fill="x", pady=(0, 14))
@@ -617,6 +621,45 @@ class LearningDashboard:
             self.refresh(heavy=self._tick % (max(10000, self.refresh_ms * 2) // 250) == 0)
         self.win.after(250, self._poll)
 
+    # ------------------------------------------------------------ World Tree tab
+    def _build_tree(self):
+        """One canvas that grows with what KaiYou learned and changed; animated only while its tab is shown."""
+        from kaiyou import worldtree
+        page = self.tree_page
+        head = tk.Frame(page, bg=self.colors["BG"])
+        head.pack(fill="x", pady=(0, 10))
+        self._label(head, "World Tree", 13, self.colors["TEXT"], True).pack(side="left")
+        self.tree_caption = self._label(
+            head, "Every leaf is something KaiYou learned, built, fixed or reverted. The tree grows as it works.",
+            10, self.colors["MUTED"])
+        self.tree_caption.pack(side="left", padx=(12, 0))
+        self.tree_legend = self._label(head, "", 10, self.colors["MUTED"])
+        self.tree_legend.pack(side="right")
+        try:
+            self.tree_view = worldtree.WorldTreeView(page, self.colors, self.font_family,
+                                                     width=self.px(900), height=self.px(520))
+        except Exception as exc:      # a canvas problem must never break the dashboard
+            self.tree_view = None
+            self._label(page, f"The World Tree could not be drawn here ({type(exc).__name__}).", 10,
+                        self.colors["BAD"]).pack(anchor="w")
+            return
+        self.tree_view.canvas.configure(bg=self.colors["PANEL"])
+        self.tree_legend.configure(text="Green: grew itself  ·  Blue: learned  ·  Accent: built  ·  Red: reverted")
+        self.tree_view.start()
+
+    def _tree_visible(self):
+        view = getattr(self, "tree_view", None)
+        if view is None:
+            return
+        try:
+            shown = self.tabs.select() == str(self.tree_page)
+        except Exception:
+            shown = False
+        if shown:
+            view.start()
+        else:
+            view.stop()
+
     def _render(self, d, heavy):
         st, web, (ok, why) = d.get("status", {}), d.get("web", {}), d.get("polite", (True, ""))
         working = st.get("working_on")
@@ -692,6 +735,12 @@ class LearningDashboard:
                 self.recent.insert("", "end", values=(what.replace("**", "").replace("`", ""), _ago(t)))
         acts = d.get("activity", [])
         log = [(e.get("t"), e.get("sub"), e.get("msg")) for e in web.get("log", [])] if "error" not in web else []
+        view = getattr(self, "tree_view", None)
+        if view is not None:
+            try:
+                view.set_activity(acts)
+            except Exception:
+                pass
         merged = [(a.get("time"), a.get("source"), a.get("text")) for a in acts] + log
         merged = sorted((m for m in merged if m[0]), key=lambda m: -m[0])[:80]
         checked = time.strftime("%H:%M:%S")
@@ -750,6 +799,12 @@ class LearningDashboard:
         self.act.configure(state="disabled")
 
     def close(self):
+        view = getattr(self, "tree_view", None)
+        if view is not None:
+            try:
+                view.stop()
+            except Exception:
+                pass
         LearningDashboard._open = None
         self.win.destroy()
 

@@ -88,6 +88,13 @@ record limit, and a missing or damaged file that reads as empty instead of faili
 self-learning agents: a sub-agent writes what it found, the supervisor and the chat read the same file. Protected
 from self-edit (`selfrepair.PROTECTED`) because every agent's knowledge depends on it.
 
+### The World Tree
+
+A tab in the Command Center that draws KaiYou's growth: one tree, each leaf something learned, built, fixed or
+reverted, swaying gently while it is on screen. Built from the activity feed only (`kaiyou/worldtree.py`), so it is
+a picture of what already happened, never a control panel. Deterministic for the same profile, capped so it stays
+readable, drawn with the native Canvas in the theme colours, and animated only while visible.
+
 ### What would make it more universal (not committed)
 
 - One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).

@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 13,
+ "checkpoint": 14,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -156,6 +156,14 @@
    "owner": null,
    "objective": "Per-OS backends behind one interface for pctools/optimize/winplace/winstyle so a non-Windows host gets a clear 'not supported here' instead of a Windows-only path.",
    "evidence": "Recorded in docs/IDEAS.md. Windows-specific modules are pctools.py, optimize.py, winplace.py, winstyle.py."
+  },
+  {
+   "task_id": "T-20",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "World Tree tab: a native, animated visual of KaiYou growing and adapting (branches from what it learned, built, fixed and reverted), driven by the same activity/learning events the dashboard reads, and adapting as the tree grows.",
+   "evidence": "kaiyou/worldtree.py (build/summarise/branch_summary/leaf_positions + WorldTreeView) and the World Tree tab in dashboard.py; tests/test_worldtree.py (data tests, view test skips without a display). verify.py 427 files."
   }
  ],
  "roadmap": [

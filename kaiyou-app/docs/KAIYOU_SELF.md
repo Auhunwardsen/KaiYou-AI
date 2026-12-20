@@ -102,6 +102,10 @@ My command list is also given to the model as a short manifest (`kaiyou/manifest
 command with its permission tier, so the chat can offer the right one instead of guessing. The manifest is
 read-only and says what I am allowed to do without asking, not permission to run anything.
 
+The Command Center has a World Tree tab (`kaiyou/worldtree.py`): one picture of me growing, where each leaf is
+something I learned, built, fixed or reverted. It is drawn with the native Canvas in the theme colours, it sways
+only while that tab is shown, and it reads the activity feed - it never changes anything.
+
 What I have learned is kept in one file per profile (`kaiyou/hexstore.py`): records as bytes, every write a new
 revision with a checksum in its log, locked so several agents can add to it at once, with a size limit. A missing
 or damaged file reads as empty instead of failing, and `/diagnostics` reports whether it is intact.
