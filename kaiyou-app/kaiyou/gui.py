@@ -990,6 +990,7 @@ class KaiYouWindow:
         self.act_text.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=(0, 8))
         asb.pack(side="right", fill="y", pady=(0, 8))
         self._act_job = None
+        self._act_pending = False
 
         self._build_splitter(sb)
 
@@ -1413,20 +1414,26 @@ class KaiYouWindow:
             return
         n = 0
         try:
-            while n < 2000:
-                item = self.q.get_nowait()
+            while n < 2000 and not self._closed:
+                try:
+                    item = self.q.get_nowait()
+                except queue.Empty:
+                    break
                 n += 1
                 self._handle(item)
-        except queue.Empty:
-            pass
-        cur = self.cur
-        if cur is not None and cur.dirty and self.streaming:
-            gap = 0.06 if len(cur.raw) < 15000 else 0.25
-            if time.monotonic() - self._last_render >= gap:
-                self.tr.render_body(cur, streaming=True)
-                self._last_render = time.monotonic()
-        delay = 30 if (self.streaming or self._busy > 0 or n) else 250
-        self._poll_id = self.root.after(delay, self._poll)
+            if self._closed:
+                return
+            cur = self.cur
+            if cur is not None and cur.dirty and self.streaming:
+                gap = 0.06 if len(cur.raw) < 15000 else 0.25
+                if time.monotonic() - self._last_render >= gap:
+                    self.tr.render_body(cur, streaming=True)
+                    self._last_render = time.monotonic()
+        finally:
+            # Tk reports callback failures. Keep later worker completions flowing.
+            if not self._closed:
+                delay = 30 if (self.streaming or self._busy > 0 or n) else 250
+                self._poll_id = self.root.after(delay, self._poll)
 
     def _handle(self, item):
         kind = item[0]
@@ -2151,21 +2158,33 @@ class KaiYouWindow:
 
     def refresh_activity(self):
         """Live feed; polls every 3 s only while the Activity tab is visible."""
+        if self._closed:
+            return
         if self._act_job:
             self.root.after_cancel(self._act_job)
             self._act_job = None
-        if self.kind != "activity" or self._closed:
+        if self.kind != "activity":
+            return
+        self._act_job = self.root.after(3000, self.refresh_activity)
+        if self._act_pending or not self.sidebar_on or not self.root.winfo_viewable():
             return
         fn = getattr(self.svc, "activity", None)
-        if callable(fn):
-            if not self.act_text.get("1.0", "end-1c").strip():
-                self._act_note("Loading activity…")
-            self.bg(fn, 100, then=self._fill_activity,
-                    err=lambda e: self._act_note("Couldn't load activity. It retries while this tab is open."))
-        else:
+        if not callable(fn):
             self._fill_activity([])
-        if self.sidebar_on:
-            self._act_job = self.root.after(3000, self.refresh_activity)
+            return
+        if not self.act_text.get("1.0", "end-1c").strip():
+            self._act_note("Loading activity…")
+        self._act_pending = True
+        self.bg(fn, 100, then=self._activity_done, err=lambda e: self._activity_done([], failed=True))
+
+    def _activity_done(self, rows, failed=False):
+        self._act_pending = False
+        if self._closed or self.kind != "activity" or not self.sidebar_on or not self.root.winfo_viewable():
+            return
+        if failed:
+            self._act_note("Couldn't load activity. It retries while this tab is open.")
+        else:
+            self._fill_activity(rows)
 
     def _act_note(self, text):
         t = self.act_text
