@@ -10,7 +10,7 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 | What is KaiYou for, and what has been decided? | [IDEAS.md](IDEAS.md) (the universal-application idea, decisions, the layer table) |
 | What was asked for, and is it done? | [FEATURES.md](FEATURES.md) |
 | What gets built next, in what order? | [ROADMAP.md](ROADMAP.md) |
-| Research and performance ideas (v5, reference only, not a task list) | [reference/MASTER_PLAN_V5.docx](reference/MASTER_PLAN_V5.docx) · [what it means for KaiYou](reference/MASTER_PLAN_V5_NOTES.md) |
+| Research and performance ideas (v5, reference only, not a task list) | [reference/guides/MASTER_PLAN_V5.docx](reference/guides/MASTER_PLAN_V5.docx) · [what it means for KaiYou](reference/MASTER_PLAN_V5_NOTES.md) |
 | The invention in one document (ask before computing, imaginary hardware, compute fabric, one entry point) | [reference/WHITE_PAPER_IMAGINARY_HARDWARE.md](reference/WHITE_PAPER_IMAGINARY_HARDWARE.md) |
 | What ideas are waiting, parked or declined? | [IDEAS.md](IDEAS.md) |
 | How does the studio loop work (research -> plan -> measure -> act -> record -> remember)? | [IDEAS.md](IDEAS.md) "The studio loop" and `kaiyou-app/docs/KAIYOU_SELF.md` |
@@ -23,6 +23,7 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 - `history/` holds old plans, release notes and test reports. Do not update it or treat it as current. KaiYou does
   not index it, so it does not learn outdated statements about itself.
 - User guides live in `../kaiyou-app/docs/`. `KAIYOU_SELF.md` there is what KaiYou knows about itself.
+- `reference/guides/` holds the tour and research Word documents; keep them linked rather than loose at the root.
 
 ## Keeping it organized
 
