@@ -25,3 +25,14 @@ def test_copies_ignore_variable_names_but_not_calls():
 def test_cycles():
     assert mm.cycles({"a": ["b"], "b": ["a"], "c": ["a"]}) == [["a", "b"]]
     assert mm.build()["cycles"] == []  # the app has no import loops; keep it that way
+
+
+def test_source_map_from_unpacked_handoff(tmp_path):
+    import subprocess
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / ".audit/build_map.py"
+    (tmp_path / "launch.pyw").write_text("#" * 200001 + "\ndef launch(): pass")
+    subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True)
+    text = (tmp_path / ".audit/repo-map.md").read_text(encoding="utf8")
+    assert "launch.pyw" in text and "2: launch" in text
