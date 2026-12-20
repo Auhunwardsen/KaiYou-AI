@@ -266,3 +266,11 @@ absolute: **one slice held at a time**. The fabric, the video plan and the gover
 ticket before they lease, and a second request **waits** instead of failing. That is the same rule
 `jobs.JobQueue` already applies to `/image`, `/makevideo` and `/model3d` - now the rest of the stack stands in
 that queue too, instead of three private ones.
+
+### The neural system is wired to the same memory
+
+`agent_runtime/neural.py` is the bridge: a task that ends is written into the shared HexStore (one record keyed by
+task id plus a log line), a running task holds the one heavy slice and gives it back, and a held slice makes the
+next task **wait** rather than fail. So the agent runtime, the fabric, the video plan and the governed plan all
+stand in one queue and all write to one memory. `context_refs()` hands a task pointers to what the store already
+knows about its objective (a matching recipe or research reference) instead of copying it in.

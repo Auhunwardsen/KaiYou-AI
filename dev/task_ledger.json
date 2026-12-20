@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 27,
+ "checkpoint": 28,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -284,6 +284,14 @@
    "owner": null,
    "objective": "One resource policy: one heavy job at a time, whoever asks.",
    "evidence": "kaiyou/slices.py (Ticket, acquire, release, wait_for, snapshot, describe, reset); wired into compute_fabric.Fabric.run, video_plan.render and workplan.PlanRunner._advance (a second request waits, never fails); /slices command; agent_tools SAFE_ACTIONS read-only; tests/test_slices.py (5 tests)."
+  },
+  {
+   "task_id": "T-35",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Wire the neural system (agent runtime) to the shared memory and the one resource policy.",
+   "evidence": "kaiyou/agent_runtime/neural.py (remember_task, recall_task, recall_recent, context_refs, shared_memory); engine._finish_locked writes every finished task to the HexStore and releases the slice; _start_locked takes the slice; _loop waits while another holder has it; tests/test_neural.py (5 tests)."
   }
  ],
  "roadmap": [
