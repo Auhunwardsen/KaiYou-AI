@@ -46,6 +46,7 @@ Public API:
 from __future__ import annotations
 
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -62,6 +63,14 @@ MAX_VALUE = 4 * 1024 * 1024
 # Records that only log what happened. The newest ones are kept, so the store cannot fill up and stop saving.
 LOG_LIMITS = {"hw:route:": 1100, "fabric:": 100, "chain:": 200, "price:": 1000, "studio:run:": 200, "plan:": 200,
               "agent:log:": 200, "agent:task:": 500}
+_SEQ = itertools.count()
+
+
+def stamp(at):
+    """A key part that sorts by time and is never the same twice, also for two records in one millisecond."""
+    return f"{int(at * 1000)}-{next(_SEQ) % 1_000_000:06d}"
+
+
 _LOCK = threading.RLock()
 _CACHE = {}
 _WORD = re.compile(r"[a-z0-9_]+")

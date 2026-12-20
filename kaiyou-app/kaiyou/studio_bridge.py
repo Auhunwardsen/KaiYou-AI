@@ -432,7 +432,7 @@ def _record(result, store=None, author="agent"):
     """Write the run into the shared store so the next run can see what was tried."""
     try:
         store = store if store is not None else hexstore.shared_store()
-        key = f"{RUN_LOG_KEY}{int(time.time() * 1000)}-{result.tool}-{result.op}"[: hexstore.MAX_KEY]
+        key = f"{RUN_LOG_KEY}{hexstore.stamp(time.time())}-{result.tool}-{result.op}"[: hexstore.MAX_KEY]
         store.put(key, json.dumps(result.as_dict()), tags=("studio", result.tool, result.op), author=author,
                   note=f"{result.tool} {result.op} {'ok' if result.ok else 'failed'}")
     except Exception:

@@ -288,7 +288,7 @@ class Fabric:
 
     def _record(self):
         try:
-            stamp = int(self.started * 1000)
+            stamp = hexstore.stamp(self.started)
             _store(self.store).put(f"{FABRIC_KEY}{stamp}",
                                    json.dumps({"atoms": [a.as_dict() for a in self.atoms],
                                                "peak": self.peak(), "total": self.total(),

@@ -267,7 +267,7 @@ def release(lease_, store=None, author="agent"):
 def _record(lease_, store=None, author="agent"):
     try:
         store = store if store is not None else hexstore.shared_store()
-        stamp = int(lease_.at * 1000)
+        stamp = hexstore.stamp(lease_.at)
         store.put(f"{ROUTE_KEY}{stamp}-{lease_.status}", json.dumps(lease_.as_dict()),
                   tags=("hw", "route", lease_.status), author=author)
     except Exception:

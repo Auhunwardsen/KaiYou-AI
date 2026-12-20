@@ -132,7 +132,7 @@ def work(request, run=None, atoms=1, store=None, sample=None, router=None, autho
 
 def _record(chain, store, author):
     try:
-        store.put(f"{CHAIN_KEY}{int(chain.at * 1000)}", json.dumps(chain.as_dict(), default=str),
+        store.put(f"{CHAIN_KEY}{hexstore.stamp(chain.at)}", json.dumps(chain.as_dict(), default=str),
                   tags=("dispatch", chain.source), author=author)
     except Exception:
         pass

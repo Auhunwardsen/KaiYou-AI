@@ -110,3 +110,12 @@ def test_routes_are_recorded_in_the_store(tmp_path):
     H.lease(H.Device(cores=4, ram_mb=4096), sample=_Room(), store=store)
     rows = H.recent_routes(store=store)
     assert rows and rows[0]["status"] == "held"
+
+
+def test_two_leases_in_the_same_moment_are_both_recorded(tmp_path, monkeypatch):
+    from kaiyou import hexstore
+    store = hexstore.HexStore(str(tmp_path / "k.hex"))
+    monkeypatch.setattr(H.time, "time", lambda: 1_700_000_000.0)
+    for _ in range(3):
+        H._record(H.Lease(H.Device(), at=1_700_000_000.0), store)
+    assert len(H.recent_routes(store=store)) == 3
