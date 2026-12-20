@@ -1,0 +1,40 @@
+﻿{
+  "better-todo-tree.filtering.excludeGlobs": [
+    "**/archive/**",
+    "**/test-runtime/**",
+    "**/releases/**",
+    "**/release-candidates/**",
+    "**/.audit/**",
+    "**/__pycache__/**",
+    "**/.venv/**",
+    "**/node_modules/**"
+  ],
+  "better-todo-tree.general.tags": [
+    "TODO",
+    "FIXME",
+    "BUG",
+    "HACK",
+    "AUDIT",
+    "PERF"
+  ],
+  "better-todo-tree.highlights.customHighlight": {
+    "AUDIT": {
+      "icon": "beaker",
+      "foreground": "#000000",
+      "background": "#38bdf8",
+      "iconColour": "#38bdf8"
+    },
+    "PERF": {
+      "icon": "flame",
+      "foreground": "#000000",
+      "background": "#f59e0b",
+      "iconColour": "#f59e0b"
+    },
+    "FIXME": {
+      "icon": "alert",
+      "foreground": "#ffffff",
+      "background": "#ef4444",
+      "iconColour": "#ef4444"
+    }
+  }
+}
