@@ -8,6 +8,7 @@ import logging
 import os
 import posixpath
 import re
+import sys
 import zipfile
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
@@ -123,7 +124,11 @@ def _read_pdf(path):
     try:
         from pypdf import PdfReader
     except ImportError:
-        return ""
+        from .media_text import tools_dir
+        if not os.path.isdir(os.path.join(tools_dir(), "pypdf")):
+            return ""
+        sys.path.append(tools_dir())  # last, so it only fills in what is missing
+        from pypdf import PdfReader
     reader = PdfReader(path)
     if reader.is_encrypted and not reader.decrypt(""):
         return ""

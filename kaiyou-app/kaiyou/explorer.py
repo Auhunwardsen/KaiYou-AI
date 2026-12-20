@@ -1,7 +1,7 @@
 """KaiYou explores the web by itself: notice what it does not know, find it, examine it, use it.
 
   notice   questions it had nothing for, answers marked as bad, and the user's interests (wants)
-  find     a general search for the topic, never the user's own words when they look private
+  find     open search indexes, then the links of good pages to new sites; private looking words are never sent
   examine  robots.txt, relevance, quality, duplicates, and what several independent sites mention
   use      good pages join the chat index as untrusted web reference; sites that help answers are preferred later,
            sites behind bad answers are dropped
@@ -24,13 +24,14 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
+from html.parser import HTMLParser
 
 from kaiyou import bandwidth, config, owned, polite, webmind
 from kaiyou.replies import reply as _r
 
 EVERY = 20 * 60               # one topic per 20 idle minutes
 VIDEO_EVERY = 12 * 3600       # videos cost the most, so at most two a day
-PAGES_PER_TOPIC = 3
+PAGES_PER_TOPIC, VISITS_PER_TOPIC = 3, 10
 MAX_PAGE, MAX_FILE = 3 * 1024 ** 2, 20 * 1024 ** 2
 MAX_TEXT = 60_000             # characters kept of one page
 KEEP_PAGES = 400              # explored pages kept; the least useful go first
@@ -43,9 +44,10 @@ _OFFICE = "application/vnd.openxmlformats-officedocument."
 DOC_TYPES = {"application/pdf": ".pdf", "application/epub+zip": ".epub",
              _OFFICE + "wordprocessingml.document": ".docx", _OFFICE + "presentationml.presentation": ".pptx"}
 PAGE_TYPES = ("text/html", "application/xhtml+xml", "text/plain", "text/markdown")
-VIDEO_HOSTS = ("youtube.com", "youtu.be", "vimeo.com", "dailymotion.com", "media.ccc.de")
+# Not read: logins, shops, search pages, catalogs without text, and video sites that forbid automated collection.
 SKIP_HOSTS = ("facebook.com", "instagram.com", "x.com", "twitter.com", "tiktok.com", "pinterest.com", "linkedin.com",
-              "amazon.com", "ebay.com", "duckduckgo.com", "google.com", "bing.com")
+              "amazon.com", "ebay.com", "duckduckgo.com", "google.com", "bing.com", "youtube.com", "youtu.be",
+              "vimeo.com", "dailymotion.com", "worldcat.org", "doi.org", "archive.org", "wikimedia.org", "wikidata.org")
 OFF_TOPIC, FRAGMENTS, REPEATS = ("not about the topic", "a list of links or fragments, not an explanation",
                                  "repeats itself")
 COMMANDS = {"explore": {"usage": "/explore [status|now|setup [yes]]", "group": "Self",
@@ -270,6 +272,13 @@ def _reserve(n):
     return cap > 0 and _ledger().reserve(int(n), cap)
 
 
+def _refund(n):
+    """Give back what was reserved but not downloaded."""
+    m = _ledger()
+    if n > 0 and m.settings.get("used", 0) >= n:
+        m.commit(m.docs, m.refs, dict(m.settings, used=m.settings["used"] - n))
+
+
 def _halt():
     """Why exploring must stop now, or None. Checked between blocks, so a game stops it within about a second."""
     if not config.Config().get("web_learning"):
@@ -301,16 +310,19 @@ def get(url, limit=MAX_PAGE, types=None):
         if not _reserve(size):
             raise Stop("the daily download limit is reached")
         data, check, started, rate = bytearray(), 0.0, time.monotonic(), _rate()
-        while block := r.read(16384):
-            data += block
-            if len(data) > size:
-                raise ValueError("too large")
-            now = time.monotonic()
-            if now - check > 1:
-                check, rate = now, _rate()
-                if why := _halt():
-                    raise Stop(why)
-            time.sleep(min(2.0, max(0.0, len(data) / rate - (now - started))))
+        try:
+            while block := r.read(16384):
+                data += block
+                if len(data) > size:
+                    raise ValueError("too large")
+                now = time.monotonic()
+                if now - check > 1:
+                    check, rate = now, _rate()
+                    if why := _halt():
+                        raise Stop(why)
+                time.sleep(min(2.0, max(0.0, len(data) / rate - (now - started))))
+        finally:
+            _refund(size - len(data))
         return r.geturl(), f"{kind};{r.headers.get_content_charset() or ''}", bytes(data)
 
 
@@ -358,20 +370,63 @@ def _document(data, ext):
 
 
 # ------------------------------------------------------------------ find
-def search(query):
-    """[{title, url, snippet}] from a web search with strict safe search, or from Wikipedia when that fails."""
-    from kaiyou import powertools
+class _LinkParser(HTMLParser):
+    def __init__(self, base):
+        super().__init__(convert_charrefs=True)
+        self.base, self.url, self.text, self.links = base, None, "", []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            href = dict(attrs).get("href") or ""
+            self.url, self.text = urllib.parse.urljoin(self.base, href) if href[:1] not in ("#", "") else None, ""
+
+    def handle_data(self, data):
+        if self.url and len(self.text) < 300:
+            self.text += data
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.url:
+            self.links.append({"url": self.url, "title": re.sub(r"\s+", " ", self.text).strip(), "snippet": ""})
+            self.url = None
+
+
+def _links(html, base):
+    """Links of a page to other sites, with their text. This is how exploring gets from known to new places."""
+    parser = _LinkParser(base)
     try:
-        url = "https://html.duckduckgo.com/html/?kp=1&q=" + urllib.parse.quote_plus(query)
-        if _allowed(url):
-            found = powertools.parse_ddg(get(url, types=PAGE_TYPES)[2].decode("utf-8", "replace"))
-            if found:
-                return found
-    except (OSError, ValueError):
+        parser.feed(html)
+    except (ValueError, AssertionError):
         pass
-    titles = webmind._search_titles(get(webmind.WIKI_SEARCH + urllib.parse.quote(query))[2])
+    home = _host(base)
+    return [dict(link, linked=True) for link in parser.links
+            if link["url"].startswith(("https://", "http://")) and _host(link["url"]) != home and link["title"]][:400]
+
+
+def _index(url, read):
+    """Ask one open search index. It may be down or busy; exploring then uses the others."""
+    try:
+        return read(json.loads(get(url, types=("application/json",))[2]))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def search(query):
+    """[{title, url, snippet}] from indexes that offer their search to programs.
+
+    Marginalia covers independent sites, Wikipedia gives a starting page whose references lead further."""
+    q = urllib.parse.quote(query)
+    found = _index("https://api2.marginalia-search.com/search?count=10&query=" + q, lambda data: [
+        {"title": r.get("title") or "", "url": r["url"], "snippet": r.get("description") or ""} for r in data["results"]])
+    titles = webmind._search_titles(get(webmind.WIKI_SEARCH + q)[2])
     return [{"title": t.replace("_", " "), "snippet": "",
-             "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(t)} for t in titles]
+             "url": "https://en.wikipedia.org/wiki/" + urllib.parse.quote(t)} for t in titles[:4]] + found
+
+
+def search_videos(topic):
+    """Videos up to an hour on PeerTube sites, from the network's own open search."""
+    return _index("https://sepiasearch.org/api/v1/search/videos?" + urllib.parse.urlencode(
+        {"search": topic, "count": 10, "nsfw": "false", "isLive": "false", "durationMax": 3600, "languageOneOf": "en"}),
+        lambda data: [{"title": v["name"], "url": v["url"], "snippet": v.get("description") or ""} for v in data["data"]])
 
 
 def _site(st, host):
@@ -386,23 +441,21 @@ def _score(st, host):
     return (1 + s.get("good", 0)) / (2 + s.get("good", 0) + s.get("bad", 0))
 
 
-def choose(st, topic, results, videos=False):
-    """The best results from different sites, without pages already read and sites that kept disappointing."""
-    words, ranked = _terms(topic), []
-    for place, r in enumerate(results[:20]):
+def choose(st, topic, results):
+    """[(url, title)], best first, without pages already read and sites that kept disappointing. A link counts only
+    when its own words are about the topic; a search result has already been matched by the index."""
+    words, ranked = _terms(topic), {}
+    for place, r in enumerate(results):
         url = re.sub(r"^http:", "https:", r["url"].split("#")[0])
         host = _host(url)
-        if (not host or _on(SKIP_HOSTS, host) or _on(VIDEO_HOSTS, host) != videos or url in st["pages"]
-                or _score(st, host) < 0.25):
+        if not host or _on(SKIP_HOSTS, host) or url in st["pages"] or url in ranked or _score(st, host) < 0.25:
             continue
-        overlap = len(words & _terms(r["title"] + " " + r.get("snippet", ""))) / max(1, len(words))
-        ranked.append((overlap + _score(st, host) - place * 0.03, host, url, r["title"]))
-    picked, hosts = [], set()
-    for _, host, url, title in sorted(ranked, reverse=True):
-        if host not in hosts or videos:
-            hosts.add(host)
-            picked.append((url, title))
-    return picked
+        path = urllib.parse.unquote(urllib.parse.urlsplit(url).path).replace("_", " ")
+        overlap = len(words & _terms(f"{r['title']} {r.get('snippet', '')} {path}")) / max(1, len(words))
+        if r.get("linked") and overlap < 0.5:
+            continue
+        ranked[url] = (overlap + _score(st, host) - min(place, 20) * 0.02, r["title"])
+    return [(url, title) for url, (_, title) in sorted(ranked.items(), key=lambda kv: -kv[1][0])]
 
 
 # ------------------------------------------------------------------ examine
@@ -414,22 +467,34 @@ would you your best tips""".split())
 
 
 def _terms(text):
-    return {w[:-1] if len(w) > 4 and w.endswith("s") and not w.endswith("ss") else w
-            for w in _WORD.findall(str(text).casefold()) if len(w) > 2 and w not in _COMMON}
+    """Content words: "side-chains" and "sidechain" count as the same one."""
+    words = (w.replace("-", "").replace("'", "") for w in _WORD.findall(str(text).casefold()) if w not in _COMMON)
+    return {w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith("ss") else w for w in words if len(w) > 2}
+
+
+def _about(topic, title, paragraphs):
+    """True when the title names the topic or at least two places really discuss it. Words that are merely scattered
+    over a long page do not count: a biography can contain every word of a mixing question."""
+    words = _terms(topic)
+    if not words:
+        return True
+    if len(words & _terms(title)) / len(words) > 0.5:
+        return True
+    pairs = (_terms(" ".join(paragraphs[i:i + 2])) for i in range(0, len(paragraphs), 2))
+    return sum(len(words & have) / len(words) > 0.6 for have in pairs) >= 2
 
 
 def _paragraphs(text):
     return [p.strip() for p in re.split(r"\n+", text) if len(p.strip()) > 60]
 
 
-def examine(topic, text, kept=()):
+def examine(topic, text, kept=(), title=""):
     """None when the text is worth keeping, otherwise the reason it is not."""
     paragraphs = _paragraphs(text)
     body = " ".join(paragraphs)
     if len(body) < 800:
         return "too little readable text"
-    words = _terms(topic)
-    if words and len(words & _terms(body)) / len(words) < 0.6:
+    if not _about(topic, title, paragraphs):
         return OFF_TOPIC
     if len(re.findall(r"[.!?](?:\s|$)", body)) < len(body) / 600 and not re.search(r"\[\d+:\d\d\]", text):
         return FRAGMENTS  # automatic captions have time marks and no punctuation, so they are exempt
@@ -531,7 +596,7 @@ def _prune(st, store):
 
 # ------------------------------------------------------------------ one round
 def _read(url, title):
-    """(final url, title, text) of one page or document."""
+    """(final url, title, text, links) of one page or document."""
     from kaiyou import powertools
     if not _allowed(url):
         raise ValueError("the site asks programs not to read this page")
@@ -540,15 +605,15 @@ def _read(url, title):
         raise ValueError("the site asks programs not to read this page")
     kind, _, charset = kind.partition(";")
     if kind in DOC_TYPES:
-        return final, title, _document(data, DOC_TYPES[kind])
+        return final, title, _document(data, DOC_TYPES[kind]), []
     try:
         raw = data.decode(charset or "utf-8", "replace")
     except LookupError:
         raw = data.decode("utf-8", "replace")
     if kind in ("text/plain", "text/markdown"):
-        return final, title, raw
+        return final, title, raw, []
     found, text = powertools.html_to_text(raw)
-    return final, found or title, text
+    return final, found or title, text, _links(raw, final)
 
 
 def _watch(url, title):
@@ -561,7 +626,7 @@ def _watch(url, title):
         raise Stop(str(e)) from e
     except media_text.MediaError as e:
         raise ValueError(str(e)) from e
-    return url, video["title"] or title, video["text"]
+    return url, video["title"] or title, video["text"], []
 
 
 def _video_ready():
@@ -589,13 +654,19 @@ def explore(svc):
         try:
             if reason := _halt():
                 raise Stop(reason)
-            for url, title in choose(st, topic, search(query))[:PAGES_PER_TOPIC * 2]:
-                if len(good) < PAGES_PER_TOPIC:
-                    _visit(st, topic, url, title, good, notes, _read)
+            found, hosts = search(query), set()
+            for _ in range(VISITS_PER_TOPIC):
+                best = next((c for c in choose(st, topic, found) if _host(c[0]) not in hosts), None)
+                if len(good) == PAGES_PER_TOPIC or not best:
+                    break
+                hosts.add(_host(best[0]))  # one page per site, so the pages can check each other
+                found += _visit(st, topic, *best, good, notes, _read)
             if time.time() - st.get("video", 0) > VIDEO_EVERY and _video_ready():
                 st["video"] = time.time()
-                for url, title in choose(st, topic, search(query + " tutorial site:youtube.com"), videos=True)[:2]:
-                    if _visit(st, topic, url, title, good, notes, _watch):
+                for url, title in choose(st, topic, search_videos(topic))[:2]:
+                    before = len(good)
+                    _visit(st, topic, url, title, good, notes, _watch)
+                    if len(good) > before:
                         break
         except Stop as e:
             stopped = f"Waiting: {e}"
@@ -612,10 +683,11 @@ def explore(svc):
 
 
 def _visit(st, topic, url, title, good, notes, reader):
-    host, final = _host(url), url
+    """Read and examine one page. Returns the links worth following from it."""
+    host, final, links = _host(url), url, []
     try:
-        final, title, text = reader(url, title)
-        problem = examine(topic, text, [g["text"] for g in good])
+        final, title, text, links = reader(url, title)
+        problem = examine(topic, text, [g["text"] for g in good], title)
     except Stop:
         raise
     except Exception as e:  # one broken page must not end the round
@@ -624,10 +696,10 @@ def _visit(st, topic, url, title, good, notes, reader):
         if problem in (OFF_TOPIC, FRAGMENTS, REPEATS):
             _site(st, host)["bad"] += 1
         notes.append(f"{host}: {problem[:80]}")
-        return False
+        return links if problem != OFF_TOPIC else []
     _site(st, host)["good"] += 1
     good.append({"url": final, "title": title, "text": text, "host": _host(final)})
-    return True
+    return links
 
 
 def _finish(svc, st, topic, why, good, notes):
