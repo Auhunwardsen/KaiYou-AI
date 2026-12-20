@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
+from verify import check_archive_layout
 import re
 import sys
 
@@ -89,6 +90,7 @@ with ZipFile(temp, "w", ZIP_DEFLATED, compresslevel=3) as archive:
         checksums.append(digest.hexdigest()+"  "+name)
     archive.writestr(prefix+"SHA256SUMS.txt", "\n".join(checksums)+"\n")
 with ZipFile(temp) as archive:
+    check_archive_layout(archive)
     for line in archive.read(prefix+"SHA256SUMS.txt").decode().splitlines():
         with archive.open(prefix+line[66:]) as entry:
             digest = hashlib.sha256()

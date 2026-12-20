@@ -42,7 +42,8 @@ def test_packaged_tools_and_streamed_content(tmp_path):
     root = tmp_path / "stage"
     for name in ("package.py", "README.md", "AGENTS.md", "CLAUDE.md", "TODO.md", ".gitignore",
                  "LICENSE", "START HERE.md", "QUICK START.txt", "verify.py", "kaiyou-app/kaiyou/__init__.py",
-                 ".audit/build_map.py", ".audit/update_manifest.py"):
+                 ".audit/build_map.py", ".audit/update_manifest.py", "KaiYou Hub.bat",
+                 "kaiyou-app/kaiyou/brain.py", "kaiyou-app/kaiyou/profiles.py", "kaiyou-app/kaiyou/live_center.py"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, root / name)
     runtime = tmp_path / "test-runtime/python"
@@ -57,3 +58,19 @@ def test_packaged_tools_and_streamed_content(tmp_path):
             assert archive.read(prefix + "kaiyou-app/sample.bin") == data
             assert (prefix + ".audit/build_map.py" in archive.namelist()) == (not flags)
             assert (prefix + "runtime/pythonw.exe" in archive.namelist()) == bool(flags)
+
+
+def test_reject_mixed_or_legacy_candidates(tmp_path):
+    import pytest
+    from zipfile import ZipFile
+
+    for extra in ("nova-ai/nova/brain.py", "copy/kaiyou-app/kaiyou/brain.py", "copy/KaiYou Hub.bat", None):
+        with ZipFile(tmp_path / "suite.zip", "w") as archive:
+            launcher = "kaiyou-app kaiyou.profiles kaiyou.live_center" if extra else "nova-ai nova.profiles"
+            archive.writestr("KaiYou/KaiYou Hub.bat", launcher)
+            for module in ("__init__", "brain", "profiles", "live_center"):
+                archive.writestr(f"KaiYou/kaiyou-app/kaiyou/{module}.py", "")
+            if extra:
+                archive.writestr("KaiYou/" + extra, "")
+            with pytest.raises(ValueError):
+                verify.check_archive_layout(archive)
