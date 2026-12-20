@@ -21,15 +21,40 @@ jobs:
     name: Installation and command checks
     runs-on: ubuntu-24.04
     timeout-minutes: 8
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+          fetch-depth: 2
+      - name: Select coverage without suppressing required checks
+        id: scope
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          scope=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            BEFORE=$(git rev-parse HEAD^1)
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF" != refs/heads/main && "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == pull_request && "$BASE" != main ]]; then
+            if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              if git diff --quiet "$BEFORE" HEAD -- . ':(exclude)*.md' ':(exclude)SHA256SUMS.txt'; then
+                scope=docs
+              elif git diff --quiet "$BEFORE" HEAD -- . ':(exclude)project-board/**' ':(exclude)*.md' ':(exclude)SHA256SUMS.txt'; then
+                scope=board
+              fi
+            fi
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: .github/requirements-ci.txt
       - name: Install runtime dependencies
-        run: python -m pip install pytest numpy Pillow psutil mido requests
+        run: python -m pip install -r .github/requirements-ci.txt
       - name: Verify every file in the integrity manifest
         run: python verify.py
       - name: Check installation and command registry
@@ -60,6 +85,8 @@ jobs:
           tests/test_ui_window.py::test_poll_recovers_after_callback_error_and_stops_on_close
 
   test:
+    needs: preflight
+    if: needs.preflight.outputs.scope != 'docs'
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -70,24 +97,38 @@ jobs:
         os: [ubuntu-24.04]
         python: ['3.12', '3.13', '3.14']
         include:
+          - os: macos-latest
+            python: '3.12'
           - os: windows-latest
             python: '3.12'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: .github/requirements-ci.txt
       - name: Install test dependencies
-        run: python -m pip install pytest numpy Pillow psutil mido requests
+        run: python -m pip install -r .github/requirements-ci.txt
+      - name: Project board contracts
+        if: needs.preflight.outputs.scope == 'board'
+        run: python -m pytest -q -p no:cacheprovider --junitxml=results.xml project-board
+      - name: macOS headless smoke
+        if: runner.os == 'macOS' && needs.preflight.outputs.scope == 'full'
+        working-directory: kaiyou-app
+        env:
+          KAIYOU_HOME: ${{ runner.temp }}/kaiyou
+          KAIYOU_HEADLESS_TESTS: '1'
+        run: python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests/test_video_plan.py tests/test_workers.py tests/test_winplace.py
       - name: Install virtual display
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.preflight.outputs.scope == 'full'
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends xvfb xauth libtk8.6
       - name: Linux full suite with virtual display
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.preflight.outputs.scope == 'full'
         working-directory: kaiyou-app
         env:
           KAIYOU_HOME: ${{ runner.temp }}/kaiyou
@@ -96,7 +137,7 @@ jobs:
           XDG_DATA_HOME: ${{ runner.temp }}/kaiyou-data
         run: xvfb-run --auto-servernum python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests ../project-board ../dev
       - name: Windows desktop and background test isolation
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && needs.preflight.outputs.scope == 'full'
         working-directory: kaiyou-app
         env:
           KAIYOU_HOME: ${{ runner.temp }}/kaiyou
@@ -108,7 +149,7 @@ jobs:
           tests/test_capabilities.py ../dev/test_local_monitor.py tests/test_skeletons.py
       - name: Save test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: tests-${{ matrix.os }}-${{ matrix.python }}
           path: results.xml
