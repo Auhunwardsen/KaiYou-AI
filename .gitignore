@@ -33,3 +33,5 @@ dev/LIVE_HANDOFF.md
 # written by the tests on every run
 kaiyou-app/tests/screens/
 kaiyou-app/tests/fixtures/
+
+.audit/repo-map.md
