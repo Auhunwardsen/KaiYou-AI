@@ -41,7 +41,8 @@ APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # .../ka
 COPY_DIRS = ("kaiyou", "nova", "tests", "dev")  # nova: the compatibility name
 SUITE_EXTRAS = ("Samples", "fl-companion")
 PROTECTED = ("kaiyou/engines/", "kaiyou/selfrepair.py", "kaiyou/journal.py", "kaiyou/plugins.py", "kaiyou/polite.py",
-             "kaiyou/updater.py", "kaiyou/safemode.py")  # safety code the model may never rewrite
+             "kaiyou/updater.py", "kaiyou/safemode.py", "kaiyou/hexstore.py",
+             "kaiyou/approvals.py")  # safety code the model may never rewrite
 MAX_KEEP = 20
 AUTO_EVERY_HOURS = 6
 TEST_TIMEOUT = 1200

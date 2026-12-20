@@ -7,8 +7,8 @@ supervisor learned, and an older version can always be restored.
 
 What this adds over the engine's own snapshot store (kaiyou/engines/blackhole/hexbin.py, which is never edited):
   * **Versioned, not just rewritten**: each commit appends a manifest entry (parent, time, author, records
-    added/removed, logical and file size, sha256). `/hexstore log` shows the chain and `/hexstore revert <rev>`
-    puts an older version back.
+    added/removed, logical and file size, sha256). The log is the record of what changed and who changed it; an
+    exported copy can be put back with `restore`.
   * **Durable, verified**: every version is written with a checksum and fsynced; a version whose checksum or
     record count does not match is refused, never half-read. A missing or corrupt file is an empty store, never
     an error.
@@ -39,7 +39,7 @@ Public API:
   store.stats()                     -> dict
   store.verify()                    -> (ok, message)
   store.log(limit=20)               -> [(rev, time, author, added, removed, bytes, sha)]
-  store.revert(rev, author="")      -> new rev with the records of `rev`
+  store.restore(copy, author="")    -> new rev with the records of an exported copy
   store.export(dest)                -> path of a copy
   shared_store()                    -> the profile's store (one per profile, shared by every agent)
 """
@@ -58,9 +58,6 @@ MAGIC = b"KHS1"
 DEFAULT_BUDGET = 64 * 1024 * 1024
 DEFAULT_RECORDS = 20000
 MAX_KEY = 512
-GRAVEYARD = 200           # how many replaced or removed records keep their old value for older revisions
-TOMBSTONES = 3            # how many old values each of those keeps
-TOMBSTONE_BYTES = 8192    # a record bigger than this is not kept as a tombstone
 MAX_VALUE = 4 * 1024 * 1024
 _LOCK = threading.RLock()
 _CACHE = {}
@@ -73,16 +70,6 @@ class StoreError(ValueError):
 
 def _sha(data):
     return hashlib.sha256(data).hexdigest()
-
-
-def _table_digest(records):
-    """Digest of the record table only (keys and values), used to prove a rebuilt old revision is the real one."""
-    h = hashlib.sha256()
-    for key, value in sorted(records.items()):
-        k = key.encode("utf-8")
-        h.update(struct.pack("<H", len(k)) + k)
-        h.update(struct.pack("<I", len(value)) + value)
-    return h.hexdigest()
 
 
 def _pack(records, meta, rev):
@@ -178,7 +165,6 @@ class HexStore:
         self.meta = meta if isinstance(meta.get("records"), dict) else {"records": {}, "history": []}
         self.meta.setdefault("records", {})
         self.meta.setdefault("history", [])
-        self.meta.setdefault("graveyard", {})
 
     def _write(self, records, meta, rev):
         blob = _pack(sorted(records.items()), meta, rev)
@@ -205,15 +191,14 @@ class HexStore:
 
     # ---------------------------------------------------------------- writes
     def _commit(self, records, meta, author, added, removed):
-        """Write the next revision. Each history entry keeps the digest of its own record table, so an older
-        revision can be rebuilt (and checked) from the current file."""
+        """Write the next revision and append its log entry (time, author, counts, size, digest)."""
         meta = dict(meta)
         history = list(meta.get("history") or [])
         rev = self.rev + 1
         blob = _pack(sorted(records.items()), meta, rev)
         history.append({"rev": rev, "time": time.time(), "author": str(author or "")[:80],
                         "added": added, "removed": removed, "records": len(records),
-                        "bytes": len(blob), "sha": _sha(blob), "table": _table_digest(records)})
+                        "bytes": len(blob), "sha": _sha(blob)})
         meta["history"] = history[-200:]
         meta["records"] = {k: v for k, v in (meta.get("records") or {}).items() if k in records}
         self._write(records, meta, rev)
@@ -239,13 +224,8 @@ class HexStore:
                 records[key] = value
                 meta = dict(self.meta)
                 meta["records"] = dict(meta.get("records") or {})
-                # at_rev is the revision at which this content appeared; a replace gets the new revision
-                # (self.rev + 1), so the revision it replaces is never claimed to hold the new content.
                 meta["records"][key] = {"tags": [str(t)[:40] for t in tags][:12], "at": time.time(),
-                                        "at_rev": self.rev + 1,
                                         "author": str(author or "")[:80], "note": str(note or "")[:200]}
-                if existed:
-                    self._tombstone(meta, key, self.records[key], self.rev)   # the value held up to now
                 return self._commit(records, meta, author, 0 if existed else 1, 0)
 
     def remove(self, key, author=""):
@@ -257,72 +237,31 @@ class HexStore:
                 records = dict(self.records)
                 del records[key]
                 meta = dict(self.meta)
-                self._tombstone(meta, key, self.records[key], self.rev)   # the value held up to now
                 meta["records"] = {k: v for k, v in (meta.get("records") or {}).items() if k != key}
                 return self._commit(records, meta, author, 0, 1)
 
-    def _tombstone(self, meta, key, value, at_rev):
-        """Keep the value a record had before it changed or was removed, so an older revision can be rebuilt.
-        Kept for at most GRAVEYARD records and TOMBSTONES versions each; older ones are dropped."""
-        if len(value) > TOMBSTONE_BYTES:
-            return
-        grave = meta.setdefault("graveyard", {})
-        older = [t for t in grave.get(key, []) if int(t.get("rev") or 0) < at_rev]
-        older.append({"rev": at_rev, "value": value.hex()})
-        grave[key] = older[-TOMBSTONES:]
-        while len(grave) > GRAVEYARD:
-            oldest = min(grave, key=lambda k: max((t.get("rev", 0) for t in grave[k]), default=0))
-            del grave[oldest]
-
-    def revert(self, rev, author=""):
-        """Make the records of an older revision current again (as a new revision, so nothing is lost)."""
+    def restore(self, copy, author=""):
+        """Bring the records of an exported copy back as the next revision. Nothing is lost: the revision
+        before the restore stays in the log, and its own exported copy can be restored the same way."""
         with _LOCK, self._lock:
             with _file_lock(self.path):
                 self._load()
-                want = int(rev)
-                if want == self.rev:
+                try:
+                    with open(copy, "rb") as f:
+                        blob = f.read()
+                except OSError as exc:
+                    raise StoreError(f"could not read {copy}: {exc}") from None
+                _rev, records, _meta = _unpack(blob)
+                records = dict(records)
+                if records == self.records:
                     return self.rev
-                records, meta = self._snapshot(want)
-                if records is None:
-                    raise StoreError(f"no revision {want} in this store")
+                meta = dict(self.meta)
+                meta["records"] = {k: v for k, v in (meta.get("records") or {}).items() if k in records}
+                for key in records:
+                    if key not in meta["records"]:
+                        meta["records"][key] = {"tags": [], "at": time.time(), "author": str(author or "")[:80],
+                                                "note": "restored"}
                 return self._commit(records, meta, author, len(records), 0)
-
-    def _snapshot(self, rev):
-        """Records of an earlier revision, proven by the digest stored with that revision.
-
-        Every revision keeps the digest of its own record table and, for a record that has since been removed or
-        changed, its old value (bounded: the newest 200 such tombstones). A revision is returned only when the
-        rebuilt table matches the stored digest; otherwise it is refused, never guessed."""
-        if rev == self.rev:
-            return dict(self.records), dict(self.meta)
-        entry = next((h for h in (self.meta.get("history") or []) if h.get("rev") == rev), None)
-        if entry is None:
-            return None, None
-        records = {}
-        for key, value, info in self.records_with_meta():
-            at = int(info.get("at_rev") or 0)
-            if not at or at <= rev:
-                records[key] = value
-        for key, older in (self.meta.get("graveyard") or {}).items():
-            # newest first: the first value that was stored at or before the wanted revision is the one it had
-            for tomb in sorted(older or [], key=lambda t: -int(t.get("rev") or 0)):
-                if int(tomb.get("rev") or 0) <= rev:
-                    records[key] = bytes.fromhex(tomb.get("value", ""))
-                    break
-        if entry.get("table") and _table_digest(records) != entry["table"]:
-            return None, None
-        # the records of the old revision keep the tags/author they had then
-        meta = dict(self.meta)
-        meta["records"] = {k: dict(v) for k, v in (self.meta.get("records") or {}).items() if k in records}
-        # a rebuilt old revision still needs its own value kept, so a later revert can reach it again
-        for key, value in records.items():
-            live = (self.meta.get("records") or {}).get(key) or {}
-            if self.records.get(key) != value and int(live.get("at_rev") or 0) > rev:
-                meta.setdefault("graveyard", {})
-                older = [t for t in meta["graveyard"].get(key, []) if int(t.get("rev") or 0) < rev]
-                older.append({"rev": rev, "value": value.hex()})
-                meta["graveyard"][key] = older[-TOMBSTONES:]
-        return records, meta
 
     # ---------------------------------------------------------------- reads
     def get(self, key):

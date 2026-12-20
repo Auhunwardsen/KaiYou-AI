@@ -2,6 +2,26 @@
 
 Set by the owner. They apply to the app, to KaiYou's own AI and to anyone working on the code.
 
+## Standing orders (always on)
+
+Four words the owner keeps in front of every change. They are a filter for each decision, not a separate feature:
+
+- **Architecture** - put new code in the layer that owns the job (see `docs/IDEAS.md`). One system: one memory, one
+  job queue, one game check, one undo log, one process list. No feature grows its own loop, store or helper that
+  duplicates an existing one; extend the owner of that job instead.
+- **Stability** - never break what works. Keep public names and behaviour, catch and report rather than crash, and
+  make every new path fail safe (corrupt or missing data reads as empty, never as an error).
+- **Optimization** - make it cheaper every time it is touched: fewer files, less memory, less background work, less
+  code that does nothing. Measured before and after for anything claimed as faster.
+- **Universal** - works on any PC, OS and hardware; no assumption about one person, hobby or setup. Detect, do not
+  assume, and keep the fallback path working where a feature cannot run.
+- **Self-efficient** - KaiYou should do more of its own housekeeping: clean up after itself, prune its own caches
+  and test copies, notice and repair its own failures, and improve itself through the gated self-build path. A
+  change that adds work for the owner to do by hand is the wrong shape.
+
+When two of these pull apart, safety and reversibility win first, then stability, then the rest. Record the choice
+where the decision belongs (`docs/IDEAS.md` for concepts, `docs/FEATURES.md` for features).
+
 ## Evolving the rules
 
 These rules guide current work; they are not a reason to block the product from evolving. When the owner asks for a

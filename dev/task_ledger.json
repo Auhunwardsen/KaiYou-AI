@@ -1,259 +1,259 @@
 {
-  "project": "KaiYou Suite",
-  "source_baseline": "1.5.1",
-  "checkpoint": 12,
-  "resume_task": "T-09",
-  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
-  "tasks": [
-    {
-      "task_id": "T-01",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Run the full regression baseline and record environment and results.",
-      "evidence": "Linux Python 3.12: 644 passed, 11 skipped in 92.21s; source manifest verified 296 files. See BASELINE.md."
-    },
-    {
-      "task_id": "T-02",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Map imports/dependencies across kaiyou-app and fl-companion, identify duplication, and reconcile the original TODO with the actual source.",
-      "evidence": "dev/MODULE_MAP.md, produced by dev/module_map.py (3 tests): 96 modules, no load-time import cycles, 8 exact function copies, open TODO items checked against the source."
-    },
-    {
-      "task_id": "T-03",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Maintain the versioned task ledger and create a durable source checkpoint with rollback provenance.",
-      "evidence": "The ledger, baseline report, and source provenance are tracked together as checkpoint 1 on the development branch."
-    },
-    {
-      "task_id": "T-04",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Design and implement the built-in agent supervisor, logical roles, and local model reuse.",
-      "evidence": "Service /team, bounded profile queue, foreground lease, registry check and dependency synthesis. test_agent_chat.py and test_agent_runtime_engine.py passed. Local qwen3.5:4b completed research, testing and synthesis on 17+25."
-    },
-    {
-      "task_id": "T-05",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Implement bounded delegation, task dependencies, budgets, cancellation, and loop prevention.",
-      "evidence": "Dependencies, bounded and inherited budgets, depth and task limits, cancel of child tasks, timeouts, repeat-call and ancestor loop detection, saved state. Built (mocked): tests/test_agent_runtime_engine.py, plus tests/test_agent_runtime_contracts.py."
-    },
-    {
-      "task_id": "T-06",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Create a validated capability registry and unified intent routing while preserving legacy commands.",
-      "evidence": "kaiyou/capabilities.py (validated registry) and kaiyou/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
-    },
-    {
-      "task_id": "T-07",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Define shared application infrastructure, project/asset formats, and event exchange.",
-      "evidence": "Shared contract definitions and asset exchange fixtures in kaiyou/shared_contracts.py. 25 checks in test_shared_contracts.py. Live app adoption remains under R-03."
-    },
-    {
-      "task_id": "T-08",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "Add the native jobs panel for /jobs in Blueprint Phase A, including status, cancellation and failure recovery.",
-      "evidence": "Generation jobs in Hub View and Project progress. Native Windows tests exercised pause, resume, declined and confirmed cancellation and draft-only retry. 28 passing with tests/test_jobs.py and tests/test_job_panel.py."
-    },
-    {
-      "task_id": "T-09",
-      "priority": "P1",
-      "status": "in_progress",
-      "owner": null,
-      "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
-      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md. Verified against main: dev/task_ledger.json checkpoint 3, 2026-12-20."
-    },
-    {
-      "task_id": "T-10",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "Review and merge the finished work-links branch: web explorer, media-to-text and document readers.",
-      "evidence": "Merged origin/work-links into development (merge commit 820bea9): explorer.py, media_text.py, readers.py and tests/test_explorer.py, test_media_text.py, test_readers.py. Kept development's docs and 1.6 code (approvals.py, diagnostics.py, T-13/T-14 store and learn work, the tier gate); resolved commands.py by hand (both the explorer module and approvals/diagnostics registered, explorer given its own context), removed an older duplicate _sync_right_panel_visibility that the merge duplicated, and initialised gui._narrow/_wbucket. No nova-ai/ files came across."
-    },
-    {
-      "task_id": "T-11",
-      "priority": "P1",
-      "status": "queued",
-      "owner": null,
-      "objective": "Review the saved work-* branches in docs/ROADMAP.md, keep what is better, delete the rest.",
-      "evidence": "After T-10: delete work-links, work-media, work-readers, work-ui-layout, work-single-model-clarity, restructure and work-menu. Keep work-fl, work-hub, work-system, work-tools as unreviewed snapshots. See dev/NEXT_SESSION.md."
-    },
-    {
-      "task_id": "T-12",
-      "priority": "P0",
-      "status": "in_progress",
-      "owner": null,
-      "objective": "Permission tiers 0-3: add a tier field to the capability registry and one approval prompt per tier, keeping the existing effect field.",
-      "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py (approve/revoke/approved/pending/listing/allow_once/clear_expired) and the /approvals command; commands.GATED_TIERS + commands._tier_gate wired into _dispatch, with Ctx.tier_gate=False for the CLI/tests. GATED_TIERS is empty on purpose: gating all tier-3 commands broke 8 existing tests (calc, plugin install, learn, export...), so the owner picks which commands ask first. Left: put names in GATED_TIERS, and a GUI prompt for the question."
-    },
-    {
-      "task_id": "T-13",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "SQLite hygiene across every database: WAL mode, foreign_keys=ON, busy_timeout, versioned migrations with a pre-migration backup.",
-      "evidence": "store.py: WAL, busy_timeout=10000, foreign_keys=ON, synchronous=NORMAL, schema_version migrations with a pre-migration backup. learn.py: busy_timeout=10000, foreign_keys=ON, WAL, user_version migrations and a pre-migration backup (_backup_before_migration). Read-only one-off connections need none. tests/test_learn.py: 12 passed (2 new)."
-    },
-    {
-      "task_id": "T-14",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "Embedding model versioning: record embedding_model_id and dimension on every vector index, and re-index in the background when it changes.",
-      "evidence": "store.Store.embedding_identity / set_embedding_identity / embedding_dim / embedding_is_current; brain.check_embed_model clears vectors when the model or its measured vector size changes and records the identity; add_item accepts pre-made float32 bytes. tests/test_store_hardening.py: 18 passed (3 new). Full suite 979 passed, 25 skipped (2026-12-20)."
-    },
-    {
-      "task_id": "T-15",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "One-click diagnostic bundle: hardware, recent timings and error traces with secrets and personal paths redacted, no cloud telemetry.",
-      "evidence": "kaiyou/diagnostics.py: /diagnostics [folder] writes exports/diagnostics/kaiyou-diagnostics-<stamp>.zip with report.json (app, hardware, settings, timings, errors), hardware.md and log.txt; redaction of secret-looking keys, home paths, URL credentials and 32+ char tokens; a failing source leaves an error section instead of stopping. tests/test_diagnostics.py: 7 passed."
-    },
-    {
-      "task_id": "T-16",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "Parser fuzz tests (OBJ, glTF, ZIP, MP4, WAV) and SSIM/PSNR golden visual tests in CI.",
-      "evidence": "tests/test_parsers_fuzz.py: 61 cases (seeded) for ZIP, WAV, MP4 boxes, OBJ, glTF, JSON and store text; tests/test_export_presets.py: PSNR/SSIM golden checks (self-parity is perfect, a CRF 28 re-encode stays above 30 dB); .github/workflows/ci.yml preflight job runs both."
-    },
-    {
-      "task_id": "T-17",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "Give the chat model a readable capability manifest (what KaiYou can do, and what each command is allowed to do).",
-      "evidence": "kaiyou/manifest.py: rows()/summary()/text()/run() and the /manifest command (tier 0, read-only, on agent_tools.READONLY_COMMANDS). text() is put in brain.system_prompt (max ~2600 chars, cached, switched by config capability_manifest). Lists tier 0/1 commands by default and the owner's current tier-3 approvals; built from capabilities.Registry so tiers come from effect only. Registered in commands.BUILTIN_MODULES with group Self."
-    },
-    {
-      "task_id": "T-18",
-      "priority": "P1",
-      "status": "queued",
-      "owner": null,
-      "objective": "One job queue for every long task (image/video/3D, self-repair, absorb, exports) with one priority order and one resource policy.",
-      "evidence": "Recorded in docs/IDEAS.md (universal application). Today: agent_runtime.AgentSupervisor (agents), jobs.py (generation), selfrepair threads, learner.idle_steps - each with its own gate."
-    },
-    {
-      "task_id": "T-19",
-      "priority": "P1",
-      "status": "queued",
-      "owner": null,
-      "objective": "Per-OS backends behind one interface for pctools/optimize/winplace/winstyle so a non-Windows host gets a clear 'not supported here' instead of a Windows-only path.",
-      "evidence": "Recorded in docs/IDEAS.md. Windows-specific modules are pctools.py, optimize.py, winplace.py, winstyle.py."
-    }
-  ],
-  "roadmap": [
-    {
-      "id": "R-01",
-      "priority": "P0",
-      "status": "in_progress",
-      "objective": "Baseline and architecture"
-    },
-    {
-      "id": "R-02",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Unified interface"
-    },
-    {
-      "id": "R-03",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Shared application infrastructure"
-    },
-    {
-      "id": "R-04",
-      "priority": "P0",
-      "status": "in_progress",
-      "objective": "Built-in agent engine"
-    },
-    {
-      "id": "R-05",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Self-learning"
-    },
-    {
-      "id": "R-06",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Model evolution"
-    },
-    {
-      "id": "R-07",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Repair and reliability"
-    },
-    {
-      "id": "R-08",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Resource optimization"
-    },
-    {
-      "id": "R-09",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Game Studio foundation"
-    },
-    {
-      "id": "R-10",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Creative application integration"
-    },
-    {
-      "id": "R-11",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Gameplay engineering"
-    },
-    {
-      "id": "R-12",
-      "priority": "P2",
-      "status": "queued",
-      "objective": "Worlds and rendering"
-    },
-    {
-      "id": "R-13",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Performance laboratory"
-    },
-    {
-      "id": "R-14",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Deployment center"
-    },
-    {
-      "id": "R-15",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Knowledge compendium"
-    },
-    {
-      "id": "R-16",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Security and release"
-    }
-  ]
+ "project": "KaiYou Suite",
+ "source_baseline": "1.5.1",
+ "checkpoint": 13,
+ "resume_task": "T-09",
+ "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
+ "tasks": [
+  {
+   "task_id": "T-01",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Run the full regression baseline and record environment and results.",
+   "evidence": "Linux Python 3.12: 644 passed, 11 skipped in 92.21s; source manifest verified 296 files. See BASELINE.md."
+  },
+  {
+   "task_id": "T-02",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Map imports/dependencies across kaiyou-app and fl-companion, identify duplication, and reconcile the original TODO with the actual source.",
+   "evidence": "dev/MODULE_MAP.md, produced by dev/module_map.py (3 tests): 96 modules, no load-time import cycles, 8 exact function copies, open TODO items checked against the source."
+  },
+  {
+   "task_id": "T-03",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Maintain the versioned task ledger and create a durable source checkpoint with rollback provenance.",
+   "evidence": "The ledger, baseline report, and source provenance are tracked together as checkpoint 1 on the development branch."
+  },
+  {
+   "task_id": "T-04",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Design and implement the built-in agent supervisor, logical roles, and local model reuse.",
+   "evidence": "Service /team, bounded profile queue, foreground lease, registry check and dependency synthesis. test_agent_chat.py and test_agent_runtime_engine.py passed. Local qwen3.5:4b completed research, testing and synthesis on 17+25."
+  },
+  {
+   "task_id": "T-05",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Implement bounded delegation, task dependencies, budgets, cancellation, and loop prevention.",
+   "evidence": "Dependencies, bounded and inherited budgets, depth and task limits, cancel of child tasks, timeouts, repeat-call and ancestor loop detection, saved state. Built (mocked): tests/test_agent_runtime_engine.py, plus tests/test_agent_runtime_contracts.py."
+  },
+  {
+   "task_id": "T-06",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Create a validated capability registry and unified intent routing while preserving legacy commands.",
+   "evidence": "kaiyou/capabilities.py (validated registry) and kaiyou/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
+  },
+  {
+   "task_id": "T-07",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Define shared application infrastructure, project/asset formats, and event exchange.",
+   "evidence": "Shared contract definitions and asset exchange fixtures in kaiyou/shared_contracts.py. 25 checks in test_shared_contracts.py. Live app adoption remains under R-03."
+  },
+  {
+   "task_id": "T-08",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Add the native jobs panel for /jobs in Blueprint Phase A, including status, cancellation and failure recovery.",
+   "evidence": "Generation jobs in Hub View and Project progress. Native Windows tests exercised pause, resume, declined and confirmed cancellation and draft-only retry. 28 passing with tests/test_jobs.py and tests/test_job_panel.py."
+  },
+  {
+   "task_id": "T-09",
+   "priority": "P1",
+   "status": "in_progress",
+   "owner": null,
+   "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
+   "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md. Verified against main: dev/task_ledger.json checkpoint 3, 2026-12-20."
+  },
+  {
+   "task_id": "T-10",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Review and merge the finished work-links branch: web explorer, media-to-text and document readers.",
+   "evidence": "Merged origin/work-links into development (merge commit 820bea9): explorer.py, media_text.py, readers.py and tests/test_explorer.py, test_media_text.py, test_readers.py. Kept development's docs and 1.6 code (approvals.py, diagnostics.py, T-13/T-14 store and learn work, the tier gate); resolved commands.py by hand (both the explorer module and approvals/diagnostics registered, explorer given its own context), removed an older duplicate _sync_right_panel_visibility that the merge duplicated, and initialised gui._narrow/_wbucket. No nova-ai/ files came across."
+  },
+  {
+   "task_id": "T-11",
+   "priority": "P1",
+   "status": "queued",
+   "owner": null,
+   "objective": "Review the saved work-* branches in docs/ROADMAP.md, keep what is better, delete the rest.",
+   "evidence": "After T-10: delete work-links, work-media, work-readers, work-ui-layout, work-single-model-clarity, restructure and work-menu. Keep work-fl, work-hub, work-system, work-tools as unreviewed snapshots. See dev/NEXT_SESSION.md."
+  },
+  {
+   "task_id": "T-12",
+   "priority": "P0",
+   "status": "in_progress",
+   "owner": null,
+   "objective": "Permission tiers 0-3: add a tier field to the capability registry and one approval prompt per tier, keeping the existing effect field.",
+   "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py (approve/revoke/approved/pending/listing/allow_once/clear_expired) and the /approvals command; commands.GATED_TIERS + commands._tier_gate wired into _dispatch, with Ctx.tier_gate=False for the CLI/tests. GATED_TIERS is empty on purpose: gating all tier-3 commands broke 8 existing tests (calc, plugin install, learn, export...), so the owner picks which commands ask first. Left: put names in GATED_TIERS, and a GUI prompt for the question."
+  },
+  {
+   "task_id": "T-13",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "SQLite hygiene across every database: WAL mode, foreign_keys=ON, busy_timeout, versioned migrations with a pre-migration backup.",
+   "evidence": "store.py: WAL, busy_timeout=10000, foreign_keys=ON, synchronous=NORMAL, schema_version migrations with a pre-migration backup. learn.py: busy_timeout=10000, foreign_keys=ON, WAL, user_version migrations and a pre-migration backup (_backup_before_migration). Read-only one-off connections need none. tests/test_learn.py: 12 passed (2 new)."
+  },
+  {
+   "task_id": "T-14",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Embedding model versioning: record embedding_model_id and dimension on every vector index, and re-index in the background when it changes.",
+   "evidence": "store.Store.embedding_identity / set_embedding_identity / embedding_dim / embedding_is_current; brain.check_embed_model clears vectors when the model or its measured vector size changes and records the identity; add_item accepts pre-made float32 bytes. tests/test_store_hardening.py: 18 passed (3 new). Full suite 979 passed, 25 skipped (2026-12-20)."
+  },
+  {
+   "task_id": "T-15",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "One-click diagnostic bundle: hardware, recent timings and error traces with secrets and personal paths redacted, no cloud telemetry.",
+   "evidence": "kaiyou/diagnostics.py: /diagnostics [folder] writes exports/diagnostics/kaiyou-diagnostics-<stamp>.zip with report.json (app, hardware, settings, timings, errors), hardware.md and log.txt; redaction of secret-looking keys, home paths, URL credentials and 32+ char tokens; a failing source leaves an error section instead of stopping. tests/test_diagnostics.py: 7 passed."
+  },
+  {
+   "task_id": "T-16",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Parser fuzz tests (OBJ, glTF, ZIP, MP4, WAV) and SSIM/PSNR golden visual tests in CI.",
+   "evidence": "tests/test_parsers_fuzz.py: 61 cases (seeded) for ZIP, WAV, MP4 boxes, OBJ, glTF, JSON and store text; tests/test_export_presets.py: PSNR/SSIM golden checks (self-parity is perfect, a CRF 28 re-encode stays above 30 dB); .github/workflows/ci.yml preflight job runs both."
+  },
+  {
+   "task_id": "T-17",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Give the chat model a readable capability manifest (what KaiYou can do, and what each command is allowed to do).",
+   "evidence": "kaiyou/manifest.py: rows()/summary()/text()/run() and the /manifest command (tier 0, read-only, on agent_tools.READONLY_COMMANDS). text() is put in brain.system_prompt (max ~2600 chars, cached, switched by config capability_manifest). Lists tier 0/1 commands by default and the owner's current tier-3 approvals; built from capabilities.Registry so tiers come from effect only. Registered in commands.BUILTIN_MODULES with group Self."
+  },
+  {
+   "task_id": "T-18",
+   "priority": "P1",
+   "status": "queued",
+   "owner": null,
+   "objective": "One job queue for every long task (image/video/3D, self-repair, absorb, exports) with one priority order and one resource policy.",
+   "evidence": "Recorded in docs/IDEAS.md (universal application). Today: agent_runtime.AgentSupervisor (agents), jobs.py (generation), selfrepair threads, learner.idle_steps - each with its own gate."
+  },
+  {
+   "task_id": "T-19",
+   "priority": "P1",
+   "status": "queued",
+   "owner": null,
+   "objective": "Per-OS backends behind one interface for pctools/optimize/winplace/winstyle so a non-Windows host gets a clear 'not supported here' instead of a Windows-only path.",
+   "evidence": "Recorded in docs/IDEAS.md. Windows-specific modules are pctools.py, optimize.py, winplace.py, winstyle.py."
+  }
+ ],
+ "roadmap": [
+  {
+   "id": "R-01",
+   "priority": "P0",
+   "status": "in_progress",
+   "objective": "Baseline and architecture"
+  },
+  {
+   "id": "R-02",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Unified interface"
+  },
+  {
+   "id": "R-03",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Shared application infrastructure"
+  },
+  {
+   "id": "R-04",
+   "priority": "P0",
+   "status": "in_progress",
+   "objective": "Built-in agent engine"
+  },
+  {
+   "id": "R-05",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Self-learning"
+  },
+  {
+   "id": "R-06",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Model evolution"
+  },
+  {
+   "id": "R-07",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Repair and reliability"
+  },
+  {
+   "id": "R-08",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Resource optimization"
+  },
+  {
+   "id": "R-09",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Game Studio foundation"
+  },
+  {
+   "id": "R-10",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Creative application integration"
+  },
+  {
+   "id": "R-11",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Gameplay engineering"
+  },
+  {
+   "id": "R-12",
+   "priority": "P2",
+   "status": "queued",
+   "objective": "Worlds and rendering"
+  },
+  {
+   "id": "R-13",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Performance laboratory"
+  },
+  {
+   "id": "R-14",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Deployment center"
+  },
+  {
+   "id": "R-15",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Knowledge compendium"
+  },
+  {
+   "id": "R-16",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Security and release"
+  }
+ ]
 }

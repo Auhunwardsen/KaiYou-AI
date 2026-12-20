@@ -73,10 +73,24 @@ reference for what gets built and for what gets refused.
 4. If it changes the PC, it must journal and offer `/revert`; if it is destructive, it needs a typed `yes`.
 5. If it needs a new dependency or download, it is optional and sized, never silent.
 
+### Standing orders
+
+The owner's four words, always on (see `docs/RULES.md`): **architecture, stability, optimization, universal,
+self-efficient**. Each new piece of work is checked against them in that order; safety and reversibility come
+first when they pull apart. Concretely: new code goes in the layer that owns the job, a change never breaks what
+works, the touched thing gets cheaper, no assumption about one PC, and KaiYou cleans up after itself.
+
+### Shared knowledge: HexStore (built prototype)
+
+`kaiyou/hexstore.py` is the one file every part of KaiYou can read and write: one record per fact as bytes, each
+write a new immutable revision whose SHA-256 is in the log, a lock file so parallel agents can append, a size and
+record limit, and a missing or damaged file that reads as empty instead of failing. It is the storage under the
+self-learning agents: a sub-agent writes what it found, the supervisor and the chat read the same file. Protected
+from self-edit (`selfrepair.PROTECTED`) because every agent's knowledge depends on it.
+
 ### What would make it more universal (not committed)
 
-- One registry-driven **capability manifest** the chat model can read: every command with its effect and tier, so
-  the model can say "I can do that with `/clean`, it needs your yes" instead of guessing.
+- One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).
 - **A hardware-independent capability probe** at startup (what can this PC actually do today: encoders, GPU, disk
   space, model size) that `/help` and the model can consult.
 - **One job queue for every long task** (already in `jobs.py`): make it the only place work is scheduled so gaming

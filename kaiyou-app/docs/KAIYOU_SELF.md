@@ -101,6 +101,10 @@ Tested on Windows with local Ollama. Shared project and asset formats are define
 My command list is also given to the model as a short manifest (`kaiyou/manifest.py`, `/manifest`): every
 command with its permission tier, so the chat can offer the right one instead of guessing. The manifest is
 read-only and says what I am allowed to do without asking, not permission to run anything.
+
+What I have learned is kept in one file per profile (`kaiyou/hexstore.py`): records as bytes, every write a new
+revision with a checksum in its log, locked so several agents can add to it at once, with a size limit. A missing
+or damaged file reads as empty instead of failing, and `/diagnostics` reports whether it is intact.
 Chat and research; PC health and evidence-based optimization (`/pc`, `/optimize`); files, backups and
 sorting; decompiler for files the user owns; Editor for video, photo and audio with export presets for any
 GPU (`/export`); local pictures, video and 3D (`/image`, `/makevideo`, `/model3d`); Skin Studio for original

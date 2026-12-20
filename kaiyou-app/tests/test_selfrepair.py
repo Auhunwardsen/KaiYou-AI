@@ -63,6 +63,8 @@ def test_collect_errors_dedupes_and_skips_protected(app):
     assert len(errs) == 1 and errs[0]["signature"] == "AssertionError at kaiyou/mathx.py:half"
     assert selfrepair._rel("C:/x/kaiyou/engines/blackhole/core.py") is None
     assert selfrepair._rel("C:/x/kaiyou/journal.py") is None
+    assert selfrepair._rel("C:/x/kaiyou/hexstore.py") is None      # the shared knowledge file is protected
+    assert selfrepair._rel("C:/x/kaiyou/approvals.py") is None     # and so are the owner's approvals
     data = selfrepair.load_index()
     data["seen"].append(errs[0]["signature"])
     selfrepair.save_index(data)

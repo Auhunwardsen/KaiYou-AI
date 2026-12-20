@@ -3,6 +3,12 @@
 KaiYou is a native desktop app (Python, tkinter) with a local, self-learning AI that talks to Ollama. This file is
 read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details are linked.
 
+## Standing orders (always, on every change)
+
+Architecture, stability, optimization, universal, self-efficient. Read them in full in `docs/RULES.md` ("Standing
+orders"): put code in the layer that owns the job, never break what works, make each touched thing cheaper, assume
+no one's PC, and let KaiYou do its own housekeeping instead of handing work to the owner.
+
 ## Rules that always apply
 
 1. No web GUIs. Native tkinter only. No emojis anywhere.

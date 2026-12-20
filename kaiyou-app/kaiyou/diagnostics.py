@@ -138,7 +138,21 @@ def collect():
         "settings": _settings(),
         "timings": _timings(),
         "errors": _errors(),
+        "knowledge": _knowledge(),
     }
+
+
+def _knowledge():
+    """What the profile's shared knowledge store holds: counts and whether the file is intact. No record text."""
+    try:
+        from . import hexstore
+        store = hexstore.shared_store()
+        st = store.stats()
+        ok, msg = store.verify()
+        return {"rev": st.get("rev"), "records": st.get("records"), "bytes": st.get("bytes"),
+                "budget_bytes": st.get("budget_bytes"), "intact": bool(ok), "verify": redact_text(msg)}
+    except Exception as exc:
+        return {"error": redact_text(f"{type(exc).__name__}: {exc}")}
 
 
 def write_bundle(dest_dir=None):
