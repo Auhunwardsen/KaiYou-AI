@@ -83,6 +83,7 @@ jobs:
           tests/test_virtual_compute.py tests/test_dispatch.py tests/test_video_plan.py tests/test_slices.py tests/test_neural.py
           tests/test_skeletons.py tests/test_ui_window.py::test_activity_single_flight_and_hidden_window
           tests/test_ui_window.py::test_poll_recovers_after_callback_error_and_stops_on_close
+          tests/test_skins.py::test_export_retry_after_startup_and_render_failure
 
   test:
     needs: preflight

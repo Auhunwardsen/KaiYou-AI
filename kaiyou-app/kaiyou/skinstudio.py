@@ -2195,6 +2195,13 @@ class SkinStudio:
         if self._mesh_loading:
             self._status("Wait for the weapon model to finish loading before exporting.")
             return
+        try:
+            self._start_export()
+        except Exception as exc:
+            self._exporting = False
+            self._status(f"Export failed: {exc}")
+
+    def _start_export(self):
         self._exporting = True
         self.save()
         doc, folder, mesh, st = json.loads(json.dumps(self.doc)), self.folder, self.mesh, dict(self.settings)
