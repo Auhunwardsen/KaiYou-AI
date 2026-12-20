@@ -30,6 +30,9 @@ def test_worker_report_sources_are_independent(monkeypatch):
 @pytest.mark.skipif(os.name != "nt" and not os.environ.get("DISPLAY"), reason="GUI display required")
 def test_dashboard_refresh_recovers_after_report_failure(tmp_path, monkeypatch):
     import tkinter as tk
+    from tk_test import tk_available
+    if not tk_available():
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
     from fake_service import FakeService
     from test_gui import _pump
 

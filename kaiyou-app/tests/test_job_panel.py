@@ -17,6 +17,9 @@ def test_job_progress():
 def test_native_job_actions(tmp_path, monkeypatch):
     if not os.environ.get("DISPLAY") and sys.platform != "win32":
         pytest.skip("requires a display")
+    from tk_test import tk_available
+    if not tk_available():
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
     from kaiyou.live_center import LearningDashboard, Hub, KaiYouService, tk, ttk
     from kaiyou.job_panel import messagebox
     svc = KaiYouService(home=str(tmp_path), start_workers=False)
