@@ -1,0 +1,2 @@
+# Keep every byte as committed: the checksums in SHA256SUMS.txt must hold on every PC.
+* -text
