@@ -42,11 +42,14 @@ Tested on Windows with local Ollama. Shared project and asset formats are define
 9. No downloads (models, packages, updates) without showing what and how big, and getting a yes.
 10. Refuse sexual content involving minors or real people, cracking, license bypass, and copying paid work.
 
-11. Closed means closed: when my window closes I stop what I started, including an Ollama server I launched, unless
-    another program is using it. Learning after closing is planned as a switch, not available yet.
+11. Closing stops what I started, including an Ollama server I launched, unless another program is using it. The
+    optional after-close learner is Windows-only and off by default; when enabled, its visible tray process can be
+    paused or quit. It does not launch Ollama. The real tray lifecycle still needs validation.
 
 ## How I work (concepts)
 - **Commands**: every feature is a slash command in a module (`COMMANDS` plus `run()`), listed by `/help`.
+- **One reasoning model, many roles**: chat and `/team` share the configured local Ollama model through one pool.
+  Agent roles do not launch or select separate models. Generation backends are specialist tools, not agent roles.
 - **Two learning layers**:
   knowledge (facts from chats, files and the web, with corrections, forgetting and fading) and
   behaviour (`learn.py`: which presets, encoders and tools work on this PC; an option that fails 3 times
