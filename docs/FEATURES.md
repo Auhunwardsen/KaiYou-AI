@@ -11,6 +11,8 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | One app for everything, with icons that open each tool | Built | |
 | Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
 | Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |
+| Embedding model versioning (`embedding_model_id` + size on every vector index) | Built | `store.embedding_identity` / `set_embedding_identity` / `embedding_is_current`; `brain.check_embed_model` clears and re-indexes when the model or its vector size changes. Background re-index is the existing wake path |
+| Permission tiers 0-3, one approval prompt per tier | Partial | Tiers are derived from `effect` in the registry and `/approvals` records an owner's approval for a tier-3 command; the prompt is not wired into the dispatcher yet (T-12) |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
 | Light and dark theme, text size, accent colors | Built | |
 | Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |

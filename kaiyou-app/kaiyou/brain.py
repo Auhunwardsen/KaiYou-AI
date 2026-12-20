@@ -262,16 +262,25 @@ class Brain:
         return vec
 
     def check_embed_model(self):
-        """If the embedding model changed, old vectors are useless: clear them (re-made in background)."""
+        """If the embedding model (or its vector size) changed, old vectors are useless: clear them
+        (re-made in the background). The model name and dimension are kept in the store (T-14)."""
         current = self.cfg.get("embed_model")
         used = self.store.kv_get("embed_model_used")
-        if used and used != current:
-            log.info("embed model changed %s -> %s; re-embedding", used, current)
+        ident = self.store.embedding_identity()
+        changed = bool(used and used != current)
+        if not changed and ident.get("model") and ident.get("model") != current:
+            changed = True
+        if not changed and ident and not self.store.embedding_is_current(current):
+            changed = True
+        if changed:
+            log.info("embed model changed %s -> %s; re-embedding", used or ident.get("model"), current)
             self.store.clear_embeddings()
             self._qcache.clear()
         if used != current:
             self.store.kv_set("embed_model_used", current)
             self._wake.set()
+        if ident.get("model") != current or (changed and ident.get("dim") != self.store.embedding_dim()):
+            self.store.set_embedding_identity(current, self.store.embedding_dim() or ident.get("dim"))
 
     # ------------------------------------------------------------ items
     def add_item(self, kind, text, importance=3, meta=None, embed_text=None, dedupe=None):

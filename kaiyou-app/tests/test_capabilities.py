@@ -15,8 +15,9 @@ class FakePlugins:
         self.commands = commands
 
 
-def cap(name="x", usage="/x", desc="does x", group="Tools", source="core", effect="unknown", hub="system", aliases=()):
-    return K.Capability(name, usage, desc, group, source, "m", tuple(aliases), effect, hub)
+def cap(name="x", usage="/x", desc="does x", group="Tools", source="core", effect="unknown", hub="system", aliases=(), tier=None):
+    return K.Capability(name, usage, desc, group, source, "m", tuple(aliases), effect, hub,
+                        K.tier_of(effect) if tier is None else tier)
 
 
 @pytest.fixture
@@ -94,6 +95,28 @@ def test_effects_come_from_facts_only():
     assert K.effect_of("anything", "/anything") == "unknown"
     from kaiyou.agent_tools import READONLY_COMMANDS
     assert all(reg.get(n).effect == "read" for n in READONLY_COMMANDS if reg.get(n) and "yes" not in reg.get(n).usage)
+
+
+def test_tiers_come_from_effect_only():
+    assert K.TIERS == (0, 1, 2, 3)
+    assert K.tier_of("read") == 0 and K.tier_of("change") == 1 and K.tier_of("system") == 2
+    assert K.tier_of("unknown") == 3 and K.tier_of("anything else") == 3
+    reg = K.get_registry()
+    assert reg.get("stats").tier == 0 and reg.get("remember").tier == 1
+    assert reg.get("optimize").tier == 2 and reg.get("calc").tier == 3
+    assert all(c.tier in K.TIERS for c in reg)
+    assert all(c.tier == K.tier_of(c.effect) for c in reg)
+    assert reg.needs_approval("calc") and not reg.needs_approval("stats")
+    assert reg.tier_of("nope") == 3 and reg.needs_approval("nope")
+
+
+def test_tier_is_preserved_by_collect_and_checked_by_validate():
+    caps = [cap("ok", effect="read"), cap("bad", tier=9)]
+    out, problems = K.collect(C.REGISTRY, C._builtin_commands(), {"ok": {"usage": "/ok", "desc": "fine", "plugin": "p"}},
+                              C.ALIASES)
+    assert all(c.tier in K.TIERS for c in out)
+    assert any("bad tier" in p for p in K.validate(caps))
+    assert not K.validate([cap("ok", effect="read")])
 
 
 def test_plugins_are_unknown_and_broken_entries_are_skipped():

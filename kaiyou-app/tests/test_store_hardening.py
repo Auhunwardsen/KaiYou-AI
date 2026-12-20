@@ -226,3 +226,36 @@ def test_tagged_vector_search_matches_untagged_filtering(tmp_path):
     st.add_item("idea", "new idea", embedding=[1, 0, 0, 0])
     assert len(st.search_items(q, kinds=["idea"], k=5)) == 1
     st.close()
+
+
+def test_embedding_identity_records_model_and_dim(tmp_path):
+    st = Store(str(tmp_path / "n.db"))
+    assert st.embedding_identity() == {} and st.embedding_dim() == 0
+    assert st.embedding_is_current("nomic-embed-text") is False   # nothing recorded yet
+    st.set_embedding_identity("nomic-embed-text", 768)
+    ident = st.embedding_identity()
+    assert ident["model"] == "nomic-embed-text" and ident["dim"] == 768
+    assert st.embedding_is_current("nomic-embed-text") is True
+    assert st.embedding_is_current("mxbai-embed-large") is False  # another model
+    st.close()
+    st = Store(str(tmp_path / "n.db"))                             # survives a reopen
+    assert st.embedding_identity()["model"] == "nomic-embed-text"
+    st.close()
+
+
+def test_embedding_dim_is_measured_from_a_stored_vector(tmp_path):
+    st = Store(str(tmp_path / "n.db"))
+    st.add_item("memory", "User plays the cello", embedding=store_mod.normalize([0.5, 0.5, 0.5, 0.5]))
+    assert st.embedding_dim() == 4
+    st.set_embedding_identity("nomic-embed-text")                 # dim measured, not passed
+    assert st.embedding_identity()["dim"] == 4
+    assert st.embedding_is_current("nomic-embed-text") is True
+    st.close()
+
+
+def test_a_model_that_changed_size_is_not_current(tmp_path):
+    st = Store(str(tmp_path / "n.db"))
+    st.add_item("memory", "User plays the cello", embedding=store_mod.normalize([0.5, 0.5, 0.5, 0.5]))
+    st.set_embedding_identity("nomic-embed-text", 768)            # said 768, vectors are 4 wide
+    assert st.embedding_is_current("nomic-embed-text") is False
+    st.close()

@@ -29,10 +29,11 @@ log = logging.getLogger("kaiyou")
 START_TIME = time.time()
 
 BUILTIN_MODULES = ["kaiyou.pctools", "kaiyou.optimize", "kaiyou.journal", "kaiyou.safemode", "kaiyou.powertools", "kaiyou.music", "kaiyou.daily",
-                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun"]
+                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun",
+                   "kaiyou.approvals"]
 RAW_FOLLOWUP = {"research", "web", "price", "learnweb"}  # modules that send a complete, source-grounded prompt
 ALWAYS_ON = {"kaiyou.optimize", "kaiyou.journal", "kaiyou.evolve"}  # safety + maintenance can't be switched off
-_DEFAULT_GROUPS = {"kaiyou.safemode": "Safety", "kaiyou.pctools": "PC", "kaiyou.optimize": "PC", "kaiyou.journal": "PC", "kaiyou.powertools": "Power tools",
+_DEFAULT_GROUPS = {"kaiyou.approvals": "Safety", "kaiyou.safemode": "Safety", "kaiyou.pctools": "PC", "kaiyou.optimize": "PC", "kaiyou.journal": "PC", "kaiyou.powertools": "Power tools",
                    "kaiyou.music": "Music", "kaiyou.daily": "Daily", "kaiyou.labs": "Labs",
                    "kaiyou.webmind": "Self", "kaiyou.evolve": "Self", "kaiyou.absorb": "Self", "kaiyou.craft": "Media", "kaiyou.export_presets": "Media", "kaiyou.diskcache": "Tools", "kaiyou.skins": "Media", "kaiyou.create": "Create", "kaiyou.jobs": "Create", "kaiyou.model3d": "Media", "kaiyou.videogen": "Media", "kaiyou.learn": "Self", "kaiyou.selfrepair": "Self"}
 

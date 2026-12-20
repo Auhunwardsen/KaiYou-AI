@@ -17,6 +17,14 @@ from dataclasses import dataclass
 HUBS = ("ask", "learn", "model", "status", "system", "help")
 SOURCES = ("core", "builtin", "plugin", "window")
 EFFECTS = ("read", "change", "system", "unknown")
+
+# Permission tiers 0-3 (v5 engineering standards, T-12). Derived from facts only, never declared by a plugin.
+#   0  read      shows things, changes nothing (safe to auto-run)
+#   1  change    changes KaiYou's own data (memory, notes, settings)
+#   2  system    changes the PC, or its usage asks for a typed "yes"
+#   3  confirm   must be approved by the owner before it runs (unknown, or a plugin)
+TIERS = (0, 1, 2, 3)
+TIER_NAMES = {0: "read", 1: "change", 2: "system", 3: "confirm"}
 KNOWN_GROUPS = ("Chat", "Daily", "Memory", "Ideas & Notes", "Knowledge", "Research", "Music", "Media", "Create", "Files",
                 "PC", "Safety", "Power tools", "Labs", "Games", "Study", "Self", "Tools", "AI Model", "Plugins")
 
@@ -26,6 +34,9 @@ _YES_RE = re.compile(r"(?<![\w-])yes(?![\w-])", re.I)
 
 # Commands whose whole purpose is to save something to KaiYou's own data (read from their usage and description).
 CHANGES_OWN_DATA = frozenset({"teach", "remember", "idea", "note", "todo", "done", "save"})
+
+# Commands that only change KaiYou's own safety state (approvals for tier-3 commands); they never touch the PC.
+SAFETY_OWN_DATA = frozenset({"approvals"})
 
 # Window-only commands (handled by the KaiYou window, gui.LOCAL_COMMANDS). "timer" is also in the /help list.
 WINDOW_COMMANDS = (
@@ -63,6 +74,7 @@ class Capability:
     aliases: tuple = ()
     effect: str = "unknown"
     hub: str = "system"
+    tier: int = 3          # 0 read, 1 change, 2 system, 3 confirm; see TIERS
 
     @property
     def cmd(self):
@@ -87,13 +99,24 @@ def effect_of(name, usage=""):
             return "read"
     except Exception:  # never let a missing fact make something look safe
         pass
-    if name in CHANGES_OWN_DATA:
+    if name in CHANGES_OWN_DATA or name in SAFETY_OWN_DATA:
         return "change"
     return "unknown"
 
 
+def tier_of(effect):
+    """Permission tier for an effect. Anything not proven safe is tier 3 (confirm)."""
+    return {"read": 0, "change": 1, "system": 2}.get(effect, 3)
+
+
+def needs_approval(capability):
+    """True when the capability must be approved by the owner before it runs (tier 3)."""
+    return getattr(capability, "tier", 3) >= 3
+
+
 def _cap(name, usage, desc, group, source, module):
-    return Capability(name, usage, desc, group, source, module, (), effect_of(name, usage), hub_of(name, group))
+    eff = effect_of(name, usage)
+    return Capability(name, usage, desc, group, source, module, (), eff, hub_of(name, group), tier_of(eff))
 
 
 def collect(core, builtins, plugins, aliases, window=True):
@@ -131,7 +154,7 @@ def collect(core, builtins, plugins, aliases, window=True):
     for a, target in (aliases or {}).items():
         by_target.setdefault(target, []).append(a)
     out = [Capability(c.name, c.usage, c.description, c.group, c.source, c.module,
-                      tuple(by_target.get(c.name, ())), c.effect, c.hub) for c in out]
+                      tuple(by_target.get(c.name, ())), c.effect, c.hub, c.tier) for c in out]
     problems.extend(validate(out, aliases))
     return tuple(out), problems
 
@@ -156,6 +179,8 @@ def validate(caps, aliases=None):
             problems.append(f"{label}: bad effect {c.effect!r}")
         if c.hub not in HUBS:
             problems.append(f"{label}: bad hub {c.hub!r}")
+        if c.tier not in TIERS:
+            problems.append(f"{label}: bad tier {c.tier!r}")
         if c.source not in SOURCES:
             problems.append(f"{label}: bad source {c.source!r}")
     for a, target in (aliases or {}).items():
@@ -184,6 +209,17 @@ class Registry:
 
     def by_hub(self, hub):
         return [c for c in self.capabilities if c.hub == hub]
+
+    def by_tier(self, tier):
+        return [c for c in self.capabilities if c.tier == tier]
+
+    def tier_of(self, name):
+        """Tier of a command name or alias (3 when unknown: never assume it is safe)."""
+        c = self.get(name)
+        return c.tier if c is not None else 3
+
+    def needs_approval(self, name):
+        return self.tier_of(name) >= 3
 
     def __iter__(self):
         return iter(self.capabilities)

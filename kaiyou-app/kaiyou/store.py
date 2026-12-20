@@ -665,7 +665,12 @@ class Store:
 
     def add_item(self, kind, text, meta=None, importance=3, embedding=None):
         now = time.time()
-        blob = normalize(embedding) if embedding else None
+        if embedding is None:
+            blob = None
+        elif isinstance(embedding, (bytes, bytearray, memoryview)):
+            blob = bytes(embedding)      # already float32 bytes from an embedder
+        else:
+            blob = normalize(embedding)
         rid, _ = self.execute(
             "INSERT INTO items(kind,text,meta,done,importance,hits,created,last_used,embedding,confidence,norm) "
             "VALUES(?,?,?,0,?,0,?,?,?,1.0,?)",
@@ -978,6 +983,46 @@ class Store:
         self.execute("UPDATE chunks SET embedding=NULL")
         self.item_index.reset()
         self.chunk_index.reset()
+
+    # -- embedding model identity (T-14) --------------------------------
+    def embedding_identity(self):
+        """What made the vectors that are stored: {model, dim, at}. {} when nothing is recorded."""
+        raw = self.kv_get("embedding_identity")
+        if not raw:
+            return {}
+        try:
+            data = json.loads(raw)
+        except (TypeError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def set_embedding_identity(self, model, dim=None, at=None):
+        """Record which embedding model (and vector size) produced the stored vectors.
+
+        A change here means every stored vector is stale: callers clear them (see brain.check_embed_model)
+        and the background re-index rebuilds them. The model name is stored as given; the dimension is
+        measured from a stored vector when not supplied, so a model that silently changes size is caught."""
+        if dim is None:
+            dim = self.embedding_dim()
+        data = {"model": str(model or ""), "dim": int(dim or 0), "at": float(at or time.time())}
+        self.kv_set("embedding_identity", json.dumps(data, sort_keys=True))
+        return data
+
+    def embedding_dim(self):
+        """Vector size actually stored (from any non-empty vector), or 0 when there is none yet."""
+        for table in ("items", "chunks"):
+            row = self.query(f"SELECT embedding FROM {table} WHERE embedding IS NOT NULL AND length(embedding)>0 LIMIT 1")
+            if row:
+                return len(row[0][0]) // 4
+        return 0
+
+    def embedding_is_current(self, model):
+        """True when the stored vectors were made by `model` at the current vector size."""
+        ident = self.embedding_identity()
+        if not ident or ident.get("model") != str(model or ""):
+            return False
+        dim = self.embedding_dim()
+        return not dim or not ident.get("dim") or int(ident["dim"]) == dim
 
     # -- upkeep ---------------------------------------------------------
     MAX_EXAMPLES = 300

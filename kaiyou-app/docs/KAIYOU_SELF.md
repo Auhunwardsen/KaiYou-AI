@@ -8,6 +8,15 @@ commit. Say clearly what is built and tested, what is built but untested, and wh
 
 Open **View > Generation jobs** or **Project progress > Generation jobs** for the same generation queue as `/jobs`. Select a job to check progress, pause, resume or cancel at a checkpoint. For a finished or interrupted job, **Copy to chat** fills a draft. Check the command and send it to run again. Agent reviews have their own `/team status` command.
 
+## Permission tiers and approvals
+
+Every command has a permission tier derived from facts, never declared: 0 read, 1 change KaiYou's own data,
+2 system (its usage asks for a typed "yes"), 3 confirm (not proven safe). The registry in
+`kaiyou/capabilities.py` carries `tier` next to `effect`. `/approvals` lists, grants and revokes an owner's
+approval for a tier-3 command for this profile; nothing is approved by default and nothing is remembered
+outside the profile. Tiers are built and tested; the prompt before a tier-3 command is not wired into the
+dispatcher yet.
+
 ## Reference details
 
 After a normal chat reply, use `/sources` to inspect the file names and saved memory IDs supplied for that reply. These are references, not proof of individual claims. The list lasts for this session and covers the latest answer in each of up to 64 conversations.
