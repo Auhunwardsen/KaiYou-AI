@@ -18,7 +18,7 @@
       "priority": "P0",
       "status": "done",
       "owner": null,
-      "objective": "Map imports/dependencies across nova-ai and fl-companion, identify duplication, and reconcile the original TODO with the actual source.",
+      "objective": "Map imports/dependencies across kaiyou-app and fl-companion, identify duplication, and reconcile the original TODO with the actual source.",
       "evidence": "dev/MODULE_MAP.md, produced by dev/module_map.py (3 tests): 96 modules, no load-time import cycles, 8 exact function copies, open TODO items checked against the source."
     },
     {
@@ -51,7 +51,7 @@
       "status": "done",
       "owner": null,
       "objective": "Create a validated capability registry and unified intent routing while preserving legacy commands.",
-      "evidence": "nova/capabilities.py (validated registry) and nova/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
+      "evidence": "kaiyou/capabilities.py (validated registry) and kaiyou/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
     },
     {
       "task_id": "T-07",
@@ -59,7 +59,7 @@
       "status": "done",
       "owner": null,
       "objective": "Define shared application infrastructure, project/asset formats, and event exchange.",
-      "evidence": "Shared contract definitions and asset exchange fixtures in nova/shared_contracts.py. 25 checks in test_shared_contracts.py. Live app adoption remains under R-03."
+      "evidence": "Shared contract definitions and asset exchange fixtures in kaiyou/shared_contracts.py. 25 checks in test_shared_contracts.py. Live app adoption remains under R-03."
     },
     {
       "task_id": "T-08",
@@ -72,10 +72,10 @@
     {
       "task_id": "T-09",
       "priority": "P1",
-      "status": "queued",
+      "status": "in_progress",
       "owner": null,
       "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
-      "evidence": null
+      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md."
     }
   ],
   "roadmap": [

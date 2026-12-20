@@ -6,7 +6,7 @@ import re
 import sys
 
 root = Path(__file__).resolve().parent
-version_match = re.search(r'(?m)^__version__ = "([0-9]+(?:\.[0-9]+)+)"$', (root / "nova-ai/nova/__init__.py").read_text(encoding="utf-8"))
+version_match = re.search(r'(?m)^__version__ = "([0-9]+(?:\.[0-9]+)+)"$', (root / "kaiyou-app/kaiyou/__init__.py").read_text(encoding="utf-8"))
 if not version_match:
     raise RuntimeError("Could not determine KaiYou version")
 version = version_match.group(1)
@@ -18,11 +18,11 @@ suffix = " - Candidate" if candidate else ""
 out = out_dir / (f"KaiYou Suite {version} - Windows Portable{suffix}.zip" if portable
                  else f"KaiYou Suite {version} - Live Handoff{suffix}.zip")
 files = {}
-for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"DEVELOPMENT_PLAN.md", root/"NEXT_STEPS.md", root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
+for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
     if not path.name.startswith("~"):
         files[path.name] = path
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
-GENERATED = ("dev/LIVE_HANDOFF.md", "dev/LOCAL_WORK.md", "nova-ai/tests/screens/", "nova-ai/tests/fixtures/")
+GENERATED = ("dev/LIVE_HANDOFF.md", "dev/LOCAL_WORK.md", "kaiyou-app/tests/screens/", "kaiyou-app/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
 PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py",
                  "dev/claude_monitor.py", "dev/test_claude_monitor.py", "dev/Claude Monitor.bat", "dev/run_assignments.py",
@@ -30,7 +30,7 @@ PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_statu
                  "dev/work_log.py", "dev/local_monitor.py", "dev/test_local_monitor.py", "dev/Local Monitor.bat",  # development helper, not part of the app
                  "Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
 # Screenshots are documentation only: in the source handoff, not in the portable app download.
-folders = ("AI_HANDOFF", "nova-ai", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")
+folders = ("docs", "kaiyou-app", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")
 for folder in folders if portable else folders + ("Screenshots",):
     for path in (root / folder).rglob("*"):
         if any(p.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp")) or p in {"__pycache__", "venv", "node_modules"} for p in path.relative_to(root).parts):

@@ -1,6 +1,6 @@
 # KaiYou Suite 1.5.1 | Windows handoff
 
-Start with [QUICK START.txt](QUICK%20START.txt). KaiYou works for anyone on any hardware; on first start it offers a skippable `/setup` (name, interests, a model that fits your PC; nothing downloads without a yes). Windows has the most features, and macOS and Linux run the core app (`python3 -m nova.app` in nova-ai). Extract the Windows Portable ZIP, open Verify files.bat and then KaiYou Hub.bat. The portable edition includes Python 3.12, Tk and core libraries. For the developer Live Handoff ZIP, install Python 3.12 with Tk and run nova-ai/setup_kaiyou.bat. See KaiYou Project Guide.docx for a tour.
+Start with [QUICK START.txt](QUICK%20START.txt). KaiYou works for anyone on any hardware; on first start it offers a skippable `/setup` (name, interests, a model that fits your PC; nothing downloads without a yes). Windows has the most features, and macOS and Linux run the core app (`python3 -m kaiyou.app` in kaiyou-app). Extract the Windows Portable ZIP, open Verify files.bat and then KaiYou Hub.bat. The portable edition includes Python 3.12, Tk and core libraries. For the developer Live Handoff ZIP, install Python 3.12 with Tk and run kaiyou-app/setup_kaiyou.bat. See KaiYou Project Guide.docx for a tour.
 
 1. Open **KaiYou Hub.bat** to choose or create a profile. Live Command Center.bat opens Live directly. Use one hub per profile. Customize navigation, contrast, text, refresh interval and up to 15 scheduled local guide jobs with four concurrent readers.
 2. Choose **Project progress** then **Monitor in chat**, or start Project Monitor.bat for a small read-only native viewer (no Hub, model, or service starts). Run Project Board.bat to serve the [live board](http://127.0.0.1:8766) on this PC. In a project terminal run project-board/monitor.cmd or read project-board/progress.json from another app. Use board.py to publish work. Independent AI sessions must report changes.
@@ -14,6 +14,8 @@ Start with [QUICK START.txt](QUICK%20START.txt). KaiYou works for anyone on any 
 
    For a second opinion, try `/team run research,testing | How should I test an export?` then `/team status`. Objectives and reviews are saved locally. Use `/team cancel <id>` to cancel a plan.
 
+   After a normal chat reply, use `/sources` to inspect the file names and saved memory IDs supplied for that reply. These are references, not proof of individual claims. The list lasts for this session and covers the latest answer in each of up to 64 conversations.
+
 3. Default data lives under %LOCALAPPDATA%/KaiYou/Live. Named profiles live under %LOCALAPPDATA%/KaiYou/Profiles. Profiles have no seat limit and share Windows account permissions. Close a profile before backing it up. Sync dated backups only.
 4. Check self-learning in **Learning controls**. Enable web learning and use **Learn now** for a manual batch. **Start focus** searches for a topic and fetches articles. An idle Hub checks after about two quiet minutes, normally fetching up to four due pages per hour or eight per ten minutes during focus. Games, audio work and battery use can delay checks. Search matches alone do not count as learned pages.
 
@@ -21,24 +23,24 @@ Start with [QUICK START.txt](QUICK%20START.txt). KaiYou works for anyone on any 
 
    A certificate error means HTTPS verification failed. The Windows package uses its public CA bundle for Wikipedia. Keep verification enabled. Rate limits stop a batch and retry automatically. The daily cap reserves about 1 MiB per attempt, so it can exceed downloaded bytes. New certificate failures release unused reservations. Old reservations reset at UTC midnight.
 
-5. Open Learning controls to set bandwidth and link Mbps. Web learning starts off. Active learning downloads use at most 3% of configured link speed during detected gaming, respecting lower targets. Idle checks can defer new jobs. Local learning works offline. Read [Skin Studio instructions](nova-ai/docs/SKIN_STUDIO.md) and [device checks](AI_HANDOFF/ON_DEVICE.md).
-6. Use nova-ai/start_kaiyou.bat for the separate classic app. See [GPU tests](AI_HANDOFF/GPU_VIDEO.md), [FL tests](AI_HANDOFF/FL_VALIDATION.md) and [regressions](AI_HANDOFF/REGRESSION.md). GPU dependencies, private data, model weights and Valve assets stay outside the ZIP. SHA256SUMS.txt lists the packaged files.
+5. Open Learning controls to set bandwidth and link Mbps. Web learning starts off. Active learning downloads use at most 3% of configured link speed during detected gaming, respecting lower targets. Idle checks can defer new jobs. Local learning works offline. Read [Skin Studio instructions](kaiyou-app/docs/SKIN_STUDIO.md) and [device checks](docs/reference/ON_DEVICE.md).
+6. Use kaiyou-app/start_kaiyou.bat for the separate classic app. See [GPU tests](docs/reference/GPU_VIDEO.md), [FL tests](docs/reference/FL_VALIDATION.md) and [regressions](docs/history/REGRESSION.md). GPU dependencies, private data, model weights and Valve assets stay outside the ZIP. SHA256SUMS.txt lists the packaged files.
 
-[Project structure and handoff](AI_HANDOFF/STRUCTURE.md) · [Production status](project-board/STATUS.md) · [Release checks](AI_HANDOFF/RELEASE_1_3.md)
+[Project structure and handoff](docs/STRUCTURE.md) · [Production status](project-board/STATUS.md) · [Release checks](docs/history/RELEASE_1_3.md)
 
 ## Additional tools
 
 1. Run /doctor, /hardware and /create setup to review readiness before installing generation tools. Ollama and its models are separate downloads.
-2. Optional music integration (for FL Studio users) uses fl-companion/install.bat and Open FL Companion.bat. The installer registers a startup watcher. See fl-companion/README.md for removal. MIDI exports share only their part category with KaiYou. Skin Studio records style, size, result and successful export time. The local history lives under %USERPROFILE%/KaiYou/data or NOVA_HOME/data. The command /learned reset clears that history.
-3. Read AI_HANDOFF/00_READ_ME_FIRST.md and WINDOWS.md before extending the app. Craft Patches are optional source patches. Leave the test fixtures under nova-ai/tests/fixtures unopened. They are analysis samples.
+2. Optional music integration (for FL Studio users) uses fl-companion/install.bat and Open FL Companion.bat. The installer registers a startup watcher. See fl-companion/README.md for removal. MIDI exports share only their part category with KaiYou. Skin Studio records style, size, result and successful export time. The local history lives under %USERPROFILE%/KaiYou/data or KAIYOU_HOME/data. The command /learned reset clears that history.
+3. Read docs/README.md and WINDOWS.md before extending the app. Craft Patches are optional source patches. Leave the test fixtures under kaiyou-app/tests/fixtures unopened. They are analysis samples.
 
 ## Live worker updates
 
-KaiYou activity appears automatically. Other workers must publish status. From the extracted suite folder run the following, using the same NOVA_HOME as KaiYou.
+KaiYou activity appears automatically. Other workers must publish status. From the extracted suite folder run the following, using the same KAIYOU_HOME as KaiYou.
 
-    $env:NOVA_HOME = "$env:LOCALAPPDATA\KaiYou\Live"  # standalone window only
-    py -3.12 nova-ai/dev/report.py build running "Running tests"
-    py -3.12 nova-ai/dev/report.py build done "Tests complete"
+    $env:KAIYOU_HOME = "$env:LOCALAPPDATA\KaiYou\Live"  # standalone window only
+    py -3.12 kaiyou-app/dev/report.py build running "Running tests"
+    py -3.12 kaiyou-app/dev/report.py build done "Tests complete"
 
 Use queued, running, blocked or done. Refresh running reports at least once a minute. After 120 seconds without an update they display as stale. Each worker owns one JSON file under data/workers. Remove its file to retire the row. The first 100 reports by filename are shown. Keep private details out of task labels. The display cannot launch jobs or read external agent sessions.
 
@@ -54,9 +56,9 @@ These Windows captures use sample data. The other images are archived 1.2.0 refe
 
 In Chat type `/teach response style = concise with examples`. Repeat the same name to update it. Use `/preferences` to review and `/forget preference response style` to remove it. Preferences persist per profile. Generating model replies needs a configured local model. Learning updates saved knowledge and preferences. Program updates are manual.
 
-Your standing instructions live in the inner prompt. `/prompt` shows them, `/prompt edit` opens the file and `/prompt add <rule>` appends a rule. KaiYou keeps its own Self notes there as it learns, and `/prompt revert` undoes any change. To set up the local model, type `/model setup` (preview) and then `/model setup yes`. See [local agent setup](AI_HANDOFF/LOCAL_AGENT.md) for OpenCode and AnythingLLM.
+Your standing instructions live in the inner prompt. `/prompt` shows them, `/prompt edit` opens the file and `/prompt add <rule>` appends a rule. KaiYou keeps its own Self notes there as it learns, and `/prompt revert` undoes any change. To set up the local model, type `/model setup` (preview) and then `/model setup yes`. See [local agent setup](docs/reference/LOCAL_AGENT.md) for OpenCode and AnythingLLM.
 
-KaiYou also improves its own code. `/selfbuild <goal>` asks it to add or change something in itself, and while the PC is idle it fixes errors it has hit. Every change is built and tested in a separate testing version first. `/selfrepair` lists candidates, `/selfrepair try <id>` opens the testing version and `/selfrepair apply <id> yes` applies it to the main app. `/revert` undoes it. See [self-repair](AI_HANDOFF/SELF_REPAIR.md).
+KaiYou also improves its own code. `/selfbuild <goal>` asks it to add or change something in itself, and while the PC is idle it fixes errors it has hit. Every change is built and tested in a separate testing version first. `/selfrepair` lists candidates, `/selfrepair try <id>` opens the testing version and `/selfrepair apply <id> yes` applies it to the main app. `/revert` undoes it. See [self-repair](docs/reference/SELF_REPAIR.md).
 
 ![Project monitor](Screenshots/KaiYou%20-%20Hub%20projects.png)
 
@@ -65,4 +67,4 @@ KaiYou also improves its own code. `/selfbuild <goal>` asks it to add or change 
 
 
 
-[Add a command, customize or clean up](nova-ai/docs/EXTENDING.md) · [Import Markdown and research notes](nova-ai/docs/MARKDOWN.md)
+[Add a command, customize or clean up](kaiyou-app/docs/EXTENDING.md) · [Import Markdown and research notes](kaiyou-app/docs/MARKDOWN.md)

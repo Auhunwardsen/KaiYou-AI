@@ -257,14 +257,14 @@ def list_ideas(state, query=""):
 
 
 # ---------------------------------------------------------------- KaiYou bridge
-def ask_nova(question, context="", timeout=300):
+def ask_kaiyou(question, context="", timeout=300):
     body = json.dumps({"question": question, "context": context, "source": "FL Companion"}).encode()
     req = urllib.request.Request(AI_URL, data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         return json.loads(r.read().decode()).get("answer", "(no answer)")
 
 
-def nova_context(state):
+def kaiyou_context(state):
     c = f"The user is producing in FL Studio right now. Key: {state.get('key')}, BPM: {state.get('bpm')}, genre: {state.get('genre')}."
     if state.get("chords"):
         c += f" Current chords: {state['chords']}."

@@ -23,13 +23,13 @@ import time
 import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "nova-ai")]
+sys.path[:0] = [HERE, os.path.join(os.path.dirname(HERE), "kaiyou-app")]
 import handoff  # noqa: E402
 import load_guard  # noqa: E402
 import local_worker  # noqa: E402
 import work_log  # noqa: E402
 import worker_status  # noqa: E402
-from nova import polite, selfrepair  # noqa: E402
+from kaiyou import polite, selfrepair  # noqa: E402
 
 MODEL = "qwen3.5-9b-agent"
 REVIEW_MODEL = "qwen3.8:27b"
@@ -56,7 +56,7 @@ def limit_text():
 
 def may_change(task, name):
     """The listed files, or any app or test module when the task lists none. Never the owner's engines."""
-    return name in task["files"] if task["files"] else bool(re.fullmatch(r"nova-ai/(nova|tests)/\w+\.py", name))
+    return name in task["files"] if task["files"] else bool(re.fullmatch(r"kaiyou-app/(kaiyou|tests)/\w+\.py", name))
 
 
 def git(tree, *args):
@@ -73,7 +73,7 @@ def removed_test_lines(text):
     out, in_tests = [], False
     for line in text.splitlines():
         if line.startswith("diff --git"):
-            in_tests = " b/nova-ai/tests/" in line
+            in_tests = " b/kaiyou-app/tests/" in line
         elif in_tests and line.startswith("-") and not line.startswith("---") and line[1:].strip():
             out.append(line[1:])
     return out
@@ -131,7 +131,7 @@ def ask(tree, prompt, run, where, minutes, agent="lead", said=None):
 
 def work(tree, task, run, where):
     """(state, result, diff): ready, failed or stopped."""
-    where_to = ", ".join(task["files"]) or "Python files directly in nova-ai/nova and nova-ai/tests, as few as possible"
+    where_to = ", ".join(task["files"]) or "Python files directly in kaiyou-app/kaiyou and kaiyou-app/tests, as few as possible"
     prompt = f"{task['prompt']}\n\nFiles you may change: {where_to}. Change nothing else."
     check = None
     if task.get("check"):
@@ -156,7 +156,7 @@ def work(tree, task, run, where):
             result, detail = why or "no change was made", ""
         else:
             run.update(step=f"{where}: Testing")
-            stage = os.path.join(tree, "nova-ai")
+            stage = os.path.join(tree, "kaiyou-app")
             try:
                 ok, result, detail = local_worker.run_checks(stage, task["tests"], check, 600,
                                                              lambda: run.beat() or polite.user_busy())
@@ -230,7 +230,7 @@ def keep_or_undo(tree, task, run, state):
         with open(os.path.join(worker_status.FOLDER, run.data["id"] + ".diff.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     git(tree, "reset", "-q", "--hard")
-    git(tree, "clean", "-fdq", "nova-ai")
+    git(tree, "clean", "-fdq", "kaiyou-app")
     return files, "", text
 
 
@@ -280,7 +280,7 @@ def run_all(tree, only, taking_over):
     if git(tree, "branch", "--show-current").strip() != "local-model":
         sys.exit("Refused: that folder is not on the branch local-model")
     worker_status.clear_stop()
-    hidden = os.path.join(tree, "nova-ai", "tests", "test_reviewer_check.py")
+    hidden = os.path.join(tree, "kaiyou-app", "tests", "test_reviewer_check.py")
     if os.path.exists(hidden):  # left by a runner that was killed; the model must never see it
         os.remove(hidden)
     if changed(tree):  # left by a chat in OpenCode: keep it as its own commit so a failed task cannot undo it

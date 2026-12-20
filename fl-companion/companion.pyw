@@ -1280,10 +1280,10 @@ class Companion(tk.Tk):
                 return
             self._out("Asking KaiYou...", "muted")
 
-        context = cmds.nova_context(self._state())  # read Tk values on the UI thread
+        context = cmds.kaiyou_context(self._state())  # read Tk values on the UI thread
 
         def work():
-            return cmds.ask_nova(text, context)
+            return cmds.ask_kaiyou(text, context)
 
         def done(res):
             if isinstance(res, Exception):

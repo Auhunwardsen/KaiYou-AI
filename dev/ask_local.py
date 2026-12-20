@@ -12,7 +12,7 @@ import re
 import sys
 import urllib.request
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nova-ai"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaiyou-app"))
 import worker_status  # noqa: E402
 
 URL = "http://127.0.0.1:11434/api/"
@@ -33,7 +33,7 @@ def main():
     p.add_argument("prompt")
     p.add_argument("--model", default="qwen3.5-9b-agent")
     args = p.parse_args()
-    from nova import polite
+    from kaiyou import polite
     run = worker_status.Run(args.prompt, args.model, 1)
     body = {"model": args.model, "stream": True, "think": False, "keep_alive": "1m", "options": {"temperature": 0.1},
             "messages": [{"role": "user", "content": args.prompt + "\nReply with only the code in one code block."}]}

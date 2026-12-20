@@ -26,7 +26,7 @@ def store(tmp_path, start, parent="C:\\x\\"):
         ("other", "lead", "", "C:\\x\\private", ms + 1, ms, None, 1, None),
         ("lead", "lead", None, tree, ms + 10, ms + 20, None, 5, None),
         ("code", "coder", "Fix it", tree, ms + 20, ms + 9000, ms + 9000, 7, "succeeded")])
-    tool = {"name": "edit", "state": {"status": "completed", "input": {"path": "nova-ai/nova/a.py"}}}
+    tool = {"name": "edit", "state": {"status": "completed", "input": {"path": "kaiyou-app/kaiyou/a.py"}}}
     start_one = {"name": "subagent", "state": {"status": "running", "input": {"agent": "coder"}}}
     db.executemany("insert into session_part values (?,?,?,?,?)", [
         ("lead", "tool", json.dumps(start_one), ms + 15, ms + 15), ("code", "reasoning", "{}", ms + 21, ms + 30),

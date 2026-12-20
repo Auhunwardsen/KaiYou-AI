@@ -1,0 +1,94 @@
+# Features
+
+Everything the owner asked for, with its state. Statuses come from reading the code on 2026-12-19, plus the recorded
+hardware checks. **Built** has code and a test. **Simulated** was tested without the real model or hardware.
+**Partial** works in part. **Missing** has no code. A name in `code` is the command.
+
+## Core
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| One app for everything, with icons that open each tool | Built | |
+| Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
+| Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |
+| Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
+| Light and dark theme, text size, accent colors | Built | |
+| Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |
+| Tray icon | Partial | Tested, Windows only |
+| Collapsible right-hand panel | Partial | Hub details panel is resizable, remembers its state and shows selected chat/item details; other windows still need context-specific panels |
+| Closing, or crashing, stops everything KaiYou started | Built | Tried with stand-in processes, not a real Ollama. Not tried on macOS |
+| Works on any GPU or none | Built | Real AMD and Intel checks |
+
+## Brain
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| Chat with a local model, no credits | Built | |
+| Learns from chats, files and corrections | Built | |
+| Learns from the web at 1% of the connection | Built | Tune with real use |
+| subYous, the focused learners, `/subyous` | Built | |
+| Dashboard: see what it learns, set a topic and time | Built | Accept "learn X for 2 hours" in plain words |
+| Agents that review together, `/team` | Built | Choose roles automatically |
+| Fixes and builds itself in a testing copy | Simulated | Watch a real self-build that needs a retry |
+| Removes what is not used, `/tune` | Partial | Switches modules off; does not uninstall plugins |
+| Trust levels and "why did you say that" | Partial | Answers use and `/sources` shows you, file, learned or web. It does not link claims to facts |
+| Undo for learned memory | Partial | Export and import only |
+| Says when it is not sure | Simulated | For questions about the user's own information, English only. Try with a real model |
+| Connected memory: related items linked and strengthened with use | Missing | See [AI.md](AI.md) |
+| Keep learning after the window closes, as a switch | Simulated | Off by default, Windows only. Tested with a stand-in icon; try the real tray icon and menu |
+| Blackhole / HexBin integration | Built | Learns by itself in the idle Hub since 1.6 (before, only on request). Check that returning to an older ZIP version restores its content |
+
+## Studios
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| Video, photo and audio editor | Built | Test audio edits in the window |
+| Timeline with several clips | Partial | `/video merge` only joins clips |
+| Export presets and frame rates, any GPU encoder | Built | |
+| Exact frame timing | Partial | Trim, GIF, frames and audio commands still use seconds |
+| Video proxies for smooth editing | Missing | |
+| Pictures, `/image` | Built | |
+| Video from text, `/makevideo` | Simulated | Run a real model |
+| 3D models through Blender, `/model3d` | Built | Stop a running render |
+| Own lightweight Blender-like editor | Missing | Decide: simple viewer and editor, or Blender only |
+| Generation queue and panel, `/jobs` | Built | |
+| CS2 Skin Studio | Built | |
+| CS2 pattern seed preview | Partial | Reseeding exists; no slider, 3D placement or four thumbnails |
+| CS2 knives and gloves | Partial | Easier import, recent files, missing-UV message |
+| FilmCraft and PhotoCraft patches | Partial | UI patches were never compiled |
+
+## PC and tools
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| Optimize and debloat with sources, `/optimize` | Built | |
+| Fix Chrome | Built | |
+| Find problems, `/doctor` | Built | |
+| Sort downloads, backups, file tools | Built | |
+| Decompiler, `/decompile` | Built | |
+| Price checker, `/price` | Built | Results are unverified search snippets |
+| Research with sources, `/research` | Built | Keep a library of saved sources |
+| Coding help | Partial | Plain chat only; no command that reads a project |
+
+## Music
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| FL Companion opens with FL Studio | Built | Needs the installer's startup option |
+| `/beat`, chords, melodies, drums, MIDI export | Built | |
+| Sound generator, `/sound` | Partial | Works as a synth; needs a direct test |
+| Music or sound from a description (AI model) | Missing | |
+
+## Games
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| Game maker, `/game` | Partial | Creates starter projects only |
+| Game Studio with Unreal | Missing | Find installs, create and open projects. See the [master plan](reference/MASTER_PLAN.md) |
+
+## Project
+
+| Feature | Status | What is left |
+| --- | --- | --- |
+| Command center with live agent progress | Partial | Shows state and age, not percent. Workers must report |
+| Docs that explain the project to other AIs | Built | This folder |

@@ -26,7 +26,7 @@ CASES = (
 
 
 def check():
-    from nova import capabilities, commands
+    from kaiyou import capabilities, commands
 
     registry = capabilities.get_registry()
     failures = list(registry.problems)
@@ -60,7 +60,7 @@ def check():
 
 
 if __name__ == "__main__":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "nova-ai"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "kaiyou-app"))
     with tempfile.TemporaryDirectory(prefix="kaiyou-command-check-") as profile:
-        with patch.dict(os.environ, NOVA_HOME=profile):
+        with patch.dict(os.environ, KAIYOU_HOME=profile):
             sys.exit(check())

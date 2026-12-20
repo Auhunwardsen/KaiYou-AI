@@ -33,10 +33,10 @@ jobs:
       - name: Verify every file in the integrity manifest
         run: python verify.py
       - name: Check installation and command registry
-        working-directory: nova-ai
+        working-directory: kaiyou-app
         run: |
           python - <<'PY'
-          from nova import evolve
+          from kaiyou import evolve
           ok, report = evolve.validate_install()
           print(report)
           if not ok:
@@ -74,19 +74,24 @@ jobs:
           sudo apt-get install --yes --no-install-recommends xvfb xauth libtk8.6
       - name: Linux full suite with virtual display
         if: runner.os == 'Linux'
-        working-directory: nova-ai
+        working-directory: kaiyou-app
         env:
-          NOVA_HOME: ${{ runner.temp }}/kaiyou
+          KAIYOU_HOME: ${{ runner.temp }}/kaiyou
           XDG_CACHE_HOME: ${{ runner.temp }}/kaiyou-cache
           XDG_CONFIG_HOME: ${{ runner.temp }}/kaiyou-config
           XDG_DATA_HOME: ${{ runner.temp }}/kaiyou-data
         run: xvfb-run --auto-servernum python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests ../project-board ../dev
       - name: Windows desktop and background test isolation
         if: runner.os == 'Windows'
-        working-directory: nova-ai
+        working-directory: kaiyou-app
         env:
-          NOVA_HOME: ${{ runner.temp }}/kaiyou
-        run: python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests/test_labs.py tests/test_job_panel.py tests/test_agent_chat.py tests/test_skins.py::test_window_crash_recovery tests/test_webmind_learning.py tests/test_learning_transport.py ../dev/test_local_monitor.py
+          KAIYOU_HOME: ${{ runner.temp }}/kaiyou
+        run: >-
+          python -m pytest -q -p no:cacheprovider --junitxml=../results.xml
+          tests/test_learner.py tests/test_owned.py tests/test_hub_desktop.py tests/test_blackhole_ext.py
+          tests/test_labs.py tests/test_job_panel.py tests/test_agent_chat.py tests/test_skins.py::test_window_crash_recovery
+          tests/test_webmind_learning.py tests/test_learning_transport.py tests/test_ui_window.py tests/test_winplace.py
+          tests/test_capabilities.py ../dev/test_local_monitor.py
       - name: Save test report
         if: always()
         uses: actions/upload-artifact@v4

@@ -4,7 +4,7 @@ A small helper window that opens next to FL Studio. It makes chords, melodies, d
 
 ## Optional KaiYou learning
 
-Keep the sibling nova-ai directory to share successful MIDI export categories with the local /learned dashboard. The event contains the part type, time and outcome. It excludes project names, notes, paths and MIDI contents. Companion works independently if that directory is absent.
+Keep the sibling kaiyou-app directory to share successful MIDI export categories with the local /learned dashboard. The event contains the part type, time and outcome. It excludes project names, notes, paths and MIDI contents. Companion works independently if that directory is absent.
 
 ## Setup (once)
 1. Install Python 3.10+ from python.org and tick **"Add python.exe to PATH"**.

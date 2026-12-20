@@ -6,7 +6,7 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 ## Rules that always apply
 
 1. No web GUIs. Native tkinter only. No emojis anywhere.
-2. Never edit `nova-ai/nova/engines/` (the owner's Blackhole/HexBin code). Self-learning stays intact.
+2. Never edit `kaiyou-app/kaiyou/engines/` (the owner's Blackhole/HexBin code). Self-learning stays intact.
 3. Works on any PC: Windows, macOS, Linux; AMD, Intel, NVIDIA, Apple or CPU only. Never assume the owner's hardware.
 4. Gaming first: background work stops for games, fullscreen and audio apps, and frees graphics memory.
 5. Every change to the user's PC is journaled and can be undone. Nothing destructive without a typed "yes".
@@ -18,41 +18,59 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 10. No tokens, passwords, emails or personal paths in the repo.
 11. Skin Studio is strictly for CS2. Do not make it work for other games or general 3D work; a universal tool is a
     separate idea for later (see `TODO.md`).
+12. Project rules guide current work but can evolve when the owner directs a change. Update the relevant rule
+    deliberately; do not silently bypass it or weaken safety, privacy or reversibility.
 
 ## Where things are
 
-- `nova-ai/nova/` the app. `commands.py` loads the command modules by name; a command is `fn(args, ctx)` with `args`
+- `kaiyou-app/kaiyou/` the app. `commands.py` loads the command modules by name; a command is `fn(args, ctx)` with `args`
   as one string. `gui.py` main window, `brain.py` chat and idle work, `llm.py` Ollama, `store.py` database,
   `polite.py` game and load checks, `journal.py` undo, `safe_archive.py` ZIPs and downloads, `skins.py` and
   `skinstudio.py` Skin Studio.
-- `nova-ai/tests/` tests. `fl-companion/` separate FL Studio helper. `dev/` development tools, not part of the app.
-- Map of all modules: `dev/MODULE_MAP.md`. UI rules: `AI_HANDOFF/UI_RULES.md`. All rules with reasons:
-  `AI_HANDOFF/03_RULES_AND_DECISIONS.md`.
+- `kaiyou-app/tests/` tests. `fl-companion/` separate FL Studio helper. `dev/` development tools, not part of the app.
+- Map of all modules: `dev/MODULE_MAP.md`. UI rules: `docs/reference/UI_RULES.md`. All rules with reasons:
+  `docs/RULES.md`.
 
 ## Tests
 
 Keep automated tests quiet. Use temporary profiles and headless mode for routine background runs. Use Xvfb on Linux for GUI tests. Mock desktop launches, playback, global hotkeys and timer alerts in test fixtures. Never use the owner's Live profile for test output. Check the exact GitHub Actions run for the commit before a release.
 
-Run from `nova-ai/`, headless so no windows open. Use targeted tests while working and the full suite once at the end.
+Run from `kaiyou-app/`, headless so no windows open. Use targeted tests while working and the full suite once at the end.
 
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests/test_skins.py
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests ../project-board ../dev
 
 On the owner's PC `python` is `../../test-runtime/python/python.exe`. New behaviour needs a test.
+Keep CI aligned with the whole project: update workflow test selectors, dependencies and supported-platform coverage
+alongside feature changes. Check the Actions result for the exact pushed commit; CI maintenance is ongoing, not only
+a release task.
 
-## Git
+## Git: save first, always
 
-- Work on `development`. `main` only when the owner asks. Never force-push. Push only when asked.
-- Use the repo's configured no-reply identity; never put another email in a commit.
-- After changing files listed in `SHA256SUMS.txt`, update their hashes; `python verify.py` must pass.
+For every AI model, helper and person. Work that is not on GitHub does not count as saved.
+
+1. **Start:** `git fetch`, then `git pull --ff-only`. If you find uncommitted work, commit it to a `work-*` branch and
+   push it before anything else. Never discard it.
+2. **During:** commit and push after every finished step and before every long one. Do not wait until tokens or time
+   run low: a session can end without warning.
+3. **Unfinished work is fine.** Push it to your own `work-*` branch. Start the message with `WIP:` and say what is
+   done, what is broken and what is next. It does not need to pass tests.
+4. Use one development branch per planned main app version. The current `development` branch is the active 1.6 line;
+   start each later version from updated `main`. Promote a finished version through a PR to `main` with the owner's
+   approval; GitHub Auto-Merge waits for required CI. Local checkouts still need `git pull --ff-only` to receive updates.
+5. Never force-push. Never commit passwords, tokens, personal data or model files: the repository is public.
+6. **Stop:** commit, push, and confirm with `git status -sb` that nothing is ahead or uncommitted.
+
+Use the repo's configured no-reply identity. Run `python dev/update_manifest.py` before a commit that goes to
+`development`; `python verify.py` must pass.
 
 ## Handoff between AIs
 
 Any AI can run out of tokens without warning, so keep this in sync. On the owner's PC:
 
-1. Start by running `python dev/handoff.py` and reading `dev/LIVE_HANDOFF.md`: who is doing what, the state of both
+1. Start by running `python dev/handoff.py` and reading `dev/LIVE_HANDOFF.md` (this PC only, not in Git): who is doing what, the state of both
    working copies, what is next and the latest notes.
-2. Before a long step and when you stop, run `python dev/handoff.py --note "<you>: done ..., not finished ..., next ..."`.
+2. Put what the next AI needs in the pushed commit message too, so it works from any PC. When you stop, run `python dev/handoff.py --note "<you>: done ..., not finished ..., next ..."`.
 3. Never discard uncommitted work you find. It belongs to whoever was interrupted.
 
 ## Local team
@@ -63,5 +81,5 @@ working copy (not in Git) for what they did. Lines marked "Manager" or "Second o
 
 ## What is next
 
-`dev/task_ledger.json` has the order (T-06, one shared command list, is next), `TODO.md` the backlog,
-`NEXT_STEPS.md` the plan. Update them when a task is done, with evidence.
+`docs/README.md` says where everything is. `docs/ROADMAP.md` has the order, `docs/FEATURES.md` what was asked for and its
+status, `TODO.md` small items and `dev/task_ledger.json` task state. Update them when a task is done, with evidence.

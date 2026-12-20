@@ -4,10 +4,10 @@ This folder is the durable replacement for the supplied handoff ZIP. The reposit
 
 ## Start here
 
-1. Read [the current handoff](HANDOFF.md) and [the master plan](../DEVELOPMENT_PLAN.md).
+1. Read [AGENTS.md](../AGENTS.md) and [the docs index](../docs/README.md). Commit and push after every finished step.
 2. Select the next queued item in [task_ledger.json](task_ledger.json). Keep status and evidence current as work proceeds.
-3. Run the regression suite from `nova-ai/` with `python -m pytest -q`. The Windows setup script installs the desktop runtime libraries; use an isolated Python environment on other platforms.
-4. Record test evidence and environment in [BASELINE.md](BASELINE.md), and update the ledger when task status changes.
+3. Run the regression suite from `kaiyou-app/` with `python -m pytest -q`. The Windows setup script installs the desktop runtime libraries; use an isolated Python environment on other platforms.
+4. Record test evidence in the ledger, run `python dev/update_manifest.py`, and update the ledger when task status changes.
 
 ## Claude monitor
 

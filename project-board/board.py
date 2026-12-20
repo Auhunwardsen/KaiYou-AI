@@ -132,7 +132,7 @@ def publish_overview(path, board):
     tasks = board["tasks"]
     counts = {key: sum(task["status"] == key for task in tasks) for key in STATUSES}
     rows = ["# KaiYou production", "",
-            "[Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../AI_HANDOFF/STRUCTURE.md)", "",
+            "[Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../docs/STRUCTURE.md)", "",
             f"**{counts['done']} of {len(tasks)} completed** · {counts['running']} running · {counts['blocked']} blocked · {counts['queued']} queued", "",
             "Updated on each board command. Reopen this preview if your editor caches it.", ""]
     for state in ("running", "blocked", "queued", "done"):

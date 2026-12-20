@@ -6,9 +6,9 @@ A reviewer (a person or a stronger model) reads the short report instead of writ
 Development only: KaiYou itself never imports or runs this, and it is not packaged.
 
     python dev/local_worker.py --task "Vectorize _field with numpy" \
-        --file nova/finish_library.py:74 --tests tests/test_skins.py --check my_check.py
+        --file kaiyou/finish_library.py:74 --tests tests/test_skins.py --check my_check.py
 
---file   path under nova-ai, optionally with the line the change is near (repeatable)
+--file   path under kaiyou-app, optionally with the line the change is near (repeatable)
 --tests  existing tests to run in the copy (repeatable; default: the whole suite)
 --check  a pytest file the model is never shown, so it cannot write code just to satisfy it
 --model  any installed Ollama model (nothing is downloaded)
@@ -28,7 +28,7 @@ import time
 
 import worker_status
 
-APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "nova-ai")
+APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "kaiyou-app")
 
 
 def parse_file(text):
@@ -38,7 +38,7 @@ def parse_file(text):
 
 def run_checks(stage, tests, check, timeout, stop_check):
     """(ok, summary, detail) of the chosen tests inside the copy, headless and at low priority."""
-    from nova import selfrepair
+    from kaiyou import selfrepair
     targets = list(tests) or ["tests"]
     if check:
         shutil.copy(check, os.path.join(stage, "tests", "test_reviewer_check.py"))
@@ -90,14 +90,14 @@ def main(argv=None):
     check = os.path.abspath(args.check) if args.check else None
 
     home = tempfile.mkdtemp(prefix="kaiyou_worker_")
-    os.environ["NOVA_HOME"] = home  # own empty profile: the user's memories and settings are never touched
+    os.environ["KAIYOU_HOME"] = home  # own empty profile: the user's memories and settings are never touched
     sys.path.insert(0, APP)
     llm = None
     run = worker_status.Run(args.task, args.model, args.tries)
     try:
-        from nova import selfrepair
-        from nova.config import Config
-        from nova.llm import LLM
+        from kaiyou import selfrepair
+        from kaiyou.config import Config
+        from kaiyou.llm import LLM
         cfg = Config()
         cfg.set("model", args.model)
         cfg.set("num_ctx", args.ctx)

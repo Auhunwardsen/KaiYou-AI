@@ -528,6 +528,54 @@
       "title": "Verify published CI pipeline",
       "owner": "Codex",
       "updated": "2026-12-19T23:08:32Z"
+    },
+    {
+      "id": "editor-recovery",
+      "status": "done",
+      "detail": "Verified FFmpeg 320x180 render and preservation of the last frame on input failure.",
+      "title": "Editor preview recovery",
+      "owner": "Astra 1",
+      "updated": "2026-12-19T23:11:51Z"
+    },
+    {
+      "id": "skin-recovery",
+      "status": "done",
+      "detail": "Tested 2D/3D process restarts. Synthetic 512px frames identical, isolated first frame 276ms vs local 12ms.",
+      "title": "Skin Studio preview isolation",
+      "owner": "Astra 2",
+      "updated": "2026-12-19T23:11:51Z"
+    },
+    {
+      "id": "gaps",
+      "status": "done",
+      "detail": "Open items reconciled with code and recorded in AI_HANDOFF/REMAINING.md.",
+      "title": "Verify remaining features",
+      "owner": "Astra 3",
+      "updated": "2026-12-19T23:09:49Z"
+    },
+    {
+      "id": "main-publish",
+      "status": "done",
+      "detail": "Main fast-forwarded to 0be8c2d. Astra integration suite 202 passed, 4 skipped. Check GitHub Actions for exact commit delivery status.",
+      "title": "Final verification and main promotion",
+      "owner": "Codex",
+      "updated": "2026-12-19T23:13:50Z"
+    },
+    {
+      "id": "provenance",
+      "status": "done",
+      "detail": "Conversation-local /sources command, 35 targeted tests passed.",
+      "title": "Show reference sources for chat replies",
+      "owner": "Astra 4",
+      "updated": "2026-12-19T23:11:51Z"
+    },
+    {
+      "id": "tools-validation",
+      "status": "done",
+      "detail": "Malformed requests rejected before supervisor dispatch. 74 targeted checks passed.",
+      "title": "Model tool argument validation",
+      "owner": "Astra 5",
+      "updated": "2026-12-19T23:11:51Z"
     }
   ]
 }

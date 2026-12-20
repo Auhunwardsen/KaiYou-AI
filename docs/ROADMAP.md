@@ -1,0 +1,55 @@
+# Roadmap
+
+Order, not dates. One stage is finished before the next becomes the focus. Status per feature: [FEATURES.md](FEATURES.md).
+
+## Now: 1.6, organized and trustworthy
+
+1. KaiYou name everywhere, one docs folder, save-first Git rule.
+2. Finish T-09: fault tests for Skin Studio and Editor previews (worker death, timeout, out of memory, closing
+   mid-render).
+3. Undo gaps: `/clean` and the Chrome cache clear are recorded now. Audit the remaining commands.
+4. Closed means closed: built, also after a crash. Try it with a real Ollama and on macOS.
+5. Check that every cache, log, backup and test copy has a size limit. Record idle processor and memory use.
+6. First right-panel layout slice: the Hub has a resizable, saved details panel; keep the shared design adaptable as more windows adopt it.
+7. Review the saved branches below, keep what is better, delete the rest.
+
+## Next: 1.7, a brain you can trust
+
+1. Trust levels are built; check them with a real model.
+2. "Why did you say that" on top of `/sources`.
+3. Snapshot and undo for learning.
+4. "I am not sure" when nothing relevant was found.
+5. Larger answer evaluation, run before each release. It comes first, because item 6 is judged by it.
+6. Links between related items, built on what Blackhole and HexBin store, so memory works as one connected network
+   ([AI.md](AI.md)).
+7. The switch for learning after the window closes: built, try the real tray icon.
+
+## Then: 1.8, studios
+
+1. Exact frame timing everywhere, then proxies, then a simple multi-clip timeline.
+2. CS2: seed preview, smoother surfaces, knives and gloves.
+3. Music and sound from a description, through the same worker, queue and memory checks as pictures.
+4. Coding help that reads a project folder and proposes changes as a diff.
+5. Extend the collapsible right-hand panel consistently across the creative studios.
+
+## Later: 2.0, Game Studio
+
+Find Unreal, create and open projects, exchange assets, build and test. It starts after the shared project format is
+used by two real apps. Full checklists: [master plan](reference/MASTER_PLAN.md).
+
+## Needs real hardware or the owner
+
+Real text-to-video, a real GPU crash, AMD and Intel encoders, installers on a clean PC, compiling the Craft patches,
+and the decisions listed in [IDEAS.md](IDEAS.md).
+
+## Saved branches to review
+
+Unfinished, untested and older than `development`, from before the rename to KaiYou.
+
+| Branch | Contains |
+| --- | --- |
+| `work-menu` | A menu bar module built from the registry, with tests |
+| `work-system` | File drop and desktop modules, smaller `gui.py` |
+| `work-hub` | Dashboard changes |
+| `work-tools` | Editor changes |
+| `work-fl` | FL Companion layout and shared UI helpers |

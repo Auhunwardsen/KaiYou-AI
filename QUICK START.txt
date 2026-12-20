@@ -4,15 +4,15 @@ FOR ANYONE: KaiYou works on any hardware (NVIDIA, AMD, Intel, Apple, or CPU only
 On first start it offers a short, skippable setup (type /setup any time): an
 optional name and interests, a hardware check and a model that fits your PC. It
 shows what would be downloaded and its size, and downloads nothing until you say
-yes. macOS or Linux: install Python 3.10+ with Tk and Ollama, then in nova-ai run
-python3 -m nova.app. Windows-only tools say so instead of failing.
+yes. macOS or Linux: install Python 3.10+ with Tk and Ollama, then in kaiyou-app run
+python3 -m kaiyou.app. Windows-only tools say so instead of failing.
 
 1. Right-click the Windows Portable ZIP and select Extract All.
    Use a short writable location such as your Downloads folder.
    Move the entire KaiYou folder together. Never launch inside the ZIP.
    The Windows Portable edition includes Python, Tk and the core libraries.
    The Live Handoff edition is for developers and needs Python 3.12 with
-   Tk and nova-ai\setup_kaiyou.bat before launch.
+   Tk and kaiyou-app\setup_kaiyou.bat before launch.
 
 2. Open Verify files.bat once before editing the project board.
    Wait for "Core libraries loaded". If any original files are missing,
@@ -64,7 +64,7 @@ python3 -m nova.app. Windows-only tools say so instead of failing.
    If the port is busy, use the existing board. The server reads its own
    extracted copy. Use project-board\monitor.cmd for terminal monitoring.
    Select Copy handoff for another agent. Read project-board\STATUS.md in
-   Codex and AI_HANDOFF\STRUCTURE.md for data paths and update commands.
+   Codex and docs\reference\OPERATIONS.md for data paths and update commands.
 
 9. For optional generation run /create setup and review GPU requirements.
    Model weights, Ollama, Blender, FFmpeg, Tesseract and FL Studio are separate.
@@ -83,7 +83,7 @@ See START HERE.md for screenshots and KaiYou Project Guide.docx for the tour.
 
 
 
-To add your own commands see nova-ai\docs\EXTENDING.md. Try the optional
+To add your own commands see kaiyou-app\docs\EXTENDING.md. Try the optional
 Samples\Extensions\bartime.py plugin in a test profile.
 
 STUDY AND SHARED NOTES
@@ -93,5 +93,5 @@ Use Review for missed checks. Watch edits enables idle updates for that file.
 Set Local learners in Hub settings. Choose Run team and then Shared notes.
 The same features work in Chat with /learn books, /learn book 1, /learn check,
 /learn answer followed by your response, /learn team and /learn shared.
-For the course template and storage details see nova-ai\docs\MARKDOWN.md.
+For the course template and storage details see kaiyou-app\docs\MARKDOWN.md.
 

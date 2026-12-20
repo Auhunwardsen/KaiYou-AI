@@ -1,0 +1,13 @@
+# Glossary
+- **KaiYou**: the main app (internal package name `kaiyou`, older name KaiYou).
+- **FL Companion**: small helper that starts with FL Studio.
+- **Blackhole / HexBin**: the user's own bounded, verified learning/compression engine, vendored in `kaiyou/engines/blackhole`. Must always keep working.
+- **subYous**: small background learner jobs (webmind, absorb, evolve idle tasks).
+- **Polite gating**: background work pauses during games, DAWs, high CPU, battery.
+- **Journal / revert**: every PC change recorded so `/revert` can undo it.
+- **Craft apps**: the user's open-source creative apps (FilmCraft video, PhotoCraft photo, LightCraft, VectorCraft, EffectCraft, AniCraft, DesignCraft, TextureCraft 3D painting, craft-launcher), Rust, MIT/Apache-2.0.
+- **Skin Studio**: CS2 weapon-finish texture maker (`kaiyou/skins.py` engine, `skinstudio.py` window).
+- **Draft-then-Refine**: the low-GPU image method in `create.py`.
+- **Hardware profile**: cpu / low / mid / high, chosen from VRAM and RAM.
+- **Command center**: Native /center tab for service activity and JSON worker reports.
+- **Learn layer**: `kaiyou/learn.py`, remembers which options work on this PC.

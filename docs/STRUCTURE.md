@@ -1,0 +1,71 @@
+# Structure
+
+## Hierarchy
+
+KaiYou is the main component. Everything else is a part of it or a helper it talks to.
+
+```mermaid
+flowchart TD
+  K[KaiYou<br/>app and AI] --> C[Core<br/>chat, commands, safety, storage]
+  K --> B[Brain<br/>memory, learning, agents]
+  K --> S[Studios<br/>media, 3D, Skin Studio, generation]
+  K --> P[PC and tools<br/>health, files, research, plugins]
+  K --> M[Music<br/>beats, sounds]
+  M -.optional helper.-> F[FL Companion]
+  S -.drives.-> X[Blender, Craft apps,<br/>later Unreal]
+  B -.uses.-> O[Ollama local models]
+  B --> H[Blackhole / HexBin]
+```
+
+## Areas
+
+Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the area it belongs to.
+
+| Area | What it owns | Main files |
+| --- | --- | --- |
+| Core: window | Hub, chat window, menus, theme, icons | `hub.py`, `hub_menu.py`, `hub_desktop.py`, `live_center.py`, `gui.py`, `theme.py`, `uikit.py`, `icons.py`, `winplace.py`, `winstyle.py`, `profiles.py` |
+| Core: commands | Every feature is a command; one registry feeds help, menus and routing | `commands.py`, `capabilities.py`, `intent.py`, `service.py`, `server.py`, `cli.py`, `plugins.py` |
+| Core: safety | Undo, crash recovery, game and audio checks, safe downloads | `journal.py`, `safemode.py`, `polite.py`, `owned.py`, `safe_archive.py`, `updater.py` |
+| Core: storage | Settings, database, caches, shared formats | `config.py`, `store.py`, `memory_io.py`, `diskcache.py`, `shared_contracts.py` |
+| Brain | Chat, memory, learning, agents, self-repair. See [AI.md](AI.md) | `brain.py`, `llm.py`, `learn.py`, `absorb.py`, `webmind.py`, `web_index.py`, `study*.py`, `agent_tools.py`, `agent_runtime/`, `evolve.py`, `selfrepair.py`, `engines/` |
+| Studio: media | Video, photo and audio editing, export | `editor.py`, `editlog.py`, `export_presets.py`, `timebase.py`, `hwenc.py`, media commands in `powertools.py` |
+| Studio: generation | Pictures, video, 3D models, the job queue | `create.py`, `videogen.py`, `model3d.py`, `jobs.py`, `job_panel.py`, `genclient.py`, `genworker.py`, `hwprofile.py`, `vramwatch.py` |
+| Studio: CS2 skins | Skin Studio | `skinstudio.py`, `skins.py`, `finish_library.py`, `weapon_library.py`, `valve_models.py` |
+| PC and tools | Health, optimization, files, research, decompiler, daily tools | `pctools.py`, `optimize.py`, `powertools.py`, `decompiler.py`, `labs.py`, `daily.py`, `craft.py` |
+| Music | Beat kits and sounds; the FL Studio helper | `music.py`, `fl-companion/` |
+
+## Repository
+
+| Folder | Purpose |
+| --- | --- |
+| `kaiyou-app/` | The app: package `kaiyou/`, `tests/`, user guides in `docs/`, installers |
+| `kaiyou-app/nova/` | Old package name, kept only so older plugins and installs work. Add nothing here |
+| `fl-companion/` | FL Studio helper. Also runs alone |
+| `docs/` | Rules, structure, plans (this folder) |
+| `dev/` | Development tools. Not part of the app |
+| `project-board/` | Live progress board and its data |
+| `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
+| `Samples/`, `Screenshots/` | Example files and pictures |
+
+Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs) and the user's
+data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or `~/KaiYou`.
+
+## Branches
+
+| Branch | Meaning |
+| --- | --- |
+| `main` | What users get. `/update` reads it |
+| `development` | Finished work that passed the tests |
+| `work-*` | One piece of unfinished work each. See ROADMAP.md for what is in them |
+
+## Adding a feature
+
+1. Choose the area above. Use an existing module unless the feature is clearly its own thing.
+2. Expose it as a command: `COMMANDS` plus `run()`, and register the module in `commands.py`. Menus, help and routing
+   pick it up from the registry.
+3. Use `journal` for changes to the PC, `polite` before background work, `jobs` for heavy generation, `owned.track` for a helper process and `learn` to
+   record what worked.
+4. Add a test, then update FEATURES.md and `kaiyou-app/docs/KAIYOU_SELF.md`.
+
+More: [architecture](reference/ARCHITECTURE.md), [how to work on it](reference/HOW_TO_WORK.md),
+[module map](../dev/MODULE_MAP.md), [data and operations](reference/OPERATIONS.md).

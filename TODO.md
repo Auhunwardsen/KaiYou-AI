@@ -1,10 +1,16 @@
 # KaiYou TODO
 
 A living list. Add, reorder, or tick items (`- [x]`) as they are done. Ticked items are built; the rest are planned.
-Paths are relative to `nova-ai/`. Timings were measured on 2026-12-18 on an RTX 3080 / i7 PC, so treat
+Paths are relative to `kaiyou-app/`. Timings were measured on 2026-12-18 on an RTX 3080 / i7 PC, so treat
 them as rough guides; every change must stay universal (any CPU, AMD/Intel/NVIDIA/no GPU, Windows/macOS/Linux).
 
 Last checked against the code: 2026-12-19.
+
+## Integration checkpoint
+
+- [x] Add on-demand /team review plans, a generation jobs panel and /sources for chat context.
+- [x] Keep timer and cover tests quiet. Check command inputs, package integrity, Windows behavior and Linux GUI tests in CI.
+- [ ] Complete T-09 preview isolation and fault testing. See [remaining work](docs/ROADMAP.md).
 
 ## Skin Studio
 
@@ -31,38 +37,38 @@ Last checked against the code: 2026-12-19.
 
 Measured hot spots first, then smaller ones.
 
-- [x] `nova/skins.py` `render_3d`: per-triangle bounding-box rasterizing generates every pixel of each box
+- [x] `kaiyou/skins.py` `render_3d`: per-triangle bounding-box rasterizing generates every pixel of each box
       (~80% of a frame). Options: scanline spans per triangle, int32 index arrays instead of int64, and skip
       triangles under one pixel early. Part done: the `lexsort` + `unique` z-buffer is now one integer sort.
-- [ ] `nova/skins.py` `parse_obj` (a numpy version saved only 4-5% and was dropped; the `.npz` cache is untried): ~280 ms for a 59k-triangle Valve model in pure Python. Parse with numpy
+- [ ] `kaiyou/skins.py` `parse_obj` (a numpy version saved only 4-5% and was dropped; the `.npz` cache is untried): ~280 ms for a 59k-triangle Valve model in pure Python. Parse with numpy
       (`np.loadtxt`-style on the v/vt/f lines) and cache the parsed mesh as `.npz` next to the workshop zip.
-- [x] `nova/skins.py` `uv_wire` / `islands_mask`: one Python call per edge / triangle (110k edges ~70 ms).
+- [x] `kaiyou/skins.py` `uv_wire` / `islands_mask`: one Python call per edge / triangle (110k edges ~70 ms).
       Batch the drawing (one `ImageDraw.line` call per chunk of segments) or rasterize with numpy.
-- [x] `nova/finish_library.py` `_field`: a Python loop over every pixel of a 384x384 field (147k iterations).
+- [x] `kaiyou/finish_library.py` `_field`: a Python loop over every pixel of a 384x384 field (147k iterations).
       Vectorize with numpy (meshgrid + the same formula), Pillow fallback unchanged.
-- [x] `nova/skins.py` `composite`: `alpha.point(lambda ...)` per layer with opacity < 1. Use a precomputed
+- [x] `kaiyou/skins.py` `composite`: `alpha.point(lambda ...)` per layer with opacity < 1. Use a precomputed
       256-entry lookup table (`alpha.point(table)`), which is the C path in Pillow.
-- [x] `nova/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
+- [x] `kaiyou/skinstudio.py` `_checker`: builds the checkerboard by pasting 16 px tiles in a double loop.
       Build one 32 px tile and expand it with `Image.resize(..., NEAREST)` or numpy `tile` (O(1) Python calls).
-- [x] `nova/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
+- [x] `kaiyou/valve_models.py`: opens and scans the workshop zip on every `build()` / `list_models()` call to
       validate it. Cache the member list keyed by the archive's size and mtime. Part done: the last two parsed
       models are kept in memory.
-- [x] `nova/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
+- [x] `kaiyou/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
       every query. Keep a per-tag numpy index (updated on insert) so tagged search stays a single vector op.
       Done: int32 tag codes next to the matrix; mask step 8.3 ms -> 0.02 ms at 200k rows.
-- [ ] `nova/selfrepair.py` `make_stage` (file hashes are cached now; hard-linking is still open): hashes every `.py` file and copies the whole tree per
+- [ ] `kaiyou/selfrepair.py` `make_stage` (file hashes are cached now; hard-linking is still open): hashes every `.py` file and copies the whole tree per
       attempt. Cache file hashes by (size, mtime) and hard-link unchanged files into the testing copy where the
       filesystem allows it (fall back to copy).
-- [x] `nova/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
+- [x] `kaiyou/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
       sampler (or psutil's non-blocking `cpu_percent(None)`) and read the latest value.
-- [x] `nova/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"
+- [x] `kaiyou/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"
       flag or the archive path in its own indexed column.
       Done: `zip_members` side table kept by triggers (62 ms -> 0.004 ms at 1M files); the ZIP version check is a
       range scan on the UNIQUE(name) index (57 ms -> 0.002 ms for a new ZIP).
 
 ## Desktop UI and polish
 
-Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
+Rules, current status and build order: `docs/reference/UI_RULES.md`.
 
 - [x] Shared shortcut helper (Cmd on macOS, Ctrl elsewhere), shortcuts in tooltips, platform dialog button order.
 - [x] Draggable splitters, saved pane widths, and pull a window back when its monitor is gone.
@@ -72,7 +78,7 @@ Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
 
 ## Shared code (from `dev/MODULE_MAP.md`)
 
-- [x] One strict ZIP unpacker and one downloader for `craft`, `plugins` and `updater` (`nova/safe_archive.py`).
+- [x] One strict ZIP unpacker and one downloader for `craft`, `plugins` and `updater` (`kaiyou/safe_archive.py`).
 - [x] One `creations_dir` and one `_run`, then the 11 copies of `_r` together with T-06.
 
 ## Lighter impact while gaming or making music
@@ -81,7 +87,7 @@ Rules, current status and build order: `AI_HANDOFF/UI_RULES.md`.
       full suite, so a stopped run wastes less CPU.
 - [x] 3D preview: lower the drag-frame size automatically when a frame takes longer than ~60 ms, and pause
       rendering while the window is minimized or hidden.
-- [ ] Background learning: skip embedding work when on battery saver, not only on battery.
+- [x] Background learning: skip embedding work when on battery saver, not only on battery (`polite.on_battery`).
 - [x] Battery check on macOS and Linux (`polite.on_battery` only works on Windows).
 - [ ] (Linux X11 done, macOS open) Borderless-fullscreen detection on Linux (X11 `_NET_WM_STATE_FULLSCREEN`) and macOS. Today only the
       GPU-load check covers games there.
