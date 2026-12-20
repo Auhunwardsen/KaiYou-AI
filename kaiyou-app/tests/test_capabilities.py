@@ -233,3 +233,29 @@ def test_status_alone_shows_the_summary_and_counts_as_one_command(tmp_path, monk
     monkeypatch.setitem(C.REGISTRY, "working", dict(C.REGISTRY["working"], fn=lambda a, c: "WORKING"))
     text = "".join(C.dispatch("/status", ctx_without_plugins()))
     assert text.index("STATS") < text.index("WORKING") < text.index("all status commands") and used == ["status"]
+
+
+def test_window_routes_bypass_streaming_queue():
+    from unittest.mock import Mock
+    from kaiyou import gui, capabilities
+
+    routes = {
+        "/timer 5": ("timer_cmd", ("/timer 5",)),
+        "/center": ("open_dashboard", ()),
+        "/dashboard": ("open_dashboard", ()),
+        "/tree": ("open_dashboard", ()),
+        "/studio": ("open_dashboard", ()),
+        "/editor": ("open_editor", (None,)),
+        "/skinstudio": ("open_skins", (None,)),
+        "/panel": ("toggle_right_panel", ()),
+    }
+    assert {text.split()[0][1:] for text in routes} == capabilities.WINDOW_NAMES
+    for text, (handler, args) in routes.items():
+        win = Mock(history=[], navigate=None, streaming=True, pending=[])
+        gui.KaiYouWindow.send(win, text)
+        getattr(win, handler).assert_called_once_with(*args)
+        assert win.pending == [], text
+    win = Mock(history=[], navigate=None, streaming=True, pending=[])
+    gui.KaiYouWindow.send(win, "/studio tools")
+    win.open_dashboard.assert_not_called()
+    assert win.pending == ["/studio tools"]

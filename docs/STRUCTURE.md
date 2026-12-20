@@ -93,3 +93,14 @@ More: [architecture](reference/ARCHITECTURE.md), [how to work on it](reference/H
 
 - `reference/WHITE_PAPER_IMAGINARY_HARDWARE.md` - the white paper for the layer: ask before
   computing, imaginary hardware, compute fabric, the one entry point and the video worked example.
+
+## Command connectivity
+
+Run `python dev/feature_map.py > .audit/feature-map.json` from the checkout root.
+The report joins built-in registrations, aliases, handler signatures, window routes, rail shortcuts,
+permission metadata, no-argument model access, test mentions and module dependencies.
+The preflight job publishes it as the feature-map artifact and rejects unexpected overlapping names,
+missing handlers, unknown rail targets and load-time import cycles. Bare /studio opens the Studio
+tab while /studio tools reaches core commands. /export delegates media arguments to export_presets.
+Static mentions do not prove coverage. Dynamically loaded entrypoints may have no static importer.
+The report does not run plugins, execute commands or inspect live profiles.

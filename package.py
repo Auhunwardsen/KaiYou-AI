@@ -27,7 +27,7 @@ for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] i
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
 GENERATED = ("dev/LIVE_HANDOFF.md", "dev/LOCAL_WORK.md", "kaiyou-app/tests/screens/", "kaiyou-app/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
-PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py",
+PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py", "dev/feature_map.py",
                  "dev/claude_monitor.py", "dev/test_claude_monitor.py", "dev/Claude Monitor.bat", "dev/run_assignments.py",
                  "dev/test_run_assignments.py", "dev/assignments.json", "dev/opencode/opencode.jsonc", "dev/OpenCode.bat", "dev/LOCAL_WORK.md", "dev/LIVE_HANDOFF.md", "dev/handoff.py", "dev/load_guard.py",
                  "dev/work_log.py", "dev/local_monitor.py", "dev/test_local_monitor.py", "dev/Local Monitor.bat",  # development helper, not part of the app

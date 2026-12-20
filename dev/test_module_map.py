@@ -52,3 +52,12 @@ def test_git_map_excludes_retired_sources(tmp_path):
     subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True)
     text = (tmp_path / ".audit/repo-map.md").read_text(encoding="utf8")
     assert "active.py" in text and ".audit/tool.py" in text and "nova.py" not in text
+
+
+def test_only_intentional_command_sharing_is_allowed():
+    from feature_map import conflicts
+
+    assert not conflicts({"studio": ["core", "window"], "export": ["core", "kaiyou.export_presets"]})
+    assert conflicts({"studio": ["core", "window", "kaiyou.music"]})
+    assert conflicts({"export": ["core", "core"]})
+    assert conflicts({"other": ["kaiyou.one", "kaiyou.two"]})
