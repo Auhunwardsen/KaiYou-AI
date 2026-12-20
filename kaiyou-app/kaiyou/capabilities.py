@@ -45,6 +45,7 @@ WINDOW_COMMANDS = (
     ("skinstudio", "/skinstudio [image]", "CS2 Skin Studio window: design original weapon finishes and export Workshop-ready TGAs", "Media"),
     ("center", "/center", "Live Command Center", "Self"),
     ("dashboard", "/dashboard", "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time", "Self"),
+    ("tree", "/tree", "World Tree: the animated picture of KaiYou growing (what it learned, built, fixed, reverted)", "Self"),
     ("panel", "/panel", "Show or hide the details panel", "Tools"),
 )
 WINDOW_NAMES = frozenset(command[0] for command in WINDOW_COMMANDS)

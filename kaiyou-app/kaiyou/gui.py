@@ -85,6 +85,8 @@ LOCAL_COMMANDS = [{"cmd": "/timer", "usage": "/timer 10m [label] | list | cancel
                   {"cmd": "/dashboard", "usage": "/dashboard",
                    "desc": "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time",
                    "group": "Self"},
+                  {"cmd": "/tree", "usage": "/tree",
+                   "desc": "World Tree: the animated picture of KaiYou growing", "group": "Self"},
                   {"cmd": "/panel", "usage": "/panel", "desc": "Show or hide the details panel", "group": "Tools"}]
 # Order of command groups in the "/" palette (matches what the command modules actually produce).
 GROUP_ORDER = ["Chat", "Daily", "Memory", "Ideas & Notes", "Knowledge", "Research", "Music", "Media", "Files",
@@ -1493,6 +1495,17 @@ class KaiYouWindow:
             dashboard = self.open_dashboard()
             if dashboard and low == "/center" and self.navigate is None:
                 dashboard.tabs.select(dashboard.center)
+            return
+        if low in ("/tree", "/worldtree"):
+            # the World Tree tab of the Command Center, in the workspace and in the dashboard window
+            if self.navigate is not None:
+                dashboard = self.navigate("center")
+                if dashboard is not None and getattr(dashboard, "tree_page", None) is not None:
+                    dashboard.tabs.select(dashboard.tree_page)
+                return
+            dashboard = self.open_dashboard()
+            if dashboard and getattr(dashboard, "tree_page", None) is not None:
+                dashboard.tabs.select(dashboard.tree_page)
             return
         if low == "/editor" or low.startswith("/editor "):
             self.open_editor(text[7:].strip().strip('"') or None)

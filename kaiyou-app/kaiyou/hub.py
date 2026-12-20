@@ -285,7 +285,8 @@ class Hub:
 
     def navigate(self, key, path=None):
         b = self.board
-        tabs = {"center":b.center, "library":b._library, "controls":b.controls, "activity":b.history}
+        tabs = {"center":b.center, "library":b._library, "controls":b.controls, "activity":b.history,
+                "tree": b.tree_page}
         target = "center" if key in tabs else key
         for frame in self.pages.values():
             frame.pack_forget()
@@ -301,7 +302,9 @@ class Hub:
             b.tabs.select(tabs[key])
             if key == "library":
                 b.refresh(True)
-            b.heading.configure(text=self.buttons[key][1])
+            if key == "tree" and hasattr(b, "_tree_visible"):
+                b._tree_visible()          # start or stop the sway when the tab is chosen by name
+            b.heading.configure(text=self.buttons[key][1] if key in self.buttons else b.heading.cget("text"))
             return b
         learn.note("ui", "open", tool=key)
         if key == "project":
