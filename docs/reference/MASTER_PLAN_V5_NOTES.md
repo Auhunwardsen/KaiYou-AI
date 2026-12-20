@@ -17,8 +17,8 @@ slow spot justifies native code, so those stay ideas until a measurement says ot
 | 4A 3D studio | Parametric shapes, CSG, MaterialX node editor | Skin Studio does 2D/3D previews; `/model3d` drives Blender | Idea. Blender already does this |
 | 4B Audio studio | Lock-free audio, FunDSP, MIDI timeline | `music.py` bridges to FL Companion | Idea. FL Studio already does this |
 | 4C Video/VFX studio | Zero-copy GPU decode, node compositor, OCIO | Editor + FFmpeg + hwenc (NVENC/AMF/QSV) | Partial. Craft apps own the GPU pipeline |
-| 5 Engineering standards | SQLite WAL, manifest versioning, permission tiers 0–3, fuzz tests | Journal, undo, atomic writes, `diskcache`, `timebase` built; tiers not in code | Real gaps, see ledger T-13 and T-14 |
-| 6 Command surface | `/ask /learn /model /status /system /help` + tiers | Six hubs exist in `capabilities.py`; effects are read/change/system/unknown | Tiers are the gap |
+| 5 Engineering standards | SQLite WAL, manifest versioning, permission tiers 0–3, fuzz tests | Journal, undo, atomic writes, `diskcache`, `timebase` built; tiers now in `capabilities.py` and `/approvals`; SQLite hygiene and fuzz tests done (T-13, T-16) | T-12 left: the prompt itself |
+| 6 Command surface | `/ask /learn /model /status /system /help` + tiers | Six hubs exist; effects read/change/system/unknown; tier derived from effect | Done in the registry (T-12) |
 | 7 Workstreams 01–16 | Sixteen checklists with acceptance gates | 01–04 and 06–09 are largely built; 05, 10–16 are ideas | Re-defined as T-12 … T-16 below |
 | 9 Source TODO | Skin Studio, speed, gaming impact | Most items are in `TODO.md` and `docs/reference/MASTER_PLAN.md` | Those two files own them |
 
@@ -26,15 +26,14 @@ slow spot justifies native code, so those stay ideas until a measurement says ot
 
 Only a few things in v5 are real, near-term gaps rather than research:
 
-1. **Permission tiers 0–3.** `capabilities.py` has `effect` (read/change/system/unknown) but no tier model and
-   no interactive approval prompt per tier. This is concrete and testable.
-2. **SQLite hygiene.** WAL mode, `foreign_keys=ON`, `busy_timeout`, versioned migrations and pre-migration
-   backups are not enforced across every database yet.
-3. **Embedding model versioning.** Vector indexes do not record `embedding_model_id` / dimension, so a model
-   switch cannot trigger a clean re-index.
-4. **Diagnostic bundle.** No one-click export of hardware, traces and timings with secrets redacted.
-5. **Fuzz and golden tests.** Parser fuzz tests (OBJ/glTF/ZIP/MP4/WAV) and SSIM/PSNR visual parity tests are
-   not in CI.
+1. **Permission tiers 0–3.** Done in the registry and `/approvals` (T-12). Left: the prompt before a
+   tier-3 command is not wired into the dispatcher; gating every unknown command broke commands the tests
+   expect to run without a yes, so each command needs a decision first.
+2. **SQLite hygiene.** Done (T-13): WAL, `foreign_keys=ON`, `busy_timeout`, versioned migrations and a
+   pre-migration backup in both databases.
+3. **Embedding model versioning.** Done (T-14): model and vector size recorded; a change clears and re-embeds.
+4. **Diagnostic bundle.** Done (T-15): `/diagnostics` writes a redacted ZIP; nothing is sent anywhere.
+5. **Fuzz and golden tests.** Done (T-16): parser fuzz tests and PSNR/SSIM golden checks run in CI.
 
 Everything else in v5 (Rust core, GPU viewport, MaterialX, FunDSP, Unreal gameplay, deployment center) is
 research or belongs to Blender, FL Studio, the Craft apps or Unreal. It stays in this file as an idea, not a task.
