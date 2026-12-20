@@ -215,7 +215,14 @@ def _audio_format(info):
             continue
         if best is None or size < best[1]:
             best = (str(f["format_id"]), size)
-    return best or ("worstaudio", int(64 * 125 * secs))
+    if best:
+        return best
+    for f in info.get("formats") or []:  # many open video sites only have picture and sound in one file
+        size = f.get("filesize") or f.get("filesize_approx") or int((f.get("tbr") or 0) * 125 * secs)
+        if size and f.get("acodec") != "none" and re.fullmatch(r"[\w.-]{1,40}", str(f.get("format_id", ""))):
+            if best is None or size < best[1]:
+                best = (str(f["format_id"]), size)
+    return best or ("worstaudio/worst", int(64 * 125 * secs))
 
 
 def fetch_video(url, max_bytes, bytes_per_second, stop=None, reserve=None):
