@@ -87,6 +87,9 @@ LOCAL_COMMANDS = [{"cmd": "/timer", "usage": "/timer 10m [label] | list | cancel
                    "group": "Self"},
                   {"cmd": "/tree", "usage": "/tree",
                    "desc": "World Tree: the animated picture of KaiYou growing", "group": "Self"},
+                  {"cmd": "/studio", "usage": "/studio",
+                   "desc": "Studio tab: the tools KaiYou can drive, the slices it leased, its plans and recipes",
+                   "group": "Self"},
                   {"cmd": "/panel", "usage": "/panel", "desc": "Show or hide the details panel", "group": "Tools"}]
 # Order of command groups in the "/" palette (matches what the command modules actually produce).
 GROUP_ORDER = ["Chat", "Daily", "Memory", "Ideas & Notes", "Knowledge", "Research", "Music", "Media", "Files",
@@ -1506,6 +1509,19 @@ class KaiYouWindow:
             dashboard = self.open_dashboard()
             if dashboard and getattr(dashboard, "tree_page", None) is not None:
                 dashboard.tabs.select(dashboard.tree_page)
+            return
+        if low in ("/studio", "/studio "):
+            # the Studio tab of the Command Center: tools, leased slices, plans and recipes
+            if self.navigate is not None:
+                dashboard = self.navigate("center")
+                if dashboard is not None and getattr(dashboard, "studio_page", None) is not None:
+                    dashboard.tabs.select(dashboard.studio_page)
+                    dashboard.refresh_studio()
+                return
+            dashboard = self.open_dashboard()
+            if dashboard and getattr(dashboard, "studio_page", None) is not None:
+                dashboard.tabs.select(dashboard.studio_page)
+                dashboard.refresh_studio()
             return
         if low == "/editor" or low.startswith("/editor "):
             self.open_editor(text[7:].strip().strip('"') or None)

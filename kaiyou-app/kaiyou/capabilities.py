@@ -46,6 +46,7 @@ WINDOW_COMMANDS = (
     ("center", "/center", "Live Command Center", "Self"),
     ("dashboard", "/dashboard", "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time", "Self"),
     ("tree", "/tree", "World Tree: the animated picture of KaiYou growing (what it learned, built, fixed, reverted)", "Self"),
+    ("studio", "/studio", "Studio tab: the tools KaiYou can drive, the slices it leased, its plans and recipes", "Self"),
     ("panel", "/panel", "Show or hide the details panel", "Tools"),
 )
 WINDOW_NAMES = frozenset(command[0] for command in WINDOW_COMMANDS)
@@ -104,8 +105,8 @@ def effect_of(name, usage=""):
         return "change"
     if name in ("studio", "workers", "ref", "plan", "recipe", "quantum", "hw", "fabric", "virtual", "work",
                 "videoplan"):
-        # both act only on what they are given and record what they did: studio writes files under the
-        # owner's out= path and the shared store; workers only read and write the shared store
+        # the studio stack: it acts only on what it is given and records what it did. Commands the chat model
+        # may call are already read-only (they are on agent_tools.READONLY_COMMANDS), so they never reach here.
         return "change"
     return "unknown"
 

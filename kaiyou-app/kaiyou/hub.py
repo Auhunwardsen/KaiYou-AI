@@ -60,6 +60,7 @@ class Hub:
         for title, items in (("WORKSPACE", [("center","Command Center","CC"),("project","Project progress","PR"),("chat","Workspace","AI")]),
                              ("CREATE", [("fl","FL Companion","FL"),("editor","Quick Editor","ED"),("skins","Skin Studio","3D")]),
                              ("LEARNING", [("library","Knowledge","KB"),("controls","Learning controls","LC"),("activity","Activity","AC")]),
+                             ("STUDIO", [("studio","Studio","ST"),("tree","World Tree","WT")]),
                              ("PERSONALIZE", [("settings","Hub settings","UI")])):
             name = tk.Label(self.rail, text=title, bg=self.colors["PANEL2"], fg=self.colors["MUTED"], font=(self.font_family, 8, "bold"), anchor="w")
             name.pack(fill="x", padx=19, pady=(11, 6))
@@ -286,7 +287,7 @@ class Hub:
     def navigate(self, key, path=None):
         b = self.board
         tabs = {"center":b.center, "library":b._library, "controls":b.controls, "activity":b.history,
-                "tree": b.tree_page}
+                "tree": b.tree_page, "studio": b.studio_page}
         target = "center" if key in tabs else key
         for frame in self.pages.values():
             frame.pack_forget()
@@ -304,6 +305,8 @@ class Hub:
                 b.refresh(True)
             if key == "tree" and hasattr(b, "_tree_visible"):
                 b._tree_visible()          # start or stop the sway when the tab is chosen by name
+            if key == "studio" and hasattr(b, "refresh_studio"):
+                b.refresh_studio()         # the Studio page reads the store and the tool probe, never starts a job
             b.heading.configure(text=self.buttons[key][1] if key in self.buttons else b.heading.cget("text"))
             return b
         learn.note("ui", "open", tool=key)

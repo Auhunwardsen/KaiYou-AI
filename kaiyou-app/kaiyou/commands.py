@@ -1072,7 +1072,7 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
-@command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] | resume",
+@command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] [seed=N] | resume",
          "Plan a clip as one atom per frame: ask first, then make only the frames that are left, one leased slice each",
          "Media")
 def cmd_videoplan(args, ctx):
@@ -1094,7 +1094,7 @@ def cmd_videoplan(args, ctx):
                 pass
         else:
             keep.append(token)
-    prompt = " ".join(keep) or "a slow pan"
+    prompt = " ".join(k for k in keep if k.lower() != "resume") or "a slow pan"
     size = nums.get("size", VP.DEFAULT_WIDTH)
     plan = VP.plan_video(prompt, seconds=nums.get("seconds", 3), fps=nums.get("fps", VP.DEFAULT_FPS),
                          width=nums.get("width", size), height=nums.get("height", size),
@@ -1105,6 +1105,12 @@ def cmd_videoplan(args, ctx):
         yield VP.describe(plan)
         return
     yield VP.describe(plan)
+    if any(k.lower() == "resume" for k in keep):
+        # a clip stopped halfway picks up at the first frame still left, never at frame 0
+        left = plan.resume_from()
+        yield (f"resume at frame {left} of {len(plan.frames)}" if left is not None
+               else "every frame is already made")
+        return
     yield "Run it with the fabric: one frame per leased slice; `resume` continues at the first frame still left."
 
 

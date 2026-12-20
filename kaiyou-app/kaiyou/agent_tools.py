@@ -24,6 +24,18 @@ READONLY_COMMANDS = {
     "preferences": False,
     "working": False,
     "manifest": True,   # the capability catalogue: reads the command list, runs nothing
+    # The studio stack is listed with False: the chat model may *ask* them, never run them, because a command
+    # with more than one action would run whatever action the model chose (a lease, a render, a plan).
+    "hw": False,        # status, routes
+    "fabric": False,    # plan, status
+    "virtual": False,   # ask, rule, stats
+    "recipe": False,    # list, show, use, forget
+    "ref": False,       # topic, facts, sources
+    "studio": False,    # tools, ops, run, recent
+    "plan": False,      # status, pause, resume, stop
+    "quantum": False,   # show
+    "work": False,      # recent
+    "videoplan": False, # a plan only: describes the frames a clip would need, renders nothing
 }
 
 
@@ -113,6 +125,23 @@ def _current_time(brain, args):
     return time.strftime("%A %Y-%m-%d %H:%M:%S (local time)")
 
 
+# The only arguments the chat model may hand to a read-only multi-action command. Each is a *reading*: a bare
+# status word, never an action that leases, renders, plans, records, forgets or fetches. The full list of actions
+# is the owner's to type.
+SAFE_ACTIONS = {
+    "hw": ("status", "routes"),
+    "fabric": ("status",),
+    "virtual": ("stats",),
+    "recipe": ("list",),
+    "ref": ("sources", "facts"),
+    "studio": ("tools", "recent"),
+    "plan": ("status",),
+    "quantum": ("show",),
+    "work": ("recent",),
+    "videoplan": (),          # a plan is not a reading: the model may not run it at all
+}
+
+
 def check_command(command):
     """Return (name, args) if the slash command is on the read-only allowlist, else None."""
     text = str(command or "").strip()
@@ -122,9 +151,29 @@ def check_command(command):
     name, args = head.lower(), args.strip()
     if name not in READONLY_COMMANDS:
         return None
-    if args and not READONLY_COMMANDS[name]:
+    words = args.split()
+    first = words[0].lower() if words else ""
+    if first in ("remove", "refresh", "reset", "pull", "dismiss"):
         return None
-    if args and args.lower().split()[0] in ("remove", "refresh", "reset", "pull", "dismiss"):
+    if name in SAFE_ACTIONS:
+        allowed = SAFE_ACTIONS[name]
+        if not words:
+            return (name, "") if name in ("hw", "fabric", "virtual", "recipe", "studio", "plan", "work") else None
+        if first not in allowed:
+            return None
+        # the reading actions take no further words except a plain topic for /ref facts and /quantum show
+        rest = words[1:]
+        if name in ("ref", "quantum", "recipe") and rest:
+            if name == "recipe" or any(w.startswith(("out=", "use", "forget")) for w in rest):
+                return None
+        if name == "ref" and first == "sources" and rest:
+            return None
+        if name == "quantum" and rest:
+            return None
+        if name in ("hw", "fabric", "virtual", "studio", "plan", "work") and rest:
+            return None
+        return name, args
+    if args and not READONLY_COMMANDS[name]:
         return None
     return name, args
 

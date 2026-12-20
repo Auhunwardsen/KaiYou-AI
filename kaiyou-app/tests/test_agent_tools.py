@@ -187,3 +187,17 @@ def test_empty_plain_answer_retries_once(make):
     brain = make([[], ["Recovered"]], cfg={"agent_tools": False})
     assert "".join(brain._stream_answer([{"role": "user", "content": "hi"}], None)) == "Recovered"
     assert [c["think"] for c in brain.llm.calls] == [None, False]
+
+@pytest.mark.parametrize("cmd", ["/hw lease 4", "/studio run blender render", "/plan pause p1", "/videoplan a beach",
+                                 "/work height width=1920", "/virtual ask x", "/recipe forget x", "/ref PBR",
+                                 "/fabric plan x atoms=2", "/quantum r=0.1,0.2", "/ref sources add https://x"])
+def test_the_model_may_ask_a_studio_reading_but_never_run_a_job(cmd):
+    """A multi-action command is allowlisted with False: only its plain reading words get through."""
+    assert agent_tools.check_command(cmd) is None
+
+
+@pytest.mark.parametrize("cmd", ["/hw status", "/fabric status", "/virtual stats", "/recipe list", "/studio tools",
+                                 "/plan status", "/work recent", "/quantum show", "/ref facts PBR"])
+def test_the_model_may_read_what_the_studio_stack_knows(cmd):
+    name, _args = agent_tools.check_command(cmd)
+    assert name in agent_tools.READONLY_COMMANDS
