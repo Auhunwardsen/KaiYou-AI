@@ -16,6 +16,7 @@ The file is a small JSON map under the profile's data folder. A missing or broke
 "nothing approved" - it never raises and never grants anything.
 """
 import json
+import re
 import os
 import threading
 import time
@@ -109,6 +110,22 @@ def pending(name):
     n = str(name or "").lstrip("/").lower()
     return (f"`/{n}` is not proven safe (tier 3: confirm). Approve it with `/approvals approve {n} 10` "
             f"or type `/{n} ... yes`.")
+
+
+def confirm_prompt(name):
+    """The shorter question for a command that asks for a typed `yes` itself (its own usage ends in [yes]).
+
+    Those commands already hold a preview behind the word, so the gate only has to say how to go ahead."""
+    if approved(name):
+        return None
+    n = str(name or "").lstrip("/").lower()
+    return (f"`/{n}` needs a typed `yes` (tier 3: confirm). Run `/{n} ... yes`, or approve it once with "
+            f"`/approvals approve {n} 10`.")
+
+
+def asks_yes(usage):
+    """True when a command's own usage asks for a typed yes, e.g. `/clean [yes]` or `/kill <name|pid> [yes]`."""
+    return bool(re.search(r"\[yes\]", str(usage or ""), re.I))
 
 
 def listing():

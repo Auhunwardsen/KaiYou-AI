@@ -220,6 +220,19 @@ def _cancelled(ctx):
 GATED_TIERS = frozenset()
 
 
+def _usage_of(name, ctx):
+    entry = REGISTRY.get(name)
+    if entry:
+        return entry.get("usage", "")
+    try:
+        from . import capabilities
+        reg = capabilities.get_registry(getattr(ctx, "plugins", None))
+        cap = reg.get(name)
+        return cap.usage if cap else ""
+    except Exception:
+        return ""
+
+
 def _tier_gate(name, ctx):
     """One question before a gated tier-3 command runs. None means go ahead (or nothing to ask)."""
     if not name or name not in GATED_TIERS:
@@ -231,6 +244,8 @@ def _tier_gate(name, ctx):
         reg = capabilities.get_registry(getattr(ctx, "plugins", None))
         if reg.tier_of(name) < 3 or approvals.approved(name):
             return None
+        if approvals.asks_yes(_usage_of(name, ctx)):
+            return approvals.confirm_prompt(name)
         return approvals.pending(name)
     except Exception:      # the gate never stops a command because the gate itself failed
         log.exception("tier gate failed")
