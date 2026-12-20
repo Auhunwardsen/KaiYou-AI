@@ -238,3 +238,23 @@ rendered while the machine is busy.
 | Ollama and models | Probe features when running; never hard-code versions. Re-test the default models |
 | Video models | Only through the worker, behind the memory step-down, after checking the license |
 | Packaging | Try Nuitka against the portable ZIP |
+
+## The invented layer, in one place
+
+Everything built this session is one idea with four faces, and each face is a file with tests:
+
+| Face | What it does | Where |
+| --- | --- | --- |
+| **Ask before computing** | a request is answered from what was *derived* (a learned rule) or *remembered* (a fingerprint of op + params + quality) before anything runs | `virtual_compute.py` |
+| **Describe the machine, do not trust it** | a `Device` is a ceiling; a `Lease` is the only thing that authorises a launch; a slice the real pools cannot back is refused with the number | `hardware_layer.py` |
+| **Cut the job into atoms** | split -> price (remembered) -> place (cheapest tier) -> one leased slice per atom, released right after; peak load is the largest atom, not the sum | `compute_fabric.py` |
+| **One entry point** | `dispatch.work(request)` walks derived -> remembered -> atoms -> store and records a `chain:` record | `dispatch.py` |
+
+Two consequences worth stating plainly, because they are the invention and not a side effect:
+
+1. **A video is the same job.** Every frame is an atom (`video_plan.py`), so a clip is asked first, cut into
+   frames, run one frame per leased slice, remembered, and resumed at the first frame still left. The peak load
+   is one frame.
+2. **Nothing is invented.** A slice the real pools cannot back is `refused` with the number; an unknown request
+   with no way to compute is `refused`, never faked; "quantum" is exact arithmetic on a superposition of
+   candidates, never a claim about a physical quantum computer.

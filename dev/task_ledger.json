@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 25,
+ "checkpoint": 26,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -268,6 +268,14 @@
    "owner": null,
    "objective": "A video follows the same idea: one atom per frame, ask first, one leased slice per frame, resume at the first frame left.",
    "evidence": "kaiyou/video_plan.py (Frame, VideoPlan.plan_video/cached/remember/resume_from/describe, render, describe_result), /videoplan command, tests/test_video_plan.py. Verified: a 24-frame clip rendered once and the same request was a memo hit with no render; a clip stopped at frame 2 resumed at 2; a machine with no room deferred the frames; 4 frames produced 4 held and 4 released leases."
+  },
+  {
+   "task_id": "T-34",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Wire the studio stack into the hub and the chat model, and write the white paper for the invention.",
+   "evidence": "dashboard Studio tab (tools, slices, plans, recipes) + /studio command in gui.LOCAL_COMMANDS and capabilities.WINDOW_COMMANDS; hub rail STUDIO group (studio, tree); agent_tools.SAFE_ACTIONS so the chat model may read but never run a multi-action studio command; videoplan resume action implemented; docs/reference/WHITE_PAPER_IMAGINARY_HARDWARE.md; docs/IDEAS.md 'The invented layer, in one place'; verify.py 451 files; 130 new-core tests pass; tests/test_hub_menu.py RAIL_KEYS updated."
   }
  ],
  "roadmap": [

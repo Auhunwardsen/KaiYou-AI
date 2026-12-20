@@ -89,3 +89,6 @@ There are no extra worktrees. `KaiYou-next/` and `work/` were removed; their bra
 
 More: [architecture](reference/ARCHITECTURE.md), [how to work on it](reference/HOW_TO_WORK.md),
 [module map](../dev/MODULE_MAP.md), [data and operations](reference/OPERATIONS.md).
+
+- `reference/WHITE_PAPER_IMAGINARY_HARDWARE.md` - the white paper for the layer: ask before
+  computing, imaginary hardware, compute fabric, the one entry point and the video worked example.
