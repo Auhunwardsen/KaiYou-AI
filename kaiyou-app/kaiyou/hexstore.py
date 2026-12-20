@@ -143,11 +143,25 @@ class HexStore:
         self.records = {}          # key -> bytes
         self.meta = {"records": {}, "history": []}
         self.load_note = ""
+        self._sig = None
         self._load()
 
     # ---------------------------------------------------------------- load / save
+    def _signature(self):
+        try:
+            st = os.stat(self.path)
+            return (st.st_mtime_ns, st.st_size, st.st_ino)
+        except OSError:
+            return None
+
+    def _refresh(self):
+        """Re-read the file only when another thread, process or restore changed it since we last saw it."""
+        if self._signature() != self._sig:
+            self._load()
+
     def _load(self):
         self.load_note, self._unread = "", None
+        self._sig = self._signature()
         try:
             with open(self.path, "rb") as f:
                 blob = f.read()
@@ -156,6 +170,7 @@ class HexStore:
             return
         except OSError as exc:
             self.load_note, self._unread = f"could not read the store: {exc}", "unreadable"
+            self._sig = None                  # read it again next time
             self.rev, self.records, self.meta = 0, {}, {"records": {}, "history": []}
             return
         try:
@@ -192,6 +207,7 @@ class HexStore:
                 except OSError:
                     pass
         self.rev, self.records, self.meta = rev, dict(records), meta
+        self._sig = self._signature()
         return blob
 
     # ---------------------------------------------------------------- writes
@@ -225,7 +241,7 @@ class HexStore:
             raise StoreError(f"a record may hold at most {MAX_VALUE} bytes")
         with _LOCK, self._lock:
             with _file_lock(self.path):
-                self._load()
+                self._refresh()
                 if self.records.get(key) == value:
                     return self.rev
                 records = dict(self.records)
@@ -248,7 +264,7 @@ class HexStore:
     def remove(self, key, author=""):
         with _LOCK, self._lock:
             with _file_lock(self.path):
-                self._load()
+                self._refresh()
                 if key not in self.records:
                     return self.rev
                 records = dict(self.records)
@@ -262,35 +278,41 @@ class HexStore:
         before the restore stays in the log, and its own exported copy can be restored the same way."""
         with _LOCK, self._lock:
             with _file_lock(self.path):
-                self._load()
+                self._refresh()
                 try:
                     with open(copy, "rb") as f:
                         blob = f.read()
                 except OSError as exc:
                     raise StoreError(f"could not read {copy}: {exc}") from None
-                _rev, records, _meta = _unpack(blob)
+                _rev, records, copy_meta = _unpack(blob)
                 records = dict(records)
+                copy_info = copy_meta.get("records") if isinstance(copy_meta.get("records"), dict) else {}
                 if records == self.records:
                     return self.rev
                 meta = dict(self.meta)
                 meta["records"] = {k: v for k, v in (meta.get("records") or {}).items() if k in records}
                 for key in records:
                     if key not in meta["records"]:
-                        meta["records"][key] = {"tags": [], "at": time.time(), "author": str(author or "")[:80],
-                                                "note": "restored"}
-                return self._commit(records, meta, author, len(records), 0)
+                        info = copy_info.get(key)
+                        meta["records"][key] = dict(info) if isinstance(info, dict) else {
+                            "tags": [], "at": time.time(), "author": str(author or "")[:80], "note": "restored"}
+                added = sum(1 for k in records if k not in self.records)
+                return self._commit(records, meta, author, added, len(set(self.records) - set(records)))
 
     # ---------------------------------------------------------------- reads
     def get(self, key):
         with _LOCK, self._lock:
+            self._refresh()
             return self.records.get(str(key))
 
     def keys(self):
         with _LOCK, self._lock:
+            self._refresh()
             return sorted(self.records)
 
     def records_with_meta(self):
         with _LOCK, self._lock:
+            self._refresh()
             out = []
             for key in sorted(self.records):
                 info = (self.meta.get("records") or {}).get(key) or {}
@@ -319,6 +341,7 @@ class HexStore:
 
     def stats(self):
         with _LOCK, self._lock:
+            self._refresh()
             try:
                 size = os.path.getsize(self.path)
             except OSError:
@@ -344,6 +367,7 @@ class HexStore:
 
     def log(self, limit=20):
         with _LOCK, self._lock:
+            self._refresh()
             return list(self.meta.get("history") or [])[-max(0, int(limit)):]
 
     def export(self, dest):
@@ -363,7 +387,7 @@ class HexStore:
 class _file_lock:
     """An exclusive lock file next to the store, so two processes cannot write the same version at once."""
 
-    def __init__(self, path, timeout=5.0):
+    def __init__(self, path, timeout=12.0):
         self.path = path + ".lock"
         self.timeout = timeout
         self.fd = None
@@ -376,9 +400,11 @@ class _file_lock:
                 self.fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
                 return self
             except FileExistsError:
-                try:  # a lock left behind by a dead process is broken after 30 seconds
-                    if time.time() - os.path.getmtime(self.path) > 30:
-                        os.unlink(self.path)
+                try:  # a lock left behind by a dead process is broken after 8 seconds (a write takes milliseconds)
+                    if time.time() - os.path.getmtime(self.path) > 8:
+                        stale = f"{self.path}.{os.getpid()}.{threading.get_ident()}"
+                        os.replace(self.path, stale)      # only one waiter wins this rename
+                        os.unlink(stale)
                         continue
                 except OSError:
                     pass

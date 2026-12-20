@@ -159,12 +159,13 @@ def test_a_store_that_cannot_be_read_right_now_is_not_replaced(tmp_path, monkeyp
         if str(path) == store.path:
             raise PermissionError("in use")
         return real(path, *args, **kwargs)
+    _store(tmp_path).put("x", "xx")                           # another handle changed the file: a re-read is due
     monkeypatch.setattr(builtins, "open", locked)
     with pytest.raises(hexstore.StoreError):
         store.put("b", "two")
     monkeypatch.setattr(builtins, "open", real)
     store.put("b", "two")
-    assert store.keys() == ["a", "b"] and not store.load_note
+    assert store.keys() == ["a", "b", "x"] and not store.load_note
 
 
 def test_a_damaged_store_is_kept_for_rescue(tmp_path):
@@ -184,3 +185,47 @@ def test_logs_keep_only_the_newest(tmp_path, monkeypatch):
     for i in range(6):
         store.put(f"chain:{i}", str(i))
     assert store.keys() == ["chain:3", "chain:4", "chain:5", "recipe:keep"]
+
+
+def test_get_sees_a_write_from_another_handle(tmp_path):
+    a, b = _store(tmp_path), _store(tmp_path)
+    a.put("k", "one")
+    assert b.get("k") == b"one" and b.rev == 1 and b.keys() == ["k"]
+    b.put("k", "two")
+    assert a.get("k") == b"two" and a.stats()["rev"] == 2 and a.log()[-1]["rev"] == 2
+
+
+def test_stale_lock_is_broken_quickly(tmp_path):
+    s = _store(tmp_path)
+    lock = s.path + ".lock"
+    open(lock, "w").close()
+    old = os.path.getmtime(lock) - 20
+    os.utime(lock, (old, old))
+    assert s.put("a", "1") == 1
+    assert not os.path.exists(lock)
+
+
+def test_restore_keeps_tags_and_counts(tmp_path):
+    s = _store(tmp_path)
+    s.put("a", "alpha", tags=["t1"], author="x")
+    copy = s.export(os.path.join(str(tmp_path), "copy.khs"))
+    s.put("b", "beta")
+    s.remove("a")
+    s.restore(copy, author="r")
+    assert s.get("a") == b"alpha" and s.get("b") is None
+    info = dict((k, i) for k, _v, i in s.records_with_meta())["a"]
+    assert info["tags"] == ["t1"]
+    last = s.log()[-1]
+    assert last["added"] == 1 and last["removed"] == 1
+
+
+def test_unchanged_reads_do_not_reload(tmp_path, monkeypatch):
+    s = _store(tmp_path)
+    s.put("a", "1")
+    calls = []
+    orig = s._load
+    monkeypatch.setattr(s, "_load", lambda: (calls.append(1), orig())[1])
+    s.put("b", "2")
+    s.get("a")
+    s.keys()
+    assert calls == []
