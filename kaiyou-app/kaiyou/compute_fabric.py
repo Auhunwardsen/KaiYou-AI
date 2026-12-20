@@ -151,14 +151,18 @@ def remember_price(atom, store=None, author="fabric"):
 
 
 # ---- 3. place --------------------------------------------------------------
-def place(atoms, router=None, sample=None, real=None):
+def place(atoms, router=None, sample=None, real=None, at=None):
     """Give every atom the cheapest tier that can hold it. Greedy: cheapest atom first, smallest slice first.
 
     Returns [Placement]. An atom that no tier can hold is `refused` with its number - never run anyway.
+    `at` names the moment the job is planned (the plan is about "now"), so a later sample does not change it.
     """
     from . import hardware_layer as HL
     router = router or HL.Router()
     real = real or HL._real(sample)
+    real = dict(real)
+    if at is not None and "at" in at:
+        real["at"] = at["at"]
     placements = []
     for atom in sorted(atoms, key=lambda a: a.cost):
         device = HL.Device(cores=max(1, min(4, real["cores"] // 2 or 1)),
@@ -188,7 +192,9 @@ class Fabric:
     def plan(self, work, atoms=1, min_atom=1):
         """Cut the job, price every atom, and place each one. Returns the list of atoms."""
         self.atoms = [price(a, self.store) for a in split(work, atoms, min_atom)]
-        self.plan_ = place(self.atoms, router=self.router, sample=self.sample)
+        # the placement is a decision about *now*: it is made from the sample taken when the job is planned,
+        # and a later sample (another test, another job, a change of mind) does not silently rewrite it
+        self.plan_ = place(self.atoms, router=self.router, sample=self.sample, at={"at": time.time()})
         for placement in self.plan_:
             placement.atom.route = placement.route
             placement.atom.slice_cores = placement.cores
@@ -206,7 +212,12 @@ class Fabric:
 
     # -- running ----------------------------------------------------------
     def _hold(self, atom, cores):
-        """Rent a slice for one atom, right now. Returns the Lease; refused or deferred when it cannot."""
+        """Rent a slice for one atom, right now. Returns the Lease; refused or deferred when it cannot.
+
+        The lease uses the *same* sample the placement used, so a placement of `local-now` is not contradicted
+        by a different reading taken a moment later. A machine that has since become busy makes the atom wait,
+        never fail.
+        """
         from . import hardware_layer as HL
         device = HL.Device(cores=max(1, int(cores or 1)), ram_mb=max(256, atom.ram_mb),
                            vram_mb=max(0, atom.vram_mb), seconds=max(60, int(atom.seconds * 3)))

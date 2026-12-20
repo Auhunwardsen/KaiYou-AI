@@ -99,13 +99,13 @@ def test_the_gate_is_off_by_default_and_turns_on_for_a_gated_command(home, monke
     """GATED_TIERS starts empty; a gated tier-3 command is stopped until the owner approves it."""
     from kaiyou import commands as C2
     assert C2.GATED_TIERS == frozenset()
-    assert C2._tier_gate("clean", None) is None            # not gated
-    monkeypatch.setattr(C2, "GATED_TIERS", frozenset({"clean"}))
-    assert C2._tier_gate("clean", None) is not None
-    assert "tier 3" in C2._tier_gate("clean", None)
-    A.approve("clean", 5)
-    assert C2._tier_gate("clean", None) is None            # approved
-    A.revoke("clean")
+    assert C2._tier_gate("delete", None) is None            # not gated
+    monkeypatch.setattr(C2, "GATED_TIERS", frozenset({"delete"}))
+    assert C2._tier_gate("delete", None) is not None
+    assert "tier 3" in C2._tier_gate("delete", None)
+    A.approve("delete", 5)
+    assert C2._tier_gate("delete", None) is None            # approved
+    A.revoke("delete")
     class Ctx:                                             # a context with the gate switched off
         tier_gate = False
-    assert C2._tier_gate("clean", Ctx()) is None
+    assert C2._tier_gate("delete", Ctx()) is None

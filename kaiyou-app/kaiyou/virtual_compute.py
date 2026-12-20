@@ -240,7 +240,11 @@ class VirtualMachine:
         try:
             result = run(request)
             value = getattr(result, "value", result)
-            seconds = float(getattr(result, "seconds", None) or (time.time() - started))
+            # a dict answer carries its own cost; otherwise measure what the call actually took
+            seconds = getattr(result, "seconds", None)
+            if seconds is None and isinstance(value, dict):
+                seconds = value.get("seconds")
+            seconds = float(seconds) if seconds is not None else (time.time() - started)
         except Exception as exc:
             return Answer(None, "refused", chain=[f"{type(exc).__name__}: {exc}"], request=request)
         self.remember(request, value, seconds=seconds)

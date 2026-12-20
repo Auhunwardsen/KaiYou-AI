@@ -55,7 +55,7 @@ jobs:
           tests/test_diagnostics.py tests/test_workers.py tests/test_studio_bridge.py
           tests/test_workplan.py tests/test_references.py tests/test_recipes.py
           tests/test_quantum.py tests/test_hardware_layer.py tests/test_compute_fabric.py
-          tests/test_virtual_compute.py tests/test_dispatch.py
+          tests/test_virtual_compute.py tests/test_dispatch.py tests/test_video_plan.py
 
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}

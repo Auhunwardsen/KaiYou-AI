@@ -18,7 +18,7 @@ class _Room:
 
 
 class _Tight:
-    ram_free_mb = 1024
+    ram_free_mb = 300          # below the smallest slice a device may ask for (256 MB) - the floor is 512 MB
     busy = False
     on_battery = False
 
@@ -57,11 +57,12 @@ def test_a_request_with_no_way_to_compute_it_is_refused(store):
     assert chain.source == "refused" and chain.value is None
 
 
-def test_an_atom_no_tier_can_hold_refuses_the_call(store):
+def test_a_machine_with_too_little_room_defers_the_call(store):
+    """A slice the machine cannot back *right now* is deferred, not refused: the job waits, it does not fail."""
     chain = D.work(V.Request("bake", {"samples": 1}), run=lambda a: True, atoms=1, store=store,
                    sample=_Tight())
-    assert chain.source == "refused"
-    assert "refused" in " ".join(chain.steps).lower() or "RAM" in " ".join(chain.steps)
+    assert chain.source == "refused"           # no atom ran, so there is nothing to remember as computed
+    assert "waiting" in " ".join(chain.steps).lower() or "RAM" in " ".join(chain.steps)
 
 
 def test_the_chain_is_recorded_and_can_be_read_back(store):

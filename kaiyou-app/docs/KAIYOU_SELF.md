@@ -165,3 +165,10 @@ Most questions do not need the machine at all. I check three things in order and
 worked - a 1920-wide render is 1080 high, no compute), **remembered** (a memo keyed by what was asked, so the same
 question twice costs nothing the second time), and only then **computed** on a leased slice. If I know neither
 and have no way to compute it, I refuse and say so - I never invent a result.
+
+## A video is just another job
+
+A clip is one atom per frame, so I treat it like any other compute: the same prompt, settings and seed is a clip
+that already exists, so asking again costs nothing; otherwise the clip is cut into frames, each frame runs inside
+its own small leased slice and gives it back, and a clip stopped halfway resumes at the first frame still left.
+The machine never holds ten seconds of video at once - it holds one frame.

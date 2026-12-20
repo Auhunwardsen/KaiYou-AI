@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 24,
+ "checkpoint": 25,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -260,6 +260,14 @@
    "owner": null,
    "objective": "One entry point: work(request) asks virtual compute first, falls to the fabric on leased slices, remembers what it computed, and returns the chain.",
    "evidence": "kaiyou/dispatch.py (Chain, work, describe, recent), /work command, tests/test_dispatch.py. Verified: a learned rule answered a whole call with no run; 4 atoms ran with 4 held and 4 released leases; the second identical request was a memo hit with no run; a request with no way to compute was refused; chains are recorded in the HexStore."
+  },
+  {
+   "task_id": "T-33",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "A video follows the same idea: one atom per frame, ask first, one leased slice per frame, resume at the first frame left.",
+   "evidence": "kaiyou/video_plan.py (Frame, VideoPlan.plan_video/cached/remember/resume_from/describe, render, describe_result), /videoplan command, tests/test_video_plan.py. Verified: a 24-frame clip rendered once and the same request was a memo hit with no render; a clip stopped at frame 2 resumed at 2; a machine with no room deferred the frames; 4 frames produced 4 held and 4 released leases."
   }
  ],
  "roadmap": [

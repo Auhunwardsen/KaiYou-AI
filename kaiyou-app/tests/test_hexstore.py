@@ -64,10 +64,10 @@ def test_missing_file_is_an_empty_store(tmp_path):
 
 
 def test_budget_and_record_limit_are_refused_not_written(tmp_path):
-    s = _store(tmp_path, budget_bytes=400)
+    s = _store(tmp_path, budget_bytes=4000)
     s.put("a", "x" * 100)
     with pytest.raises(hexstore.StoreError):
-        s.put("b", "y" * 4000)
+        s.put("b", "y" * 40000)
     assert s.keys() == ["a"] and s.rev == 1                  # the refused write changed nothing
     small = _store(tmp_path, "few.khs", max_records=1)
     small.put("a", "1")

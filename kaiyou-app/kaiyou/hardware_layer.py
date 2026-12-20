@@ -209,8 +209,10 @@ class Router:
         real = real or _real(sample)
         cores_ok = device.cores <= max(1, int(real["cores"] * MAX_CORE_SHARE))
         # a slice may use the free RAM that exists; on a busy box free RAM is small and the lease is refused
-        # rather than handed out on a promise - the real pool is the ceiling, never the whole installed RAM
-        ram_ok = device.ram_mb <= max(512, int(real["ram_free_mb"] * MAX_RAM_SHARE))
+        # rather than handed out on a promise - the real pool is the ceiling, never the whole installed RAM.
+        # The floor is the smallest slice a device may ask for (256 MB), not an arbitrary 512: a small machine
+        # with 300 MB free can still back a 256 MB slice.
+        ram_ok = device.ram_mb <= max(256, int(real["ram_free_mb"] * MAX_RAM_SHARE))
         vram_ok = device.vram_mb <= max(0, int(real["vram_free_mb"] * MAX_VRAM_SHARE))
         if real["busy"]:
             return Route("local-deferred", "the owner is busy; the slice waits for an idle window", device)
@@ -222,7 +224,7 @@ class Router:
         if not cores_ok:
             missing.append(f"cores {device.cores} > {max(1, int(real['cores'] * MAX_CORE_SHARE))}")
         if not ram_ok:
-            missing.append(f"RAM {device.ram_mb} MB > {max(512, int(real['ram_free_mb'] * MAX_RAM_SHARE))} MB free")
+            missing.append(f"RAM {device.ram_mb} MB > {max(256, int(real['ram_free_mb'] * MAX_RAM_SHARE))} MB free")
         if not vram_ok:
             missing.append(f"VRAM {device.vram_mb} MB > {max(0, int(real['vram_free_mb'] * MAX_VRAM_SHARE))} MB free")
         if self.remote is not None:
@@ -313,7 +315,7 @@ def probe(sample=None):
     """What the real machine could back right now: the largest slice the router would hold. Never raises."""
     real = _real(sample)
     biggest = Device(cores=max(1, int(real["cores"] * MAX_CORE_SHARE)),
-                     ram_mb=max(512, int(real["ram_free_mb"] * MAX_RAM_SHARE)),
+                     ram_mb=max(256, int(real["ram_free_mb"] * MAX_RAM_SHARE)),
                      vram_mb=max(0, int(real["vram_free_mb"] * MAX_VRAM_SHARE)),
                      seconds=DEFAULT_SECONDS)
     return {"real": real, "biggest": biggest.as_dict(), "busy": real["busy"], "on_battery": real["on_battery"]}

@@ -185,6 +185,19 @@ atoms, place each on the cheapest tier) -> **hardware layer** (a leased slice pe
 computed**. It returns a `Chain`: what answered, what ran, what the machine did not spend. A request that cannot
 be answered and cannot be computed is refused, never invented.
 
+### A video is the same idea, and that is the point
+
+`kaiyou/video_plan.py` (`/videoplan`) is the proof that the whole stack is general: **a clip is a job of atoms, one
+per frame**, so nothing new was needed - ask first (the same prompt, settings and seed is a memo hit), cut the
+clip into frames, place each on the cheapest tier, run one frame per leased slice and give the slice back, and
+resume at the first frame still left after a stop. Peak load is *one frame*, not ten seconds of video.
+
+The honest part: this module does not run a diffusion model. It is the **plan** - the frame list, the price of
+each frame, the placement, the resume point - and it hands each frame to whatever renders it (`render_frame`),
+which is the existing `videogen` pipeline, an ffmpeg call, or a test double. So a clip rendered "extremely fast"
+is fast for the same reason everything else is: it is not rendered twice, not rendered at full blast, and not
+rendered while the machine is busy.
+
 ### What would make it more universal (not committed)
 
 - One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).

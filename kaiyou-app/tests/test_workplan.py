@@ -79,11 +79,19 @@ def test_a_failed_step_fails_the_plan_and_says_why():
 
 def test_stop_skips_what_is_left_and_pause_resume_holds_the_plan():
     gate = {"open": False}
-    runner = W.PlanRunner(sample=lambda: W.Sample(), cooldown=0,
-                          run_step=lambda s: (time.sleep(0.05), Result())[1])
+    started = {"n": 0}
+
+    def slow_step(step):
+        started["n"] += 1
+        if started["n"] == 1:
+            time.sleep(0.25)          # hold the first step so the plan is still running when it is stopped
+        return Result()
+
+    runner = W.PlanRunner(sample=lambda: W.Sample(), cooldown=0, run_step=slow_step)
     try:
         plan = W.make_plan("stopped", [W.Step("blender", "version")] * 3, check=False)
-        runner.submit(plan)
+        runner.submit(plan, research=False)   # research would hold the caller while the network is asked
+        time.sleep(0.05)              # let the runner pick the plan up
         assert runner.pause(plan.plan_id) in (True, False)
         assert runner.stop(plan.plan_id) is True
         row = runner.status(plan.plan_id)

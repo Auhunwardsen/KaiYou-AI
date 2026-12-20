@@ -217,9 +217,14 @@ def plan_from(recipe, title=None, overrides=None, store=None, check=True):
 
 
 def forget(name, store=None):
-    """Remove one recipe. Returns True when it was there."""
+    """Remove one recipe. Returns True when it was there, False when there was nothing to remove."""
     try:
-        return bool(_store(store).remove(PREFIX + key(name)))
+        store = _store(store)
+        full = PREFIX + key(name)
+        if store.get(full) is None:
+            return False
+        store.remove(full)
+        return store.get(full) is None
     except Exception:
         return False
 

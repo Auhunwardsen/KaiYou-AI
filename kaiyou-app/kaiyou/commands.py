@@ -1072,6 +1072,42 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] | resume",
+         "Plan a clip as one atom per frame: ask first, then make only the frames that are left, one leased slice each",
+         "Media")
+def cmd_videoplan(args, ctx):
+    """A video is a job of atoms: ask first, then one frame per leased slice."""
+    from . import video_plan as VP
+    text = (args or "").strip()
+    if not text:
+        yield "**/videoplan**: give a prompt, e.g. `/videoplan a slow pan over a beach seconds=3 fps=24 size=512`."
+        return
+    words = text.split()
+    nums = {}
+    keep = []
+    for token in words:
+        key, _, value = token.partition("=")
+        if key in ("seconds", "fps", "size", "seed", "width", "height") and value:
+            try:
+                nums[key] = int(float(value))
+            except Exception:
+                pass
+        else:
+            keep.append(token)
+    prompt = " ".join(keep) or "a slow pan"
+    size = nums.get("size", VP.DEFAULT_WIDTH)
+    plan = VP.plan_video(prompt, seconds=nums.get("seconds", 3), fps=nums.get("fps", VP.DEFAULT_FPS),
+                         width=nums.get("width", size), height=nums.get("height", size),
+                         seed=nums.get("seed", 0))
+    known = plan.cached(getattr(ctx, "store", None))
+    if known is not None:
+        yield "**remembered (no compute)** · this exact clip was already made"
+        yield VP.describe(plan)
+        return
+    yield VP.describe(plan)
+    yield "Run it with the fabric: one frame per leased slice; `resume` continues at the first frame still left."
+
+
 @command("work", "/work <op> [param=value ...] [atoms=<n>] | recent",
          "One entry point: derived or remembered first, otherwise atoms on leased slices, with the chain recorded",
          "Create")
