@@ -18,7 +18,7 @@ NO_WINDOW = 0x08000000 if sys.platform == "win32" else 0
 
 def idle_steps(svc):
     """What KaiYou learns by itself when the PC is free: the same list in the Hub and after closing."""
-    from kaiyou import absorb, study, web_index, webmind
+    from kaiyou import absorb, explorer, study, web_index, webmind
 
     def blackhole():
         news = absorb.on_idle(svc)
@@ -28,6 +28,7 @@ def idle_steps(svc):
     return [lambda: study.refresh_watched(svc),
             blackhole,
             lambda: webmind.on_idle(svc) if config.Config().get("web_learning") else None,
+            lambda: explorer.on_idle(svc),
             lambda: web_index.refresh(svc)]
 
 

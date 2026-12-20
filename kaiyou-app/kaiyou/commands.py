@@ -29,7 +29,7 @@ log = logging.getLogger("kaiyou")
 START_TIME = time.time()
 
 BUILTIN_MODULES = ["kaiyou.pctools", "kaiyou.optimize", "kaiyou.journal", "kaiyou.safemode", "kaiyou.powertools", "kaiyou.music", "kaiyou.daily",
-                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun",
+                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.explorer", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun",
                    "kaiyou.approvals", "kaiyou.diagnostics"]
 RAW_FOLLOWUP = {"research", "web", "price", "learnweb"}  # modules that send a complete, source-grounded prompt
 ALWAYS_ON = {"kaiyou.optimize", "kaiyou.journal", "kaiyou.evolve"}  # safety + maintenance can't be switched off
@@ -151,7 +151,7 @@ def run_builtin_idle(ctx, force=False):
         def work(fn=fn, modname=modname):
             polite.background_thread(True)  # low CPU / disk / memory priority for this thread
             try:
-                res = fn(ctx)
+                res = fn(_idle_ctx(ctx))
                 src = modname.rsplit(".", 1)[-1]
                 if isinstance(res, str) and res.strip():
                     ctx.store.add_alert(res.strip(), source=src)
@@ -355,10 +355,39 @@ def _unknown(name, ctx, args=""):
     return f"Unknown command `/{name}`.{hint} Type `/help` to see everything I can do."
 
 
+def _idle_ctx(ctx):
+    """A context of its own for one idle step (its own cancel token, no conversation).
+
+    The idle cycle runs in a thread while the owner may be mid-answer in the same window; sharing the
+    window's cancel token would let a cancel in chat stop a background step, and the reverse."""
+    if threading.current_thread() is threading.main_thread():
+        return ctx
+    try:
+        return Ctx(ctx.cfg, ctx.store, ctx.llm, ctx.brain, ctx.plugins, None, None)
+    except Exception:
+        log.exception("could not copy the context for an idle step")
+        return ctx
+
+
+def _explorer_svc(ctx):
+    """What kaiyou.explorer needs: config, store, brain, llm, plugins and conv_id. None if any is missing.
+
+    explorer may run in a background thread (the idle cycle), and a context that is busy streaming an
+    answer must not be shared with it: that one gets a copy of its own with the same store, config and
+    model, and no conversation or cancel token."""
+    if any(getattr(ctx, a, None) is None for a in ("cfg", "store", "brain", "llm", "plugins")):
+        return None
+    if threading.current_thread() is not threading.main_thread():
+        return _idle_ctx(ctx)
+    return ctx
+
+
 def _run_builtin(mod, name, args, ctx):
     """Run a built-in module command: dict result (pctools contract) or a streaming iterator."""
     if name == "research" and mod.__name__ == "kaiyou.powertools":
         res = mod.run(name, args, store=ctx.store)
+    elif mod.__name__ == "kaiyou.explorer":
+        res = mod.run(name, args, svc=_explorer_svc(ctx))
     else:
         res = mod.run(name, args)
         if name == "learnweb" and args.strip() == "now" and mod.__name__ == "kaiyou.webmind":
