@@ -68,6 +68,8 @@ Use the repo's configured no-reply identity. Run `python dev/update_manifest.py`
 
 ## Handoff between AIs
 
+Start of a session: read [dev/NEXT_SESSION.md](dev/NEXT_SESSION.md) — where the folders and branches are, what is done, and the one merge that matters (`work-links`).
+
 Any AI can run out of tokens without warning, so keep this in sync. On the owner's PC:
 
 1. Start by running `python dev/handoff.py` and reading `dev/LIVE_HANDOFF.md` (this PC only, not in Git): who is doing what, the state of both

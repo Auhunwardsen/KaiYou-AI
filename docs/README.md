@@ -13,6 +13,7 @@ Start here. Each question has one home; if two files disagree, the one listed fi
 | What ideas are waiting, parked or declined? | [IDEAS.md](IDEAS.md) |
 | Small open work items | [../TODO.md](../TODO.md) |
 | Task state and evidence for coding agents | [../dev/task_ledger.json](../dev/task_ledger.json) |
+| Start of a session: folders, branches, the next merge | [../dev/NEXT_SESSION.md](../dev/NEXT_SESSION.md) |
 
 - `reference/` explains how one part works in detail. Still maintained.
 - `history/` holds old plans, release notes and test reports. Do not update it or treat it as current. KaiYou does
