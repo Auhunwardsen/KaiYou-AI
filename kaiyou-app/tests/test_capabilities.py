@@ -56,11 +56,23 @@ def test_real_registry_is_valid_and_complete():
 
 def test_list_commands_all_names_reserved_names_unchanged():
     plugs = FakePlugins({"zeta": {"usage": "/zeta x", "desc": "Z", "plugin": "p"}, "alpha": {"usage": "/alpha", "desc": "A", "plugin": "p"},
-                         "pc": {"usage": "/pc", "desc": "dup", "plugin": "q"}, "timer": {"usage": "/t", "desc": "dup", "plugin": "q"}})
+                         "pc": {"usage": "/pc", "desc": "dup", "plugin": "q"}})
     assert C.list_commands() == legacy_list_commands()
     assert C.list_commands(plugs) == legacy_list_commands(plugs)
     assert C.all_names() == [c["cmd"][1:] for c in legacy_list_commands()] + list(C.ALIASES)
-    assert C.reserved_names() == set(C.REGISTRY) | set(C.ALIASES) | {"timer"} | set(C._builtin_commands())
+    assert C.reserved_names() == set(C.REGISTRY) | set(C.ALIASES) | set(K.WINDOW_NAMES) | set(C._builtin_commands())
+    assert set(K.WINDOW_NAMES) <= C.reserved_names()
+
+
+def test_window_commands_are_reserved_from_plugins():
+    plugins = {name: {"usage": "/" + name, "desc": name, "plugin": "p"} for name in K.WINDOW_NAMES}
+    for window in (False, True):
+        caps, problems = K.collect({}, {}, plugins, {}, window=window)
+        assert problems == []
+        assert not any(c.source == "plugin" and c.name in K.WINDOW_NAMES for c in caps)
+        assert len({c.name for c in caps}) == len(caps)
+    timer = [c for c in C.list_commands(FakePlugins(plugins)) if c["cmd"] == "/timer"]
+    assert len(timer) == 1 and timer[0]["usage"] == "/timer <minutes>"
 
 
 def test_window_commands_match_the_gui_list():
