@@ -28,7 +28,7 @@ COMMANDS = {
     "pack": {"usage": "/pack [key]", "desc": "Make a whole sample pack in your key", "group": "Music"},
     "fl": {"usage": "/fl <question>", "desc": "How to do something in FL Studio", "group": "Music"},
     "arrange": {"usage": "/arrange [genre] [bpm]", "desc": "Bar-by-bar song structure with timestamps", "group": "Music"},
-    "studio": {"usage": "/studio", "desc": "Open the FL Companion window", "group": "Music"},
+    "flcompanion": {"usage": "/flcompanion", "desc": "Open the FL Companion window", "group": "Music"},
 }
 
 
@@ -63,6 +63,18 @@ def _ok(text, follow=None):
 
 def run(name, args=""):
     try:
+        if name in ("flcompanion", "studio"):  # keep the legacy direct module call
+            if not FLC_DIR or not os.path.isfile(os.path.join(FLC_DIR, "companion.pyw")):
+                return _ok("FL Companion is unavailable. Check the fl-companion folder or FLC_DIR.")
+            folder = os.path.abspath(FLC_DIR)
+            exe = sys.executable
+            if sys.platform == "win32":
+                windowed = os.path.join(os.path.dirname(exe), "pythonw.exe")
+                if os.path.isfile(windowed):
+                    exe = windowed
+            subprocess.Popen([exe, os.path.join(folder, "companion.pyw")], cwd=folder,
+                             creationflags=0x08000000 if sys.platform == "win32" else 0)
+            return _ok("Opening FL Companion...")
         flc, me = _load()
         st = _state(me)
         p = flc.parse_common(args or "", st)
@@ -118,11 +130,6 @@ def run(name, args=""):
             base = ans[0] if ans else "Nothing in the built-in FL guide matched exactly."
             return _ok(base, follow=f"The user asked how to do this in FL Studio: '{args}'. Give clear, accurate "
                                     "step-by-step instructions for FL Studio 2024/2025. If unsure of a menu name, say so.")
-        if name == "studio":
-            exe = sys.executable.replace("python.exe", "pythonw.exe")
-            subprocess.Popen([exe, os.path.join(FLC_DIR, "companion.pyw")], cwd=FLC_DIR,
-                             creationflags=0x08000000 if sys.platform == "win32" else 0)
-            return _ok("Opening FL Companion...")
         return _ok(f"Unknown music command /{name}")
     except Exception as e:
         return _ok(f"Music error: {e}")

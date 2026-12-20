@@ -930,3 +930,68 @@ def test_mesh_without_uvs_is_flagged(tmp_path):
     assert all(t[3] < 0 for t in mesh["tris"])
     m3 = skins.prepare_mesh3d(mesh)
     assert m3["has_uv"].sum() == 0
+
+
+def test_export_retry_after_startup_and_render_failure(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    import queue
+    from kaiyou import skinstudio as studio
+
+    app = object.__new__(studio.SkinStudio)
+    app._exporting = app._mesh_loading = False
+    app.doc = {"style": next(iter(studio.sk.STYLES)), "size": 64, "name": "edited"}
+    app.settings, app.mesh, app.folder = {}, None, str(tmp_path)
+    app.q, app._status = queue.Queue(), Mock()
+    app.save = Mock(side_effect=[OSError("save failure"), None, None, None])
+    previous = tmp_path / "previous.tga"
+    previous.write_bytes(b"prior export")
+    monkeypatch.setattr(studio.diskcache, "default", lambda: None)
+    monkeypatch.setattr(studio.learn, "note", Mock())
+    render = Mock(side_effect=[RuntimeError("frame failure"), {"version": 2}])
+    monkeypatch.setattr(studio.sk, "export", render)
+    thread = Mock()
+    thread.start.side_effect = RuntimeError("thread unavailable")
+    monkeypatch.setattr(studio.threading, "Thread", lambda target, daemon: thread)
+    for message in ("save failure", "thread unavailable"):
+        app.export()
+        assert not app._exporting and message in app._status.call_args.args[0]
+    monkeypatch.setattr(studio.threading, "Thread", lambda target, daemon: Mock(start=target))
+    app.export()
+    assert not app._exporting and "frame failure" in app.q.get_nowait()[1]
+    app.export()
+    assert app.q.get_nowait() == ("export", {"version": 2})
+    assert previous.read_bytes() == b"prior export" and app.doc["name"] == "edited"
+    assert render.call_args.args[0] is not app.doc
+
+
+def test_seed_images_recover_and_deduplicate(monkeypatch):
+    from unittest.mock import Mock
+    from kaiyou import skinstudio as studio
+
+    state = dict.fromkeys("base accent roughness metal pearl pearl_scale flake scale kind".split(), 1)
+    generate = Mock(side_effect=[MemoryError(), OSError(), {"color": Mock()}])
+    monkeypatch.setattr(studio.finish_library, "generate_material", generate)
+    monkeypatch.setattr(studio.ImageTk, "PhotoImage", lambda img: "image")
+    assert studio._seed_images(state, [1, 1]) == {}
+    assert studio._seed_images(state, [2, 3]) == {3: "image"}
+    assert generate.call_count == 3
+
+
+def test_preview_crash_resends_scene_without_local_replay():
+    from unittest.mock import Mock
+    import pytest
+    from kaiyou import skinstudio as studio
+
+    client = studio._PreviewClient(Mock())
+    client.client = Mock()
+    client.local = Mock()
+    scene = (object(), object(), {})
+    req = {"scene": scene, "yaw": 0.5}
+    client.client.request.side_effect = ["prior", RuntimeError("worker lost"), None, "recovered"]
+    assert client.request(req) == "prior"
+    with pytest.raises(RuntimeError, match="worker lost"):
+        client.request(req)
+    assert client.request(req) == "recovered"
+    assert client.client.request.call_args.args[1]["scene"] is scene
+    assert req["yaw"] == 0.5
+    client.local.render.assert_not_called()

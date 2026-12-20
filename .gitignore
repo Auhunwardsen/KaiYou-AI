@@ -35,3 +35,5 @@ kaiyou-app/tests/screens/
 kaiyou-app/tests/fixtures/
 
 .audit/repo-map.md
+
+.audit/feature-map.json

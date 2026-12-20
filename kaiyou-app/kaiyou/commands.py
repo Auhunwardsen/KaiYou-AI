@@ -52,12 +52,16 @@ class Ctx(PluginContext):
 
 # ---------------------------------------------------------------- lazy modules
 _mod_cache = {}
+_import_retry_at = {}
+_IMPORT_RETRY_SECONDS = 30
 
 
 def _load(modname):
-    """Import a module once; None if missing or broken (broken ones are logged)."""
+    """Cache successful imports and briefly back off after a missing dependency."""
     if modname in _mod_cache:
         return _mod_cache[modname]
+    if modname in _import_retry_at and time.monotonic() < _import_retry_at[modname]:
+        return None
     try:
         mod = importlib.import_module(modname)
     except ImportError as e:
@@ -67,7 +71,11 @@ def _load(modname):
     except Exception:
         log.exception("%s failed to import", modname)
         mod = None
-    _mod_cache[modname] = mod
+    if mod is None:
+        _import_retry_at[modname] = time.monotonic() + _IMPORT_RETRY_SECONDS
+    else:
+        _mod_cache[modname] = mod
+        _import_retry_at.pop(modname, None)
     return mod
 
 
@@ -1124,7 +1132,14 @@ def cmd_videoplan(args, ctx):
         yield VP.describe(plan)
         return
     yield VP.describe(plan)
-    yield "This is only the plan. `/makevideo <prompt>` makes a real clip."
+    # The queue accepts one size. Never turn prompt text into an approval or a subcommand.
+    words = plan.prompt.split()
+    if (plan.width == plan.height and words and words[0].lower() not in ("confirm", "interpolate")
+            and "`" not in plan.prompt and not any(w.startswith("motion=") for w in words)):
+        yield (f"Plan only. To request a clip, run `/makevideo {plan.prompt} seconds={plan.seconds:g} "
+               f"fps={plan.fps} size={plan.width} seed={plan.seed}`. The renderer may adjust settings.")
+    else:
+        yield "Plan only. Use `/makevideo <prompt>` separately. The renderer accepts a single size."
 
 
 @command("work", "/work <op> [param=value ...] [atoms=<n>] | recent",

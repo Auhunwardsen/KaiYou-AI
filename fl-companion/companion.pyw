@@ -959,6 +959,7 @@ class Companion(tk.Tk):
         for c in ["/beat", "/808", "/chords", "/drums", "/idea", "/help"]:
             ttk.Button(row, text=c, style="Small.TButton", command=lambda c=c: self.run_command(c)).pack(side="left", padx=(0, 3))
         self._links = {}
+        self._link_serial = 0
         errs = cmds.load_plugins(self._state())
         self._out("FL Companion ready. Type /help for every command, or just ask a question.", "muted")
         if errs:
@@ -976,13 +977,25 @@ class Companion(tk.Tk):
         """Append to the console (main thread only)."""
         self.console.configure(state="normal")
         self.console.insert("end", text + "\n", tag or ())
-        self.console.see("end")
+        self._finish_console_line()
 
     def _out_path(self, label, path):
-        tag = f"link{len(self._links)}"
+        self._link_serial += 1
+        tag = f"link{self._link_serial}"
         self._links[tag] = path
         self.console.insert("end", label, ("link", tag))
         self.console.insert("end", "\n")
+        self._finish_console_line()
+
+    def _finish_console_line(self):
+        # Trim in batches so most appends never walk link tags.
+        lines = int(self.console.index("end-1c").split(".")[0]) - 1
+        if lines > 2200:
+            self.console.delete("1.0", f"{lines - 2000 + 1}.0")
+            for tag in tuple(self._links):
+                if not self.console.tag_ranges(tag):
+                    self.console.tag_delete(tag)
+                    del self._links[tag]
         self.console.see("end")
 
     def _open_link(self, e):
@@ -1009,7 +1022,7 @@ class Companion(tk.Tk):
         """Worker threads never touch Tk directly; they queue callbacks that run here."""
         busy = False
         try:
-            while True:
+            for _ in range(64):
                 fn = self._q.get_nowait()
                 busy = True
                 try:

@@ -2,6 +2,7 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
+from verify import check_archive_layout
 import re
 import sys
 
@@ -18,13 +19,16 @@ suffix = " - Candidate" if candidate else ""
 out = out_dir / (f"KaiYou Suite {version} - Windows Portable{suffix}.zip" if portable
                  else f"KaiYou Suite {version} - Live Handoff{suffix}.zip")
 files = {}
+if not portable:
+    for tool in (".audit/build_map.py", ".audit/update_manifest.py"):
+        files[tool] = root / tool
 for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
     if not path.name.startswith("~"):
         files[path.name] = path
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
 GENERATED = ("dev/LIVE_HANDOFF.md", "dev/LOCAL_WORK.md", "kaiyou-app/tests/screens/", "kaiyou-app/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
-PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py",
+PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py", "dev/feature_map.py",
                  "dev/claude_monitor.py", "dev/test_claude_monitor.py", "dev/Claude Monitor.bat", "dev/run_assignments.py",
                  "dev/test_run_assignments.py", "dev/assignments.json", "dev/opencode/opencode.jsonc", "dev/OpenCode.bat", "dev/LOCAL_WORK.md", "dev/LIVE_HANDOFF.md", "dev/handoff.py", "dev/load_guard.py",
                  "dev/work_log.py", "dev/local_monitor.py", "dev/test_local_monitor.py", "dev/Local Monitor.bat",  # development helper, not part of the app
@@ -78,13 +82,21 @@ temp = out.with_suffix(".partial")
 with ZipFile(temp, "w", ZIP_DEFLATED, compresslevel=3) as archive:
     checksums = []
     for name,path in sorted(files.items()):
-        data = path.read_bytes()
-        checksums.append(hashlib.sha256(data).hexdigest()+"  "+name)
-        archive.writestr(prefix+name, data)
+        digest = hashlib.sha256()
+        with path.open("rb") as source, archive.open(prefix+name, "w", force_zip64=path.stat().st_size >= 2**31) as target:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                target.write(chunk)
+                digest.update(chunk)
+        checksums.append(digest.hexdigest()+"  "+name)
     archive.writestr(prefix+"SHA256SUMS.txt", "\n".join(checksums)+"\n")
 with ZipFile(temp) as archive:
+    check_archive_layout(archive)
     for line in archive.read(prefix+"SHA256SUMS.txt").decode().splitlines():
-        if hashlib.sha256(archive.read(prefix+line[66:])).hexdigest()!=line[:64]:
+        with archive.open(prefix+line[66:]) as entry:
+            digest = hashlib.sha256()
+            for chunk in iter(lambda: entry.read(1024 * 1024), b""):
+                digest.update(chunk)
+        if digest.hexdigest() != line[:64]:
             raise RuntimeError("ZIP verification failed: "+line[66:])
 temp.replace(out)
 print(out, len(files), "files verified")

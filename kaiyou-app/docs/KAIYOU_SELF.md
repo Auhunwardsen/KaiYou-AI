@@ -172,3 +172,13 @@ A clip is one atom per frame, so I treat it like any other compute: the same pro
 that already exists, so asking again costs nothing; otherwise the clip is cut into frames, each frame runs inside
 its own small leased slice and gives it back, and a clip stopped halfway resumes at the first frame still left.
 The machine never holds ten seconds of video at once - it holds one frame.
+
+
+### Video plan handoff
+
+`/videoplan` only estimates a clip. For compatible square plans it suggests a separate
+`/makevideo` request with the prompt, duration, frame rate, size and seed. Review and send
+that request yourself. The renderer can adjust settings and ask for confirmation.
+Rectangular plans and prompts that look like renderer instructions get generic guidance.
+
+The music rail button and `/flcompanion` open FL Companion. Bare `/studio` opens the Studio tab in chat. Use `/studio tools` to list tools.

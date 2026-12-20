@@ -110,5 +110,5 @@ Rules, current status and build order: `docs/reference/UI_RULES.md`.
 
 - `explorer.py` judges relevance by words when no model runs. A page that uses all words of a question close together
   about something else can still pass; with a model running, the model checks every page.
-- `video_plan.render` has no caller in the app: `/videoplan` only plans. Connect it to `videogen` before claiming more.
+- `/videoplan` suggests a separate `/makevideo` request. The clip API does not support per-frame resume. Keep `video_plan.render` for a compatible frame backend. See docs/INTEGRATION_REVIEW.md.
 - T-11: `archive/legacy/nova-ai/` keeps only the old Nova menu module and its test; the app does not use it.

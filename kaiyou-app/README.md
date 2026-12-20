@@ -52,7 +52,7 @@ New in 1.2: Editor export panel, Skin Studio, Appearance and Hardware settings, 
 | Chat | Chat |
 | Learning Dashboard | **Learning Dashboard** (Ctrl+D) |
 | Editor | **Quick Editor** — video / photo / audio (Ctrl+E) |
-| FL Companion | **FL Companion** (`/studio`) |
+| FL Companion | **FL Companion** (`/flcompanion`) |
 | Craft apps | **Craft apps** — FilmCraft, PhotoCraft… (`/craft`) |
 | PC Doctor | PC Doctor (`/doctor`) |
 | Optimize | Optimize (`/optimize`) |
@@ -254,7 +254,7 @@ Generated from the code (same list as `/help`). Optional parts are in `[brackets
 - `/pack [key]` — Make a whole sample pack in your key
 - `/fl <question>` — How to do something in FL Studio
 - `/arrange [genre] [bpm]` — Bar-by-bar song structure with timestamps
-- `/studio` — Open the FL Companion window
+- `/flcompanion` — Open the FL Companion window
 - `/typebeat <artist> [x <artist>] [bpm] [key] [drill|trap|...] [prod=YourName]` — YouTube type-beat upload kit: titles, description, 500-char tags, hashtags, beat name
 - `/cover <title> [by <artist>] [dark|neon|minimal|grain] [seed=N]` — Original 3000x3000 cover art (+ JPG + YouTube thumbnail)
 - `/master <file.wav> [-14]` — Quick reference master (clean low end, glue, loudness to target, -1 dBTP) - never overwrites

@@ -246,3 +246,82 @@ def test_polish_states_focus_and_small_window():
         assert not win.errors, win.errors
     finally:
         win.close()
+
+def _mock_activity_window():
+    from unittest.mock import Mock
+    from kaiyou.gui import KaiYouWindow
+
+    win = object.__new__(KaiYouWindow)
+    win.root = Mock()
+    win.root.winfo_viewable.return_value = True
+    win._closed = win._act_pending = False
+    win._act_job = None
+    win.kind = "activity"
+    win.sidebar_on = True
+    win.svc = Mock()
+    win.act_text = Mock()
+    win.bg = Mock()
+    win._fill_activity = Mock()
+    win._act_note = Mock()
+    return win
+
+
+def test_activity_single_flight_and_hidden_window():
+    win = _mock_activity_window()
+    for _ in range(10):
+        win.refresh_activity()
+    assert win.bg.call_count == 1
+    win.bg.call_args.kwargs["err"](RuntimeError())
+    win._act_note.assert_called_once()
+    win.root.winfo_viewable.return_value = False
+    win.refresh_activity()
+    assert win.bg.call_count == 1
+    win.root.winfo_viewable.return_value = True
+    win.refresh_activity()
+    assert win.bg.call_count == 2
+    win.kind = "chats"
+    win.bg.call_args.kwargs["then"]([])
+    win._fill_activity.assert_not_called()
+    assert not win._act_pending
+
+
+def test_poll_recovers_after_callback_error_and_stops_on_close():
+    import queue
+    import pytest
+
+    win = _mock_activity_window()
+    win.q = queue.Queue()
+    win.cur = None
+    win.streaming = False
+    win._busy = 2
+
+    def fail(_):
+        raise ValueError("callback")
+
+    def close(_):
+        win._closed = True
+
+    win.q.put(("call", fail, None))
+    win.q.put(("call", close, None))
+    with pytest.raises(ValueError, match="callback"):
+        win._poll()
+    win.root.after.assert_called_once_with(30, win._poll)
+    win._poll()
+    assert win._closed
+    assert win.root.after.call_count == 1
+
+
+def test_pending_replies_preserve_fifo_order():
+    from collections import deque
+    from unittest.mock import Mock
+    from kaiyou import gui
+
+    win = Mock(cur=None, pending=deque(["first", "second"]))
+    gui.KaiYouWindow._finish_reply(win)
+    assert list(win.pending) == ["second"]
+    win.root.after.call_args.args[1]()
+    win.send.assert_called_once_with("first")
+    gui.KaiYouWindow._finish_reply(win)
+    win.root.after.call_args.args[1]()
+    assert not win.pending
+    assert [call.args[0] for call in win.send.call_args_list] == ["first", "second"]

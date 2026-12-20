@@ -44,7 +44,43 @@ def verify_manifest(root):
     return len(lines), errors
 
 
+def check_archive_layout(archive):
+    """Check the application layout only, without extracting or launching any file."""
+    names = [item.filename.replace(chr(92), "/").casefold() for item in archive.infolist()]
+    roots = {"kaiyou/", "kaiyou_suite_full/"}
+    hubs = [n for n in names if n.endswith("/kaiyou hub.bat") or n == "kaiyou hub.bat"]
+    if len(hubs) != 1 or hubs[0].removesuffix("kaiyou hub.bat") not in roots:
+        raise ValueError("Expected one KaiYou Hub launcher at the suite root")
+    prefix = hubs[0].removesuffix("kaiyou hub.bat")
+    if any("nova-ai" in name.split("/") for name in names):
+        raise ValueError("Legacy nova-ai folder in candidate")
+    for module in ("__init__", "brain", "profiles", "live_center"):
+        suffix = f"kaiyou-app/kaiyou/{module}.py"
+        if [name for name in names if name.endswith("/" + suffix) or name == suffix] != [prefix + suffix]:
+            raise ValueError(f"Missing or duplicate application module: {suffix}")
+    item = archive.infolist()[names.index(hubs[0])]
+    if item.file_size > 65536:
+        raise ValueError("Unexpected Hub launcher size")
+    launcher = archive.read(item).lower()
+    if (b"nova-ai" in launcher or b"nova." in launcher or
+            not all(token in launcher for token in (b"kaiyou-app", b"kaiyou.profiles", b"kaiyou.live_center"))):
+        raise ValueError("Hub launcher does not target the current KaiYou modules")
+
+
 def main():
+    if sys.argv[1:2] == ["--layout"]:
+        from zipfile import BadZipFile, ZipFile
+        if len(sys.argv) != 3:
+            print("Usage: python verify.py --layout candidate.zip")
+            return 2
+        try:
+            with ZipFile(sys.argv[2]) as archive:
+                check_archive_layout(archive)
+        except (BadZipFile, OSError, RuntimeError, ValueError) as error:
+            print("Layout check failed:", error)
+            return 1
+        print("Current KaiYou archive layout.")
+        return 0
     count, errors = verify_manifest(ROOT)
     if errors:
         print("Manifest verification failed:", len(errors))

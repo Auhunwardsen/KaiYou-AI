@@ -21,6 +21,7 @@ Windows-only extras (each guarded and optional; failure just turns them off):
 """
 from __future__ import annotations
 
+from collections import deque
 import os
 import queue
 import re
@@ -35,6 +36,7 @@ import tkinter.font as tkfont
 from tkinter import filedialog, ttk
 
 from kaiyou import theme, uikit, winplace
+from kaiyou.activity_panel import ActivityPanelMixin
 
 IS_WIN = sys.platform == "win32"
 
@@ -750,7 +752,7 @@ class Transcript:
 # --------------------------------------------------------------------------- #
 # Main window
 # --------------------------------------------------------------------------- #
-class KaiYouWindow:
+class KaiYouWindow(ActivityPanelMixin):
     def __init__(self, service, root: tk.Tk | tk.Frame | None = None, navigate=None):
         if root is None:
             _dpi_aware()
@@ -778,9 +780,9 @@ class KaiYouWindow:
         self.kind = None  # None = chats tab
         self.timers: list[dict] = []
         self._timer_job = None
-        self.history: list[str] = []
+        self.history: deque[str] = deque(maxlen=500)  # input recall only, separate from saved chat
         self._hist_i = None
-        self.pending: list[str] = []
+        self.pending: deque[str] = deque()  # never evict an unsent request
         self.status_data: dict = {}
         self._last_render = 0.0
         self._toast_job = None
@@ -990,6 +992,7 @@ class KaiYouWindow:
         self.act_text.pack(side="left", fill="both", expand=True, padx=(8, 0), pady=(0, 8))
         asb.pack(side="right", fill="y", pady=(0, 8))
         self._act_job = None
+        self._act_pending = False
 
         self._build_splitter(sb)
 
@@ -1413,20 +1416,26 @@ class KaiYouWindow:
             return
         n = 0
         try:
-            while n < 2000:
-                item = self.q.get_nowait()
+            while n < 2000 and not self._closed:
+                try:
+                    item = self.q.get_nowait()
+                except queue.Empty:
+                    break
                 n += 1
                 self._handle(item)
-        except queue.Empty:
-            pass
-        cur = self.cur
-        if cur is not None and cur.dirty and self.streaming:
-            gap = 0.06 if len(cur.raw) < 15000 else 0.25
-            if time.monotonic() - self._last_render >= gap:
-                self.tr.render_body(cur, streaming=True)
-                self._last_render = time.monotonic()
-        delay = 30 if (self.streaming or self._busy > 0 or n) else 250
-        self._poll_id = self.root.after(delay, self._poll)
+            if self._closed:
+                return
+            cur = self.cur
+            if cur is not None and cur.dirty and self.streaming:
+                gap = 0.06 if len(cur.raw) < 15000 else 0.25
+                if time.monotonic() - self._last_render >= gap:
+                    self.tr.render_body(cur, streaming=True)
+                    self._last_render = time.monotonic()
+        finally:
+            # Tk reports callback failures. Keep later worker completions flowing.
+            if not self._closed:
+                delay = 30 if (self.streaming or self._busy > 0 or n) else 250
+                self._poll_id = self.root.after(delay, self._poll)
 
     def _handle(self, item):
         kind = item[0]
@@ -1592,7 +1601,7 @@ class KaiYouWindow:
         self.refresh_convs()
         self.refresh_status()
         if self.pending:
-            nxt = self.pending.pop(0)
+            nxt = self.pending.popleft()
             self.root.after(50, lambda: self.send(nxt))
 
     def stop(self):
@@ -2149,47 +2158,6 @@ class KaiYouWindow:
             n = c.get(k)
             self.tab_btns[k].configure(text=f"{label} {n}" if n else label)
 
-    def refresh_activity(self):
-        """Live feed; polls every 3 s only while the Activity tab is visible."""
-        if self._act_job:
-            self.root.after_cancel(self._act_job)
-            self._act_job = None
-        if self.kind != "activity" or self._closed:
-            return
-        fn = getattr(self.svc, "activity", None)
-        if callable(fn):
-            if not self.act_text.get("1.0", "end-1c").strip():
-                self._act_note("Loading activity…")
-            self.bg(fn, 100, then=self._fill_activity,
-                    err=lambda e: self._act_note("Couldn't load activity. It retries while this tab is open."))
-        else:
-            self._fill_activity([])
-        if self.sidebar_on:
-            self._act_job = self.root.after(3000, self.refresh_activity)
-
-    def _act_note(self, text):
-        t = self.act_text
-        t.configure(state="normal")
-        t.delete("1.0", "end")
-        t.insert("end", text, "time")
-        t.configure(state="disabled")
-
-    def _fill_activity(self, rows):
-        t = self.act_text
-        y = t.yview()[0]
-        t.configure(state="normal")
-        t.delete("1.0", "end")
-        if not rows:
-            t.insert("end", "Nothing yet. KaiYou's background learning and tasks show up here.", "time")
-        for r in rows or []:
-            ts = r.get("time")
-            if isinstance(ts, (int, float)):
-                ts = time.strftime("%H:%M:%S", time.localtime(ts))
-            t.insert("end", f"{ts or ''}  ", "time", f"{r.get('source') or ''}  ", "src",
-                     f"{r.get('text') or ''}\n", ())
-        t.configure(state="disabled")
-        t.yview_moveto(y)
-
     def show_alerts(self):
         fn = getattr(self.svc, "alerts", None)
         if not callable(fn):
@@ -2471,7 +2439,7 @@ class KaiYouWindow:
         ("create", "Create - images, video, 3D (local, no credits)", "type:/image "),
         ("cube", "3D Model - describe it, Blender builds it", "type:/model3d "),
         ("skins", "Skin Studio - CS2 weapon finishes", "skins"),
-        ("music", "FL Companion - music helper", "/studio"), ("craft", "Craft Apps - FilmCraft, PhotoCraft...", "/craft"),
+        ("music", "FL Companion - music helper", "/flcompanion"), ("craft", "Craft Apps - FilmCraft, PhotoCraft...", "/craft"),
         ("doctor", "PC Doctor - find problems", "/doctor"), ("optimize", "Optimize - proven speed-ups", "/optimize"),
         ("clean", "Clean Up - temp files", "/clean"), ("sort", "Sort Downloads (preview first)", "/autosort now"),
         ("absorb", "Absorb - add inbox files to memory", "/absorb"), ("research", "Research the web", "type:/research "),

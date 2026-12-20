@@ -115,3 +115,13 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | --- | --- | --- |
 | Command center with live agent progress | Partial | Shows state and age, not percent. Workers must report |
 | Docs that explain the project to other AIs | Built | This folder |
+
+
+### Video plan handoff
+
+`/videoplan` only estimates a clip. For compatible square plans it suggests a separate
+`/makevideo` request with the prompt, duration, frame rate, size and seed. Review and send
+that request yourself. The renderer can adjust settings and ask for confirmation.
+Rectangular plans and prompts that look like renderer instructions get generic guidance.
+
+The music rail button and `/flcompanion` open FL Companion. Bare `/studio` opens the Studio tab in chat. Use `/studio tools` to list tools.

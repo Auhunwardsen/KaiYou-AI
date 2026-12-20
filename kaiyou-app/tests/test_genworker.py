@@ -289,3 +289,20 @@ def test_exit_text_and_modes(monkeypatch):
     assert genclient.worker_mode({}) == "process" and genclient.worker_mode({"worker": "inprocess"}) == "inprocess"
     monkeypatch.setenv("KAIYOU_GEN_WORKER", "inprocess")
     assert genclient.worker_mode({"worker": "process"}) == "inprocess"
+
+
+def test_worker_lowers_priority_before_accepting_work(monkeypatch):
+    from unittest.mock import Mock
+    from kaiyou import polite
+
+    conn = Mock()
+    worker = Mock()
+    events = []
+    monkeypatch.setattr(genworker, "connect_from_env", lambda argv: conn)
+    monkeypatch.setattr(polite, "background_thread", lambda: events.append("priority"))
+    monkeypatch.setattr(genworker, "GenWorker", lambda send: worker)
+    monkeypatch.setattr(genworker, "serve", lambda *args: events.append("serve"))
+    genworker.main([])
+    assert events == ["priority", "serve"]
+    assert conn.send.call_args.args[0]["type"] == "ready"
+    worker.op_unload.assert_called_once_with({})

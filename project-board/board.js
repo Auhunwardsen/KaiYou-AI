@@ -146,6 +146,13 @@ function setConnection(state, label) {
   if (connection.textContent !== label) connection.textContent = label;
 }
 
+function renderSnapshot() {
+  const newest = tasks.reduce((latest, task) => task.updated > latest ? task.updated : latest, "");
+  updated.replaceChildren(newest ? displayTime(newest) : "—");
+  updateOwners();
+  render();
+}
+
 async function refresh() {
   if (refreshing) return;
   refreshing = true;
@@ -158,13 +165,19 @@ async function refresh() {
     if (data !== previousData) {
       const board = JSON.parse(data);
       if (board.schema_version !== 1 || !Array.isArray(board.tasks)) throw new Error("Invalid progress file");
+      const priorTasks = tasks;
+      const priorData = previousData;
       tasks = board.tasks.sort((a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status)
         || b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title));
-      previousData = data;
-      const newest = tasks.reduce((latest, task) => task.updated > latest ? task.updated : latest, "");
-      updated.replaceChildren(newest ? displayTime(newest) : "—");
-      updateOwners();
-      render();
+      try {
+        previousData = data;
+        renderSnapshot();
+      } catch (error) {
+        tasks = priorTasks;
+        previousData = priorData;
+        renderSnapshot();
+        throw error;
+      }
     }
     checked.replaceChildren(displayTime(new Date().toISOString(), refreshTimeFormat));
     refreshMessage.hidden = true;

@@ -1,0 +1,6 @@
+pytest
+numpy
+Pillow
+psutil
+mido
+requests

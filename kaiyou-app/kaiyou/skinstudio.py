@@ -275,6 +275,20 @@ class Slider(tk.Canvas):
         return self.value
 
 
+def _seed_images(state, picks):
+    """Build replacements before discarding the last usable strip."""
+    images = {}
+    for seed in dict.fromkeys(picks):
+        try:
+            params = {key: state[key] for key in ("base", "accent", "roughness", "metal", "pearl",
+                                                  "pearl_scale", "flake", "scale")}
+            material = finish_library.generate_material(state["kind"], 64, seed=seed, **params)
+            images[seed] = ImageTk.PhotoImage(material["color"].resize((84, 84)))
+        except Exception:
+            continue
+    return images
+
+
 class _PreviewRenderer:
     """Owned by one preview worker. Never holds Tk objects."""
 
@@ -832,22 +846,21 @@ class SkinStudio:
         def show_seed_previews(base_seed):
             """Four random seeds rendered as thumbnails; click one to adopt it. Shows how the pattern seed changes
             the look before adding anything to the project."""
+            picks = [base_seed] + [random.randint(1, 99999) for _ in range(3)]
+            images = _seed_images(state, picks)
+            if not images:
+                self._status("Seed previews unavailable. Try again to refresh them.")
+                return
             for w in seeds_strip.winfo_children():
                 w.destroy()
             seed_thumbs.clear()
+            seed_thumbs.update(images)
             tk.Label(seeds_strip, text="Random seeds (click to use):", bg=self.colors["BG"],
                      fg=self.colors["MUTED"], font=self.F(8)).pack(anchor="w")
             row_f = tk.Frame(seeds_strip, bg=self.colors["BG"])
             row_f.pack(fill="x")
-            picks = [base_seed] + [random.randint(1, 99999) for _ in range(3)]
-            for sd in picks:
+            for sd, ph in seed_thumbs.items():
                 try:
-                    params = {k: state[k] for k in ("base", "accent", "roughness", "metal", "pearl",
-                                                     "pearl_scale", "flake", "scale")}
-                    mat = finish_library.generate_material(state["kind"], 64, seed=sd, **params)
-                    img = mat["color"].resize((84, 84))
-                    ph = ImageTk.PhotoImage(img)
-                    seed_thumbs[sd] = ph
                     btn = tk.Button(row_f, image=ph, bg=self.colors["PANEL2"], bd=0, highlightthickness=1,
                                     highlightbackground=self.colors["BORDER"], cursor="hand2",
                                     command=lambda s=sd: adopt_seed(s))
@@ -2195,6 +2208,13 @@ class SkinStudio:
         if self._mesh_loading:
             self._status("Wait for the weapon model to finish loading before exporting.")
             return
+        try:
+            self._start_export()
+        except Exception as exc:
+            self._exporting = False
+            self._status(f"Export failed: {exc}")
+
+    def _start_export(self):
         self._exporting = True
         self.save()
         doc, folder, mesh, st = json.loads(json.dumps(self.doc)), self.folder, self.mesh, dict(self.settings)
