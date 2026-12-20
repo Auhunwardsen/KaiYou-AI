@@ -122,3 +122,30 @@ def test_a_clip_whose_files_are_gone_is_made_again(store, tmp_path):
     assert VP.render(clip(), frame_file, store=store, sample=_Room())["source"] == "memo"
     (tmp_path / "1.png").unlink()
     assert VP.render(clip(), frame_file, store=store, sample=_Room())["source"] == "computed"
+
+
+def test_plan_handoff_keeps_rendering_explicit(store, monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from kaiyou import agent_tools, capabilities, commands, jobs, videogen
+
+    ctx = SimpleNamespace(store=store)
+    submit = Mock(side_effect=lambda kind, title, cmd, factory, **kw: factory())
+    render = Mock(return_value={"text": "rendered"})
+    monkeypatch.setattr(jobs, "submit_run", submit)
+    monkeypatch.setattr(videogen, "generate_video", render)
+    assert capabilities.effect_of("videoplan") == "read"
+    for cmd in ("/videoplan", "/videoplan sunrise"):
+        assert agent_tools.check_command(cmd) is None
+    for text in ("confirm sunrise", "interpolate x", "clouds motion=pan", "sky width=300 height=200"):
+        assert "/makevideo <prompt>" in "".join(commands.cmd_videoplan(text, ctx))
+    reply = "".join(commands.cmd_videoplan("a sunrise seconds=2 fps=12 size=256 seed=17", ctx))
+    submit.assert_not_called()
+    render.assert_not_called()
+    args = reply.split("`/makevideo ")[1].split("`")[0]
+    assert "rendered" in "".join(videogen.run("makevideo", args))
+    assert submit.call_count == render.call_count == 1
+    assert render.call_args.args == ("a sunrise",)
+    assert render.call_args.kwargs["confirmed"] is False
+    for key, value in dict(seconds=2, fps=12, size=256, seed=17).items():
+        assert render.call_args.kwargs[key] == value
