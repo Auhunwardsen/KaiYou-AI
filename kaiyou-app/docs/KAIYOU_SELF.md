@@ -180,3 +180,5 @@ The machine never holds ten seconds of video at once - it holds one frame.
 `/makevideo` request with the prompt, duration, frame rate, size and seed. Review and send
 that request yourself. The renderer can adjust settings and ask for confirmation.
 Rectangular plans and prompts that look like renderer instructions get generic guidance.
+
+The music rail button and `/flcompanion` open FL Companion. Bare `/studio` opens the Studio tab in chat. Use `/studio tools` to list tools.

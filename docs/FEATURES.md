@@ -123,3 +123,5 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 `/makevideo` request with the prompt, duration, frame rate, size and seed. Review and send
 that request yourself. The renderer can adjust settings and ask for confirmation.
 Rectangular plans and prompts that look like renderer instructions get generic guidance.
+
+The music rail button and `/flcompanion` open FL Companion. Bare `/studio` opens the Studio tab in chat. Use `/studio tools` to list tools.

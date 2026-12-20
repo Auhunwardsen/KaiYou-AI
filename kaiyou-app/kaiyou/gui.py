@@ -2438,7 +2438,7 @@ class KaiYouWindow(ActivityPanelMixin):
         ("create", "Create - images, video, 3D (local, no credits)", "type:/image "),
         ("cube", "3D Model - describe it, Blender builds it", "type:/model3d "),
         ("skins", "Skin Studio - CS2 weapon finishes", "skins"),
-        ("music", "FL Companion - music helper", "/studio"), ("craft", "Craft Apps - FilmCraft, PhotoCraft...", "/craft"),
+        ("music", "FL Companion - music helper", "/flcompanion"), ("craft", "Craft Apps - FilmCraft, PhotoCraft...", "/craft"),
         ("doctor", "PC Doctor - find problems", "/doctor"), ("optimize", "Optimize - proven speed-ups", "/optimize"),
         ("clean", "Clean Up - temp files", "/clean"), ("sort", "Sort Downloads (preview first)", "/autosort now"),
         ("absorb", "Absorb - add inbox files to memory", "/absorb"), ("research", "Research the web", "type:/research "),

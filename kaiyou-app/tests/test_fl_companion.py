@@ -215,3 +215,27 @@ def test_console_reclaims_old_links_and_yields_between_batches(companion):
     app._q.put(lambda: setattr(app, "_closing", True))
     app._poll_q()
     assert seen == list(range(70)) and app.after.call_count == 1
+
+
+def test_companion_rail_dispatch_is_distinct_from_studio(tmp_path, monkeypatch):
+    from unittest.mock import Mock
+    from kaiyou import commands, gui, music, capabilities, agent_tools
+
+    route = next(target for icon, _, target in gui.KaiYouWindow.RAIL if icon == "music")
+    assert route == "/flcompanion"
+    registry = capabilities.get_registry()
+    assert registry.get(route).module == "kaiyou.music"
+    assert registry.get("studio").source == "core"
+    assert agent_tools.check_command(route) is None
+    launch = Mock()
+    monkeypatch.setattr(music, "FLC_DIR", str(tmp_path))
+    monkeypatch.setattr(music, "subprocess", SimpleNamespace(Popen=launch))
+    ctx = SimpleNamespace(plugins=None, tier_gate=True)
+    assert "unavailable" in "".join(commands._dispatch(route, ctx))
+    launch.assert_not_called()
+    entry = tmp_path / "companion.pyw"
+    entry.touch()
+    assert "Opening FL Companion" in "".join(commands._dispatch(route, ctx))
+    launch.assert_called_once()
+    assert Path(launch.call_args.args[0][-1]) == entry
+    assert Path(launch.call_args.kwargs["cwd"]) == tmp_path
