@@ -106,3 +106,32 @@ def test_describe_names_the_plan_and_its_progress():
     plan.steps[0].status = "done"
     text = W.describe_plan(plan)
     assert "metal" in text and "1/1" in text and "blender make_material: done" in text
+
+
+def test_a_step_with_a_device_holds_the_one_slice_while_it_runs(tmp_path, monkeypatch):
+    from kaiyou import hardware_layer as H
+    from kaiyou import hexstore, slices
+    slices.reset()
+    monkeypatch.setattr(H, "_real", lambda sample=None: {"cores": 8, "ram_free_mb": 20000, "vram_free_mb": 0,
+                                                         "busy": False, "on_battery": False})
+    seen = []
+
+    def run_step(step):
+        seen.append(slices.busy())
+        if len(seen) == 2:
+            raise RuntimeError("broken tool")
+        return Result()
+
+    runner = W.PlanRunner(run_step=run_step, sample=lambda: W.Sample(ram_free_mb=20000), cooldown=0.01,
+                          store=hexstore.HexStore(str(tmp_path / "k.hex")))
+    try:
+        for pid in ("p1", "p2"):
+            step = W.Step(tool="blender", op="render", device=H.Device(cores=2, ram_mb=512))
+            runner.submit(W.Plan(pid, "t", [step]), research=False)
+            _wait(runner, pid)
+            assert slices.busy() is None
+        assert seen == ["plan:p1", "plan:p2"]
+        assert runner.status("p2")["status"] == "failed"
+    finally:
+        runner.shutdown()
+        slices.reset()

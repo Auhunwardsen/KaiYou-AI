@@ -28,7 +28,7 @@ import time
 
 _LOCK = threading.RLock()
 _COND = threading.Condition(_LOCK)
-_HOLDER = {"what": None, "at": 0.0}
+_HOLDER = {"what": None, "at": 0.0, "token": None}
 _STATS = {"granted": 0, "refused": 0, "waits": 0}
 
 
@@ -69,7 +69,7 @@ def acquire(what="work", timeout=0.0):
         _HOLDER["what"] = str(what or "work")
         _HOLDER["at"] = time.time()
         _STATS["granted"] += 1
-        token = object()
+        _HOLDER["token"] = token = object()
         return Ticket(what, token)
 
 
@@ -78,11 +78,10 @@ def release(ticket):
     if ticket is None or not getattr(ticket, "held", False):
         return False
     with _COND:
-        if _HOLDER["what"] is None:
-            ticket.held = False
-            return False
         ticket.held = False
-        _HOLDER["what"] = None
+        if _HOLDER["token"] is not ticket.token:    # a ticket from before a reset never frees someone else's slice
+            return False
+        _HOLDER["what"] = _HOLDER["token"] = None
         _HOLDER["at"] = 0.0
         _COND.notify_all()
         return True
@@ -111,6 +110,6 @@ def describe():
 def reset():
     """Forget the holder and the counters. Tests only: a real caller releases its ticket."""
     with _COND:
-        _HOLDER["what"], _HOLDER["at"] = None, 0.0
+        _HOLDER.update({"what": None, "at": 0.0, "token": None})
         _STATS.update({"granted": 0, "waits": 0, "refused": 0})
         _COND.notify_all()

@@ -5,12 +5,14 @@ from kaiyou import hardware_layer as H
 
 
 class _Room:
+    cores, vram_free_mb = 16, 8192      # the test describes the machine, so it holds on any PC
     ram_free_mb = 20000
     busy = False
     on_battery = False
 
 
 class _Busy:
+    cores, vram_free_mb = 16, 8192      # the test describes the machine, so it holds on any PC
     ram_free_mb = 20000
     busy = True
     on_battery = False

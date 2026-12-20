@@ -84,6 +84,9 @@ def work(request, run=None, atoms=1, store=None, sample=None, router=None, autho
             return chain
     except Exception as exc:
         chain.add(f"virtual compute failed: {type(exc).__name__}: {exc}")
+        if run is None:                      # nothing can do the work, so no atom may be reported as done
+            _record(chain, store, author)
+            return chain
 
     # it must be computed: cut the job into atoms and place each one on a tier that can hold it
     try:
@@ -93,21 +96,32 @@ def work(request, run=None, atoms=1, store=None, sample=None, router=None, autho
         fab.plan(work_desc, atoms=max(1, int(atoms or 1)))
         chain.add(f"split into {len(fab.atoms)} atom(s)")
         chain.add(compute_fabric.describe(fab.plan_))
-        fab.run(run)
+        results = {}
+
+        def run_atom(atom):
+            result = run(atom)
+            if not isinstance(result, bool) and result is not None:
+                results[atom.data.get("atom", 0)] = getattr(result, "value", result)
+            return result
+
+        fab.run(run_atom)
         counts = fab.status()["counts"]
         chain.add("atoms: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
         if fab.note:
             chain.add(fab.note)
         done = counts.get("done", 0)
         if done:
-            chain.source = "computed"
+            chain.source = "computed" if done == len(fab.atoms) else "partial"
             chain.value = {"atoms_done": done, "atoms": len(fab.atoms)}
+            if results:
+                chain.value["results"] = [results.get(i) for i in range(len(fab.atoms))]
+        if done and done == len(fab.atoms):  # a half finished job is not an answer to remember
             try:
                 virtual_compute.VirtualMachine(store=store).remember(
                     request, chain.value, seconds=sum(a.seconds for a in fab.atoms))
             except Exception:
                 pass
-        else:
+        elif not done:
             chain.source = "refused"
     except Exception as exc:
         chain.source = "refused"
@@ -129,7 +143,7 @@ def describe(chain):
     if chain is None:
         return "no chain"
     word = {"derived": "derived", "memo": "remembered", "computed": "computed",
-            "refused": "refused"}.get(chain.source, chain.source)
+            "partial": "only partly computed", "refused": "refused"}.get(chain.source, chain.source)
     line = f"**{word}**"
     if chain.saved:
         line += f" · saved {chain.saved:.1f}s"

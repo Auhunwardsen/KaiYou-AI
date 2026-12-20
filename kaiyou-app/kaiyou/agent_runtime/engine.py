@@ -43,6 +43,7 @@ class AgentSupervisor:
         self._busy_cache = (0.0, None)
         self._cv = threading.Condition(threading.RLock())
         self._tasks = {}      # task_id -> resolved AgentTask (live plans)
+        self._slice = None    # the one heavy slot, shared by every running task of this supervisor
         self._live = {}       # task_id -> TaskServices of a running task
         self._waiting = {}    # task_id -> why it is waiting (owner busy)
         self._thread = None
@@ -203,12 +204,14 @@ class AgentSupervisor:
                         self._waiting[t.task_id] = busy
                 else:
                     from kaiyou import slices as _slices
-                    holder = _slices.busy()
-                    if holder is not None:
+                    ready = self._ready_locked()
+                    if ready and self._slice is None:
+                        self._slice = _slices.acquire(f"agent:{ready[0].task_id}")
+                    if self._slice is None:
                         for t in self._ready_locked(all_ready=True):
-                            self._waiting[t.task_id] = f"waiting: {holder} holds the slice"
+                            self._waiting[t.task_id] = f"waiting: {_slices.busy()} holds the slice"
                     else:
-                        for t in self._ready_locked():
+                        for t in ready:
                             self._waiting.pop(t.task_id, None)
                             self._start_locked(t)
                 # With nothing queued or running, sleep until submit() or shutdown() wakes this thread.
@@ -273,11 +276,6 @@ class AgentSupervisor:
 
     def _start_locked(self, task):
         svc = TaskServices(self, task, self.gateway, self.pool)
-        try:
-            from kaiyou import slices as _slices
-            svc.slice = _slices.acquire(f"agent:{task.task_id}")
-        except Exception:
-            svc.slice = None
         self._live[task.task_id] = svc
         self.store.set_status(task.task_id, TaskStatus.RUNNING)
         self.store.flush()
@@ -309,13 +307,10 @@ class AgentSupervisor:
 
     def _finish_locked(self, task_id, status, reason, result=None):
         svc = self._live.pop(task_id, None)
-        if svc is not None and getattr(svc, "slice", None) is not None:
-            try:
-                from kaiyou import slices as _slices
-                _slices.release(svc.slice)
-            except Exception:
-                pass
-            svc.slice = None
+        if not self._live and self._slice is not None:
+            from kaiyou import slices as _slices
+            _slices.release(self._slice)
+            self._slice = None
         usage = svc.usage if svc else None
         if result is None:
             result = AgentResult(task_id, _STATUS_OUTCOME[status], reason,

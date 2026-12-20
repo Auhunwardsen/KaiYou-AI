@@ -82,3 +82,11 @@ def test_describe_says_where_the_answer_came_from(store):
 def test_rules_are_read_back_from_the_store(store):
     V.learn_rule("render", "height", ("width", 0.5625), store=store)
     assert V.rules_for("render", store=store) == {"height": ("width", 0.5625)}
+
+
+def test_an_exact_answer_beats_a_derived_part_of_it(store):
+    vm = V.VirtualMachine(store=store)
+    request = V.Request("render", {"width": 1920})
+    vm.remember(request, {"file": "a.png"}, seconds=5)
+    V.learn_rule("render", "height", ("width", 9 / 16), store=store)
+    assert vm.ask(request).source == "memo"

@@ -146,3 +146,41 @@ def test_a_stale_lock_is_broken_not_waited_out(tmp_path):
     os.utime(stale, (0, 0))                                  # old enough to be broken
     assert s.put("b", "two") == 2
     assert not os.path.exists(stale)
+
+
+def test_a_store_that_cannot_be_read_right_now_is_not_replaced(tmp_path, monkeypatch):
+    import builtins
+    import pytest
+    store = _store(tmp_path)
+    store.put("a", "one")
+    real = builtins.open
+
+    def locked(path, *args, **kwargs):
+        if str(path) == store.path:
+            raise PermissionError("in use")
+        return real(path, *args, **kwargs)
+    monkeypatch.setattr(builtins, "open", locked)
+    with pytest.raises(hexstore.StoreError):
+        store.put("b", "two")
+    monkeypatch.setattr(builtins, "open", real)
+    store.put("b", "two")
+    assert store.keys() == ["a", "b"] and not store.load_note
+
+
+def test_a_damaged_store_is_kept_for_rescue(tmp_path):
+    import os
+    store = _store(tmp_path)
+    store.put("a", "one")
+    with open(store.path, "ab") as f:
+        f.write(b"x")
+    store.put("b", "two")
+    assert [n for n in os.listdir(tmp_path) if ".damaged-" in n]
+
+
+def test_logs_keep_only_the_newest(tmp_path, monkeypatch):
+    monkeypatch.setitem(hexstore.LOG_LIMITS, "chain:", 3)
+    store = _store(tmp_path)
+    store.put("recipe:keep", "x")
+    for i in range(6):
+        store.put(f"chain:{i}", str(i))
+    assert store.keys() == ["chain:3", "chain:4", "chain:5", "recipe:keep"]

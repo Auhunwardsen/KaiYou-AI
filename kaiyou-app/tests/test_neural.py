@@ -99,3 +99,37 @@ def test_context_refs_point_at_what_the_store_already_knows(memory):
     memory.put("recipe:metal_material", "{}", tags=("recipe",), author="t")
     refs = neural.context_refs("build a metal material")
     assert any("recipe:metal_material" in r.identifier for r in refs)
+
+
+def test_agents_of_one_team_share_the_slice(memory):
+    """Two tasks run side by side, and the slice stays taken until the last one ends."""
+    import threading
+    from kaiyou.agent_runtime import AgentResult, TaskOutcome
+    both, go = threading.Barrier(2), threading.Event()
+    held = []
+
+    class Exec:
+        def execute(self, task, context):
+            both.wait(5)
+            if task.task_id == "b":
+                go.wait(5)
+            held.append(slices.busy())
+            return AgentResult(task.task_id, TaskOutcome.COMPLETED, "done")
+
+    sup = AgentSupervisor(Exec(), pool=None, gateway=ReadOnlyGateway(None), max_parallel=2,
+                          store=TaskStore(str(_tmp("agent_tasks.json"))), busy_check=lambda: None)
+    budget = TaskBudget(max_model_calls=1, max_tool_calls=1, max_context_tokens=1000, timeout_seconds=30,
+                        max_parallel_agents=2)
+    try:
+        tasks = tuple(AgentTask(t, "look", AgentRole.DEVELOPER, permitted_capabilities=frozenset()) for t in "ab")
+        sup.submit(AgentPlan("team", "two tasks", tasks, budget=budget))
+        deadline = time.time() + 5
+        while sup.store.tasks["a"]["status"] != "completed" and time.time() < deadline:
+            time.sleep(0.01)
+        assert slices.busy()                    # one is still working
+        go.set()
+        sup.wait("team", timeout=5)
+        assert all(held) and len(held) == 2 and slices.busy() is None
+    finally:
+        go.set()
+        sup.shutdown()

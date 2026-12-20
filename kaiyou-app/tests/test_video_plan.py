@@ -84,3 +84,41 @@ def test_describe_names_the_frame_count_and_the_peak():
     text = VP.describe(plan)
     assert "24 frame(s)" in text and "one frame" in text
     assert "no video plan" in VP.describe(None)
+
+
+def test_frames_that_had_to_wait_are_made_later(store):
+    from kaiyou import slices
+    slices.reset()
+    plan = VP.plan_video("a beach", seconds=1, fps=4, width=128, height=128)
+    holder = slices.acquire("job:1")
+    made = []
+    VP.render(plan, lambda f: made.append(f.index) or True, store=store, sample=_Room())
+    assert made == [] and plan.resume_from() == 0
+    slices.release(holder)
+    result = VP.render(plan, lambda f: made.append(f.index) or True, store=store, sample=_Room())
+    assert made == [0, 1, 2, 3] and result["frames"] == 4 and not result["note"]
+
+
+def test_no_lease_no_render(store, monkeypatch):
+    from kaiyou import hardware_layer as H
+    from kaiyou import slices
+    slices.reset()
+    monkeypatch.setattr(H, "lease", lambda device, **k: H.Lease(device, status="deferred", reason="the owner is busy"))
+    plan = VP.plan_video("a beach", seconds=1, fps=2, width=128, height=128)
+    made = []
+    result = VP.render(plan, lambda f: made.append(f.index) or True, store=store, sample=_Room())
+    assert made == [] and "busy" in result["note"] and slices.busy() is None
+
+
+def test_a_clip_whose_files_are_gone_is_made_again(store, tmp_path):
+    def frame_file(frame):
+        frame.path = str(tmp_path / f"{frame.index}.png")
+        open(frame.path, "wb").close()
+        return True
+
+    def clip():
+        return VP.plan_video("a beach", seconds=1, fps=2, width=128, height=128)
+    VP.render(clip(), frame_file, store=store, sample=_Room())
+    assert VP.render(clip(), frame_file, store=store, sample=_Room())["source"] == "memo"
+    (tmp_path / "1.png").unlink()
+    assert VP.render(clip(), frame_file, store=store, sample=_Room())["source"] == "computed"

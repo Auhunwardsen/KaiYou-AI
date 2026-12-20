@@ -59,3 +59,51 @@ def test_waiting_for_the_slice_returns_when_the_holder_lets_go():
     thread.join(5.0)
     assert got.get("ticket") is not None and got["ticket"].held
     S.release(got["ticket"])
+
+
+def test_an_old_ticket_never_frees_someone_elses_slice():
+    old = S.acquire("old")
+    S.reset()
+    new = S.acquire("new")
+    assert S.release(old) is False
+    assert S.busy() == "new"
+    assert S.release(new) is True
+
+
+def test_pictures_and_video_stand_in_the_same_line(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    from kaiyou import jobs
+    queue = jobs.JobQueue(busy_fn=lambda: None)
+    queue.poll = 0.01
+    holder = S.acquire("plan:p1")
+    seen = []
+
+    def work():
+        seen.append(S.busy())
+        yield "made"
+
+    run = queue.submit_run("image", "a cat", "/image a cat", work)
+    assert "plan:p1 is using the PC" in next(run)
+    assert seen == []
+    S.release(holder)
+    assert list(run) == ["made"]
+    assert seen == ["job:1"] and S.busy() is None
+
+
+def test_a_waiting_job_can_be_cancelled_and_a_failed_one_frees_the_slice(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    from kaiyou import jobs
+    queue = jobs.JobQueue(busy_fn=lambda: None)
+    queue.poll = 0.01
+    holder = S.acquire("plan:p1")
+    run = queue.submit_run("image", "a cat", "/image a cat", lambda: "made")
+    next(run)
+    queue.cancel_job(1)
+    assert "cancelled" in "".join(run) and S.busy() == "plan:p1"
+    S.release(holder)
+
+    def broken():
+        raise RuntimeError("no model")
+    with pytest.raises(RuntimeError):
+        list(queue.submit_run("image", "a dog", "/image a dog", broken))
+    assert S.busy() is None

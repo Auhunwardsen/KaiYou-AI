@@ -359,3 +359,21 @@ def test_idle_learning_includes_exploring(monkeypatch, web):
     for step in learner.idle_steps(service):
         step()
     called.assert_called_once_with(service)
+
+
+def test_a_phone_called_808_is_not_about_808_drums():
+    phone = "\n".join(f"The Nokia 808 PureView is phone number {i} in this list and its camera sensor was praised by "
+                      "reviewers in many countries for sharp pictures." for i in range(20))
+    phone = "It was a hit in some shops when it came out, and many people still like to use it today.\n" + phone
+    topics = ["make 808s hit harder in the mix", "808 camera"]
+    assert explorer.examine(topics, phone, title="Nokia 808 PureView") == explorer.OFF_TOPIC
+    drums = "\n".join(f"To make an 808 hit harder, add saturation step {i} so the bass is heard on small speakers, "
+                      "and leave room for the kick in the mix." for i in range(20))
+    assert explorer.examine(topics, drums, title="Bass tips") is None
+
+
+def test_a_profile_field_can_be_cleared(web):
+    cfg = config.Config()
+    cfg.update({"user_interests": "music", "model": "some-model"})
+    cfg.update({"user_interests": "", "model": ""})
+    assert cfg.get("user_interests") == "" and cfg.get("model") == "some-model"

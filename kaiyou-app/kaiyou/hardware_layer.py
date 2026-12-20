@@ -124,7 +124,7 @@ class Route:
 # ---- what the real machine can give today ----------------------------------
 def _real(sample=None):
     """The real pools: cores, free RAM, free VRAM. Never raises; falls back to conservative numbers."""
-    cores = os.cpu_count() or 4
+    cores = int(getattr(sample, "cores", 0) or os.cpu_count() or 4)
     ram_free = 4096
     busy = False
     on_battery = False
@@ -141,12 +141,13 @@ def _real(sample=None):
             on_battery = bool(s.on_battery)
         except Exception:
             pass
-    vram_free = 0
-    try:
-        from . import vramwatch
-        vram_free = int(float(vramwatch.free_vram_gb() or 0.0) * 1024)
-    except Exception:
-        vram_free = 0
+    vram_free = getattr(sample, "vram_free_mb", None)
+    if vram_free is None:
+        try:
+            from . import vramwatch
+            vram_free = int(float(vramwatch.free_vram_gb() or 0.0) * 1024)
+        except Exception:
+            vram_free = 0
     return {"cores": cores, "ram_free_mb": ram_free, "vram_free_mb": vram_free,
             "busy": busy, "on_battery": on_battery}
 

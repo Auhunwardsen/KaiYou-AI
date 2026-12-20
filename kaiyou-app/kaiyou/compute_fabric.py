@@ -251,9 +251,11 @@ class Fabric:
                 continue
             try:
                 lease_ = self._hold(atom, placement.cores)
-            finally:
-                pass
+            except BaseException:
+                _slices.release(ticket)
+                raise
             if not lease_.held:
+                _slices.release(ticket)
                 if lease_.status == "deferred":
                     atom.status = "skipped"
                     self.note = f"waiting: {lease_.reason}"
@@ -328,4 +330,4 @@ def recent(store=None, limit=5):
                 out.append({"key": key, "value": value})
     except Exception:
         return []
-    return out[-limit:]
+    return out[::-1][:limit]        # keys carry the time, so the last ones are the newest

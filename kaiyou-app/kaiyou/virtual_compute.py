@@ -221,13 +221,13 @@ class VirtualMachine:
             return Answer(None, "refused", chain=["no operation was named"], request=request)
         # a *missing* parameter is answered by derivation, and that answer is proved: the rule and the value it
         # came from travel with it. A request that is already complete goes to the memo, not the rule.
-        derived = derive(request, self.store)
+        memo = self.recall(request)
+        derived = derive(request, self.store) if memo is None else None
         if derived is not None:
             self.instant += 1
             self.saved += float(self.remembered_seconds(request) or 0.0)
             return Answer(derived.value, "derived", saved=float(self.remembered_seconds(request) or 0.0),
                           chain=derived.chain, request=request)
-        memo = self.recall(request)
         if memo is not None:
             self.instant += 1
             saved = float(memo.get("seconds") or 0.0)

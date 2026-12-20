@@ -511,10 +511,12 @@ def _terms(text):
 def _about(topics, title, paragraphs):
     """True when the title names the topic or at least two places really discuss it. Words that are merely scattered
     over a long page do not count: a biography can contain every word of a mixing question."""
-    own = _terms(topics[0])  # the question itself: a rewritten search must not lead to another subject
-    if len(own & _terms(" ".join([title, *paragraphs]))) < len(own) / 2:
-        return False
     pairs, named = [_terms(" ".join(paragraphs[i:i + 2])) for i in range(0, len(paragraphs), 2)], _terms(title)
+    # The question itself comes first: a rewritten search must not lead to another subject that shares one word with
+    # it, such as a phone called 808 for a question about 808 drums.
+    own = _terms(topics[0])
+    if max((len(own & p) for p in [named, *pairs]), default=0) < min(len(own), max(2, len(own) / 2)):
+        return False
     for words in filter(None, map(_terms, topics)):
         if len(words & named) / len(words) > 0.5 or sum(len(words & p) / len(words) > 0.6 for p in pairs) >= 2:
             return True

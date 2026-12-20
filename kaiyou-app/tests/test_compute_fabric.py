@@ -104,3 +104,23 @@ def test_describe_reports_atoms_and_the_peak():
     fab.plan({"label": "r", "seconds": 32, "ram_mb": 512}, atoms=4)
     text = fab.describe()
     assert "4 atom(s)" in text and "peak" in text
+
+
+def test_a_refused_or_deferred_lease_gives_the_slice_back(monkeypatch):
+    from kaiyou import hardware_layer as H
+    from kaiyou import slices
+    slices.reset()
+    for status in ("deferred", "refused"):
+        fab = F.Fabric(sample=_Room())
+        fab.plan({"label": "r", "seconds": 1, "ram_mb": 512}, atoms=2)
+        monkeypatch.setattr(fab, "_hold", lambda atom, cores: H.Lease(H.Device(), status=status, reason="changed"))
+        fab.run(lambda atom: True)
+        assert slices.busy() is None
+
+
+def test_recent_is_newest_first(tmp_path):
+    from kaiyou import hexstore
+    store = hexstore.HexStore(str(tmp_path / "k.hex"))
+    for i in range(7):
+        store.put(f"fabric:{1700000000000 + i}", str(i))
+    assert [r["value"] for r in F.recent(store, limit=3)] == [b"6", b"5", b"4"]

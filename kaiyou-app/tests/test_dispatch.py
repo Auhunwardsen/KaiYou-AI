@@ -77,3 +77,54 @@ def test_describe_names_the_source_and_the_last_step(store):
     text = D.describe(chain)
     assert "computed" in text
     assert "no chain" in D.describe(None)
+
+
+def test_a_half_finished_job_is_not_remembered(store):
+    ran = []
+
+    def run(atom):
+        ran.append(atom.label)
+        return len(ran) != 2
+
+    chain = D.work(V.Request("bake", {"samples": 8}), run=run, atoms=3, store=store, sample=_Room())
+    assert chain.source == "partial" and chain.value["atoms_done"] == 2
+    again = D.work(V.Request("bake", {"samples": 8}), run=run, atoms=3, store=store, sample=_Room())
+    assert again.source == "computed" and len(ran) == 6
+
+
+def test_results_are_remembered_in_the_order_of_the_atoms(store):
+    request = V.Request("count", {"n": 3})
+    D.work(request, run=lambda atom: {"part": atom.data["atom"]}, atoms=3, store=store, sample=_Room())
+    known = D.work(request, store=store, sample=_Room())
+    assert known.source == "memo" and known.value["results"] == [{"part": 0}, {"part": 1}, {"part": 2}]
+
+
+def test_nothing_counts_as_done_when_there_is_nothing_to_run(store, monkeypatch):
+    def broken(self, request, run=None):
+        raise OSError("disk")
+    monkeypatch.setattr(V.VirtualMachine, "ask", broken)
+    chain = D.work(V.Request("bake", {"x": 1}), run=None, store=store, sample=_Room())
+    assert chain.source == "refused" and chain.value is None
+
+
+def test_commands_use_the_shared_store_not_the_chat_database(tmp_path, monkeypatch):
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    from types import SimpleNamespace
+    from kaiyou import commands, hardware_layer
+    from kaiyou.store import Store
+    hexstore.forget_cache()
+    chat = Store(str(tmp_path / "chat.db"))
+    ctx = SimpleNamespace(store=chat)
+    try:
+        assert "learned" in "".join(commands.cmd_virtual("rule render height=width*0.5", ctx))
+        assert "value: 50" in "".join(commands.cmd_virtual("ask render width=100", ctx))
+        "".join(commands.cmd_work("render width=100", ctx))
+        assert "render" in "".join(commands.cmd_work("recent", ctx))
+        monkeypatch.setattr(hardware_layer, "_real", lambda sample=None: {
+            "cores": 8, "ram_free_mb": 20000, "vram_free_mb": 0, "busy": False, "on_battery": False})
+        assert "Nothing stays reserved" in "".join(commands.cmd_hw("lease 2 ram=512", ctx))
+        assert "released" in "".join(commands.cmd_hw("routes", ctx))
+        assert "/makevideo" in "".join(commands.cmd_videoplan("a beach seconds=1", ctx))
+    finally:
+        chat.close()
+        hexstore.forget_cache()

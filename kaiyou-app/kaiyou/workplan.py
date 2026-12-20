@@ -344,15 +344,22 @@ class PlanRunner:
             return
         if getattr(step, "device", None) is not None:
             from . import slices as _slices
-            if _slices.busy() is not None:          # one heavy job at a time: wait, never fail
+            ticket = _slices.acquire(f"plan:{plan.plan_id}")
+            if ticket is None:                      # one heavy job at a time: wait, never fail
                 plan.note = f"waiting: {_slices.busy()} holds the slice"
                 time.sleep(max(0.1, self.cooldown))
                 return
-            lease_ = self._lease_step(step)
-            if lease_ is not None and not lease_.held:
-                plan.note = f"waiting: {lease_.reason or 'no slice for this step'}"
-                time.sleep(max(0.1, self.cooldown))
-                return
+            try:
+                lease_ = self._lease_step(step)
+                if lease_ is None or not lease_.held:
+                    plan.note = f"waiting: {getattr(lease_, 'reason', '') or 'no slice for this step'}"
+                else:
+                    self._run(plan, step, lease_)
+                    return
+            finally:
+                _slices.release(ticket)
+            time.sleep(max(0.1, self.cooldown))
+            return
         self._run(plan, step)
 
     def _collapse(self, step):
@@ -394,7 +401,7 @@ class PlanRunner:
         except Exception:
             return None
 
-    def _run(self, plan, step):
+    def _run(self, plan, step, lease_=None):
         with self._lock:
             step.status = "running"
             plan.note = f"running {step.tool} {step.op}"
@@ -418,10 +425,10 @@ class PlanRunner:
             step.status = "failed"
             step.note = f"{type(exc).__name__}: {exc}"[:200]
         step.seconds = time.time() - started
-        if getattr(step, "device", None) is not None:
+        if lease_ is not None:
             try:
                 from . import hardware_layer as HL
-                HL.release(getattr(step, "_lease", None) or HL.Lease(step.device, status="held"), store=self.store)
+                HL.release(lease_, store=self.store, author="plan")
             except Exception:
                 pass
         if step.status == "failed" and step.note:

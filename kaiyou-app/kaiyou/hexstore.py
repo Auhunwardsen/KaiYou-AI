@@ -59,6 +59,9 @@ DEFAULT_BUDGET = 64 * 1024 * 1024
 DEFAULT_RECORDS = 20000
 MAX_KEY = 512
 MAX_VALUE = 4 * 1024 * 1024
+# Records that only log what happened. The newest ones are kept, so the store cannot fill up and stop saving.
+LOG_LIMITS = {"hw:route:": 1100, "fabric:": 100, "chain:": 200, "price:": 1000, "studio:run:": 200, "plan:": 200,
+              "agent:log:": 200, "agent:task:": 500}
 _LOCK = threading.RLock()
 _CACHE = {}
 _WORD = re.compile(r"[a-z0-9_]+")
@@ -144,6 +147,7 @@ class HexStore:
 
     # ---------------------------------------------------------------- load / save
     def _load(self):
+        self.load_note, self._unread = "", None
         try:
             with open(self.path, "rb") as f:
                 blob = f.read()
@@ -151,13 +155,14 @@ class HexStore:
             self.rev, self.records, self.meta = 0, {}, {"records": {}, "history": []}
             return
         except OSError as exc:
-            self.load_note = f"could not read the store: {exc}"
+            self.load_note, self._unread = f"could not read the store: {exc}", "unreadable"
             self.rev, self.records, self.meta = 0, {}, {"records": {}, "history": []}
             return
         try:
             rev, records, meta = _unpack(blob)
         except StoreError as exc:
             self.load_note = f"the store file is not valid ({exc}); it was left untouched and an empty store is used"
+            self._unread = "damaged"
             self.rev, self.records, self.meta = 0, {}, {"records": {}, "history": []}
             return
         self.rev = rev
@@ -192,6 +197,10 @@ class HexStore:
     # ---------------------------------------------------------------- writes
     def _commit(self, records, meta, author, added, removed):
         """Write the next revision and append its log entry (time, author, counts, size, digest)."""
+        if self._unread == "unreadable":     # often only a moment (antivirus, another writer): do not replace it
+            raise StoreError(self.load_note)
+        if self._unread == "damaged":        # keep the old file, so what is in it can still be rescued
+            os.replace(self.path, f"{self.path}.damaged-{int(time.time())}")
         meta = dict(meta)
         history = list(meta.get("history") or [])
         rev = self.rev + 1
@@ -226,7 +235,15 @@ class HexStore:
                 meta["records"] = dict(meta.get("records") or {})
                 meta["records"][key] = {"tags": [str(t)[:40] for t in tags][:12], "at": time.time(),
                                         "author": str(author or "")[:80], "note": str(note or "")[:200]}
-                return self._commit(records, meta, author, 0 if existed else 1, 0)
+                dropped = []
+                for prefix, limit in LOG_LIMITS.items():
+                    if not existed and key.startswith(prefix):
+                        rows = sorted((k for k in records if k.startswith(prefix)),
+                                      key=lambda k: (meta["records"].get(k) or {}).get("at", 0))
+                        dropped = rows[:max(0, len(rows) - limit)]
+                for old in dropped:
+                    del records[old]
+                return self._commit(records, meta, author, 0 if existed else 1, len(dropped))
 
     def remove(self, key, author=""):
         with _LOCK, self._lock:

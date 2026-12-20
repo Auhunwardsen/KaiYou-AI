@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 
 from . import compute_fabric, hexstore, virtual_compute
@@ -108,7 +109,10 @@ class VideoPlan:
             raw = store.get(f"{VIDEO_KEY}{self.fingerprint}")
             if not raw:
                 return None
-            return json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
+            known = json.loads(raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else raw)
+            if not all(os.path.exists(p) for p in (known.get("value") or {}).get("paths") or []):
+                return None                  # the frames were deleted, so the clip has to be made again
+            return known
         except Exception:
             return None
 
@@ -126,8 +130,8 @@ class VideoPlan:
 
     # -- what is left ----------------------------------------------------
     def pending(self):
-        """The frames still to make: never started, or one that failed and can be tried again."""
-        return [f for f in self.frames if f.status in ("pending", "failed")]
+        """The frames still to make: never started, had to wait, or failed and can be tried again."""
+        return [f for f in self.frames if f.status in ("pending", "skipped", "failed")]
 
     def resume_from(self):
         """The first frame that still has to be made. A stopped clip resumes here, not at frame 0."""
@@ -192,8 +196,11 @@ def render(plan, render_frame, store=None, sample=None, router=None, author="vid
     work_desc = {"label": f"frame {plan.width}x{plan.height}", "seconds": 1.0 * len(plan.frames),
                  "ram_mb": compute_fabric.DEFAULT_ATOM_RAM_MB, "vram_mb": 0}
     fab.plan(work_desc, atoms=len(plan.frames))
-    by_index = {i: p for i, p in enumerate(fab.plan_)}
+    by_index = {p.atom.data.get("atom", 0): p for p in fab.plan_}
+    plan.note = ""
     for i, frame in enumerate(plan.frames):
+        if frame.status == "done":
+            continue
         placement = by_index.get(i)
         if placement is not None and placement.route == "refused":
             frame.status = "failed"
@@ -202,8 +209,6 @@ def render(plan, render_frame, store=None, sample=None, router=None, author="vid
         if placement is not None and placement.route == "local-deferred":
             frame.status = "skipped"
             plan.note = f"waiting: {placement.reason}"
-            continue
-        if frame.status == "done":
             continue
         frame.status = "running"
         started = time.time()
@@ -215,10 +220,16 @@ def render(plan, render_frame, store=None, sample=None, router=None, author="vid
             continue
         lease_ = None
         try:                      # the slice for this one frame: threads capped, given back right after
-            lease_ = HL.lease(HL.Device(cores=2, ram_mb=compute_fabric.DEFAULT_ATOM_RAM_MB,
-                                        vram_mb=0, seconds=120), sample=sample, store=store, author="video")
+            lease_ = HL.lease(HL.Device(cores=min(2, placement.cores if placement else 1),
+                                        ram_mb=compute_fabric.DEFAULT_ATOM_RAM_MB, vram_mb=0, seconds=120),
+                              sample=sample, store=store, author="video", router=router)
         except Exception:
             lease_ = None
+        if lease_ is None or not lease_.held:    # no lease, no launch: the frame stays to be made later
+            _slices.release(ticket)
+            frame.status = "skipped"
+            plan.note = f"waiting: {lease_.reason if lease_ else 'no slice could be rented'}"
+            continue
         try:
             result = render_frame(frame)
             ok = bool(getattr(result, "ok", result))
@@ -244,5 +255,6 @@ def render(plan, render_frame, store=None, sample=None, router=None, author="vid
     result = {"source": "computed" if done else "refused", "frames": done, "saved": 0.0,
               "note": plan.note, "fingerprint": plan.fingerprint}
     if done == len(plan.frames):
-        plan.remember(store, {"frames": done}, seconds=plan.finished - plan.started, author=author)
+        paths = [f.path for f in plan.frames if f.path]
+        plan.remember(store, {"frames": done, "paths": paths} if paths else {"frames": done}, seconds=plan.finished - plan.started, author=author)
     return result

@@ -1084,8 +1084,15 @@ def cmd_slices(args, ctx):
         yield "nothing is holding the slice right now."
 
 
-@command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] [seed=N] | resume",
-         "Plan a clip as one atom per frame: ask first, then make only the frames that are left, one leased slice each",
+def _shared(ctx):
+    """The shared HexStore. ctx.store is the chat database, which cannot hold these records."""
+    from . import hexstore
+    store = getattr(ctx, "store", None)
+    return store if isinstance(store, hexstore.HexStore) else hexstore.shared_store()
+
+
+@command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] [seed=N]",
+         "Plan a clip frame by frame and see its size and load. It makes no video: /makevideo does",
          "Media")
 def cmd_videoplan(args, ctx):
     """A video is a job of atoms: ask first, then one frame per leased slice."""
@@ -1106,24 +1113,18 @@ def cmd_videoplan(args, ctx):
                 pass
         else:
             keep.append(token)
-    prompt = " ".join(k for k in keep if k.lower() != "resume") or "a slow pan"
+    prompt = " ".join(keep) or "a slow pan"
     size = nums.get("size", VP.DEFAULT_WIDTH)
     plan = VP.plan_video(prompt, seconds=nums.get("seconds", 3), fps=nums.get("fps", VP.DEFAULT_FPS),
                          width=nums.get("width", size), height=nums.get("height", size),
                          seed=nums.get("seed", 0))
-    known = plan.cached(getattr(ctx, "store", None))
+    known = plan.cached(_shared(ctx))
     if known is not None:
         yield "**remembered (no compute)** · this exact clip was already made"
         yield VP.describe(plan)
         return
     yield VP.describe(plan)
-    if any(k.lower() == "resume" for k in keep):
-        # a clip stopped halfway picks up at the first frame still left, never at frame 0
-        left = plan.resume_from()
-        yield (f"resume at frame {left} of {len(plan.frames)}" if left is not None
-               else "every frame is already made")
-        return
-    yield "Run it with the fabric: one frame per leased slice; `resume` continues at the first frame still left."
+    yield "This is only the plan. `/makevideo <prompt>` makes a real clip."
 
 
 @command("work", "/work <op> [param=value ...] [atoms=<n>] | recent",
@@ -1136,7 +1137,7 @@ def cmd_work(args, ctx):
     words = text.split()
     head = words[0].lower() if words else "recent"
     if head == "recent":
-        rows = D.recent(store=getattr(ctx, "store", None), limit=5)
+        rows = D.recent(store=_shared(ctx), limit=5)
         if not rows:
             yield "**/work**: nothing has been asked yet."
             return
@@ -1161,7 +1162,7 @@ def cmd_work(args, ctx):
             params[key] = float(value)
         except Exception:
             params[key] = value
-    chain = D.work(V.Request(op, params), run=None, atoms=atoms, store=getattr(ctx, "store", None))
+    chain = D.work(V.Request(op, params), run=None, atoms=atoms, store=_shared(ctx))
     yield D.describe(chain)
     if chain.value is not None:
         yield f"value: {chain.value}"
@@ -1184,7 +1185,7 @@ def cmd_virtual(args, ctx):
         param, _, expr = spec.partition("=")
         source, _, factor = expr.partition("*")
         try:
-            ok = V.learn_rule(op, param, (source, float(factor)), store=getattr(ctx, "store", None))
+            ok = V.learn_rule(op, param, (source, float(factor)), store=_shared(ctx))
         except Exception as exc:
             yield f"**/virtual**: {type(exc).__name__}: {exc}"
             return
@@ -1204,7 +1205,7 @@ def cmd_virtual(args, ctx):
                 except Exception:
                     params[key] = value
         request = V.Request(words[1], params)
-        vm = V.VirtualMachine(store=getattr(ctx, "store", None))
+        vm = V.VirtualMachine(store=_shared(ctx))
         answer = vm.ask(request)
         yield V.describe(answer)
         if answer.value is not None:
@@ -1224,7 +1225,7 @@ def cmd_fabric(args, ctx):
     words = text.split()
     head = words[0].lower() if words else "status"
     if head == "status":
-        rows = F.recent(store=getattr(ctx, "store", None), limit=3)
+        rows = F.recent(store=_shared(ctx), limit=3)
         if not rows:
             yield "**/fabric**: no job has been split yet."
             return
@@ -1253,7 +1254,7 @@ def cmd_fabric(args, ctx):
                 "ram_mb": nums.get("ram", F.DEFAULT_ATOM_RAM_MB),
                 "vram_mb": nums.get("vram", 0)}
         try:
-            fab = F.Fabric(store=getattr(ctx, "store", None))
+            fab = F.Fabric(store=_shared(ctx))
             fab.plan(work, atoms=atoms)
         except Exception as exc:
             yield f"**/fabric**: {type(exc).__name__}: {exc}"
@@ -1274,7 +1275,7 @@ def cmd_hw(args, ctx):
     words = text.split()
     head = words[0].lower() if words else "status"
     if head == "routes":
-        rows = HL.recent_routes(store=getattr(ctx, "store", None), limit=8)
+        rows = HL.recent_routes(store=_shared(ctx), limit=8)
         if not rows:
             yield "**/hw routes**: no slice has been leased yet."
             return
@@ -1304,10 +1305,11 @@ def cmd_hw(args, ctx):
             return
         device = HL.Device(cores=cores, ram_mb=nums.get("ram", HL.DEFAULT_RAM_MB),
                            vram_mb=nums.get("vram", 0), seconds=nums.get("seconds", HL.DEFAULT_SECONDS))
-        lease_ = HL.lease(device, store=getattr(ctx, "store", None), author="chat")
+        lease_ = HL.lease(device, store=_shared(ctx), author="chat")
         yield HL.describe(lease_)
         if lease_.held:
-            yield "The slice is held; a tool launched with it stays inside those numbers."
+            HL.release(lease_, store=_shared(ctx), author="chat")
+            yield "The PC has room for this slice. Nothing stays reserved: each job rents its own slice when it runs."
         return
     info = HL.probe()
     biggest = info["biggest"]
