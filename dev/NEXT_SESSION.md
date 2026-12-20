@@ -26,7 +26,7 @@ switch branches in `KaiYou-AI/`.
 
 To see them: `git branch` (local) and `git branch -r` (on GitHub). Nothing is hidden in other folders.
 
-## What is done (ledger checkpoint 4, 16 tasks)
+## What is done (ledger checkpoint 10, 16 tasks)
 
 - T-01 … T-08 done: baseline, module map, ledger, agent supervisor, delegation, capability registry,
   shared contracts, jobs panel.
@@ -34,8 +34,14 @@ To see them: `git branch` (local) and `git branch -r` (on GitHub). Nothing is hi
   mid-render hardware faults remain.
 - T-10 queued: **merge `work-links`** (see below).
 - T-11 queued: review the saved `work-*` branches, keep what is better, delete the rest.
-- T-12 … T-16 queued: permission tiers, SQLite hygiene, embedding model versioning, diagnostic bundle,
-  fuzz + golden tests. These are the only near-term items pulled out of the v5 research document.
+- T-12 in progress: permission tiers 0-3 and `/approvals`. The gate is wired (`commands._tier_gate`,
+  `GATED_TIERS` is empty on purpose — the owner names which commands ask first).
+- T-13 done: SQLite hygiene — WAL, `foreign_keys=ON`, `busy_timeout`, versioned migrations and a
+  pre-migration backup in `store.py` and `learn.py`.
+- T-14 done: embedding model identity — model name and measured vector size recorded; a change clears
+  and re-embeds.
+- T-15 done: `/diagnostics [folder]` writes a redacted ZIP; nothing is sent anywhere.
+- T-16 done: parser fuzz tests and PSNR/SSIM golden checks in CI's preflight job.
 
 `dev/task_ledger.json` is the source of truth. `docs/ROADMAP.md` is the order. `docs/FEATURES.md` is what
 was asked for and its state. `docs/reference/MASTER_PLAN_V5_NOTES.md` says what in the v5 research is real.
