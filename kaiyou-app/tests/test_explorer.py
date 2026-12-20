@@ -362,14 +362,15 @@ def test_idle_learning_includes_exploring(monkeypatch, web):
 
 
 def test_a_phone_called_808_is_not_about_808_drums():
+    from kaiyou.powertools import html_to_text
     phone = "\n".join(f"The Nokia 808 PureView is phone number {i} in this list and its camera sensor was praised by "
                       "reviewers in many countries for sharp pictures." for i in range(20))
-    phone = "It was a hit in some shops when it came out, and many people still like to use it today.\n" + phone
+    phone = "It was a hit in some shops when it came out, and many people still like to use it today.\n" + "\n".join(
+        f"Part {i} tells the story of the company that built it and of the towns where it was sold." for i in range(3)) + "\n" + phone
     topics = ["make 808s hit harder in the mix", "808 camera"]
     assert explorer.examine(topics, phone, title="Nokia 808 PureView") == explorer.OFF_TOPIC
-    drums = "\n".join(f"To make an 808 hit harder, add saturation step {i} so the bass is heard on small speakers, "
-                      "and leave room for the kick in the mix." for i in range(20))
-    assert explorer.examine(topics, drums, title="Bass tips") is None
+    drums = GUIDE % FILL.replace("sidechain compression", "making 808s hit harder in the mix")
+    assert explorer.examine(topics, html_to_text(drums)[1], title="Bass tips") is None
 
 
 def test_a_profile_field_can_be_cleared(web):
