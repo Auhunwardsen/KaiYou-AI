@@ -179,15 +179,16 @@
    "status": "in_progress",
    "owner": null,
    "objective": "GUI craft pass: shared interface pieces (skeleton loading, inline notice, toast, empty state, focus ring, hover, reduced motion) built once and adopted across the app.",
-   "evidence": "kaiyou/skeletons.py written (pure helpers + Skeleton, Notice, Toast, EmptyState, focus_ring, hover); adoption in dashboard/chat next."
+   "evidence": "kaiyou/skeletons.py written (pure helpers + Skeleton, Notice, Toast, EmptyState, focus_ring, hover); adoption in dashboard/chat next.",
+   "note": "skeletons.py built and adopted in dashboard.py only; the chat window and the other windows still to adopt."
   },
   {
    "task_id": "T-23",
    "priority": "P1",
-   "status": "in_progress",
+   "status": "done",
    "owner": null,
    "objective": "Studio Bridge: detect and drive other creative software headless (Blender, Unreal, Godot, GIMP, FFmpeg) through named, tiered operations; record every run in the shared HexStore; tell the chat model what is installed.",
-   "evidence": "kaiyou/studio_bridge.py (TOOLS, detect/detect_all, ops_for, preflight, run, recent_runs, shipped scripts for make_material/make_model/render), /studio command, manifest._studio_line, tests/test_studio_bridge.py. Next: Unreal ops beyond make_material, reference lookup (web) before a run, and a /studio plan step that turns 'make a PBR metal material' into operations."
+   "evidence": "kaiyou/studio_bridge.py (detect_all, run, run_script, generated scripts); /studio command; Studio tab in dashboard.py; tests/test_studio_bridge.py; commits 54cf68d, 73d6718."
   },
   {
    "task_id": "T-24",
@@ -283,7 +284,7 @@
    "status": "done",
    "owner": null,
    "objective": "One resource policy: one heavy job at a time, whoever asks.",
-   "evidence": "kaiyou/slices.py (Ticket, acquire, release, wait_for, snapshot, describe, reset); wired into compute_fabric.Fabric.run, video_plan.render and workplan.PlanRunner._advance (a second request waits, never fails); /slices command; agent_tools SAFE_ACTIONS read-only; tests/test_slices.py (5 tests)."
+   "evidence": "kaiyou/slices.py (Ticket, busy, acquire, release, wait_for, snapshot, describe, reset); wired into compute_fabric.Fabric.run, video_plan.render and workplan.PlanRunner._advance; /slices status; tests/test_slices.py; commit 80e10e7."
   },
   {
    "task_id": "T-35",
