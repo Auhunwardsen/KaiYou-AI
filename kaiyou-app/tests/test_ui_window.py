@@ -85,6 +85,62 @@ def test_sidebar_splitter_saves_and_restores():
         win2.close()
 
 
+def test_right_panel_resizes_persists_and_shows_selection_details():
+    _skip_unless_tk()
+    os.environ["KAIYOU_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")
+    win, _ = _make()
+    try:
+        assert not win.right_panel.winfo_ismapped()
+        assert any(command["cmd"] == "/panel" for command in win.commands)
+
+        win.toggle_right_panel(True)
+        _pump(win, 0.2)
+        win._set_right_panel_width(320)
+        _pump(win, 0.2)
+        assert win.right_panel.winfo_ismapped()
+        assert win.right_panel.winfo_width() == 320
+
+        win.show_tab("todo")
+        _pump(win, 0.3)
+        win.items = [{"text": "Finish the layout", "done": True, "created": "Today"}]
+        win.item_list.delete(0, "end")
+        win.item_list.insert("end", "Finish the layout")
+        win.item_list.selection_set(0)
+        win.item_list.event_generate("<<ListboxSelect>>")
+        detail = win.detail_body.get("1.0", "end-1c")
+        assert "Status: Complete" in detail and "Finish the layout" in detail
+
+        win.root.geometry("700x600+40+40")
+        _pump(win, 0.4)
+        assert not win.right_panel.winfo_ismapped()
+        assert win.gui_state()["right_panel"] is True
+
+        win.root.geometry("420x400+40+40")
+        _pump(win, 0.4)
+        assert not win.right_panel.winfo_ismapped()
+        assert not win.errors, win.errors
+
+        win.root.geometry("1100x750+40+40")
+        _pump(win, 0.4)
+        assert win.right_panel.winfo_ismapped()
+        assert win.right_panel.winfo_width() == 320
+
+        win._set_input("/panel")
+        win._update_palette()
+        win._pal_accept(send_if_complete=True)
+        assert not win.right_panel.winfo_ismapped()
+        assert win.gui_state()["right_panel"] is False
+    finally:
+        win.close()
+
+    win2, _ = _make({"right_panel": True, "right_panel_w": 300})
+    try:
+        assert win2.right_panel.winfo_ismapped()
+        assert win2.right_panel.winfo_width() == 300
+    finally:
+        win2.close()
+
+
 def test_saved_geometry_off_screen_is_pulled_back():
     _skip_unless_tk()
     os.environ["KAIYOU_HOME"] = tempfile.mkdtemp(prefix="kaiyou_ui_")

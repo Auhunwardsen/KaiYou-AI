@@ -15,7 +15,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Light and dark theme, text size, accent colors | Built | |
 | Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |
 | Tray icon | Partial | Tested, Windows only |
-| Collapsible right-hand panel | Missing | |
+| Collapsible right-hand panel | Partial | Hub details panel is resizable, remembers its state and shows selected chat/item details; other windows still need context-specific panels |
 | Closing, or crashing, stops everything KaiYou started | Built | Tried with stand-in processes, not a real Ollama. Not tried on macOS |
 | Works on any GPU or none | Built | Real AMD and Intel checks |
 

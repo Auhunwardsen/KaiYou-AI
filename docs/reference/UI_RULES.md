@@ -10,9 +10,9 @@ running the app on macOS or Linux. "Missing" means no code for it was found.
 
 | Rule | Status |
 |---|---|
-| Left sidebar for navigation and files, work area in the center, collapsible right panel for properties | Partial: rail and sidebar exist; no right panel |
-| Draggable splitters between panes | Partial: the sidebar edge drags and its width is saved; the icon rail is fixed and there is no right panel |
-| Remember size, position, monitor and open/closed panels | Partial: main window size, position, maximized and sidebar are saved, and a position on a missing monitor is pulled back on screen (logic tested, not tried with real monitors) |
+| Left sidebar for navigation and files, work area in the center, collapsible right panel for properties | Partial: the Hub has a collapsible details panel for selected chats and saved items; other windows still need their own context |
+| Draggable splitters between panes | Partial: the Hub sidebar and details panel have keyboard-accessible, saved-width splitters; the icon rail is fixed |
+| Remember size, position, monitor and open/closed panels | Partial: main window size, position, maximized state, sidebar and Hub details panel are saved; a position on a missing monitor is pulled back on screen (logic tested, not tried with real monitors) |
 | Crisp at 125% and 150% scaling, 4K and ultrawide | Partial: text scale setting and DPI awareness mode 1 (system); moving between monitors with different scaling is untested |
 
 ## 2. Follow each operating system
@@ -60,4 +60,4 @@ The Hub uses the T-06 command registry. Windows checks cover first-use monitor n
 2. Splitters, saved pane widths, off-screen window recovery.
 3. Menu bar built from the capability registry (T-06), so menus, palette and help never disagree.
 4. Light theme and following the system theme.
-5. Right-hand panel, then the tray icon.
+5. Hub right-hand details panel, then the tray icon. Extend the same layout to other windows as their workflows need it.

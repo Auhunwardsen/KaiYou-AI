@@ -18,6 +18,8 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 10. No tokens, passwords, emails or personal paths in the repo.
 11. Skin Studio is strictly for CS2. Do not make it work for other games or general 3D work; a universal tool is a
     separate idea for later (see `TODO.md`).
+12. Project rules guide current work but can evolve when the owner directs a change. Update the relevant rule
+    deliberately; do not silently bypass it or weaken safety, privacy or reversibility.
 
 ## Where things are
 

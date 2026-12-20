@@ -2,6 +2,13 @@
 
 Set by the owner. They apply to the app, to KaiYou's own AI and to anyone working on the code.
 
+## Evolving the rules
+
+These rules guide current work; they are not a reason to block the product from evolving. When the owner asks for a
+change that outgrows a design or architecture rule, update that rule deliberately and record the reason, scope and
+verification. Do not silently bypass requirements. Preserve safety, privacy and reversibility safeguards unless the
+owner explicitly changes them.
+
 ## The rules that come first
 
 1. **Nothing is lost.** Every change to the PC is recorded and `/revert` undoes it. Anything destructive needs a
