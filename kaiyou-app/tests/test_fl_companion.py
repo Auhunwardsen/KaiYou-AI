@@ -190,3 +190,28 @@ def test_maximizing_preserves_normal_window_placement(companion):
     companion.Companion._remember_placement(window)
     assert not window.s["maximized"]
     assert window._normal_geometry == "650x795+150+150"
+
+
+def test_console_reclaims_old_links_and_yields_between_batches(companion):
+    from queue import Queue
+    from unittest.mock import Mock
+
+    app = object.__new__(companion.Companion)
+    app._links = {"link1": "old", "link2": "current"}
+    app._link_serial = 2
+    app.console = Mock()
+    app.console.index.return_value = "2202.0"
+    app.console.tag_ranges.side_effect = lambda tag: () if tag == "link1" else ("2.0", "2.4")
+    app._out_path("next", "new")
+    app.console.delete.assert_called_once_with("1.0", "202.0")
+    app.console.tag_delete.assert_called_once_with("link1")
+    assert app._links == {"link2": "current", "link3": "new"}
+    app._q, app.after, app._closing = Queue(), Mock(), False
+    seen = []
+    for n in range(70):
+        app._q.put(lambda n=n: seen.append(n))
+    app._poll_q()
+    assert seen == list(range(64)) and app.after.call_count == 1
+    app._q.put(lambda: setattr(app, "_closing", True))
+    app._poll_q()
+    assert seen == list(range(70)) and app.after.call_count == 1
