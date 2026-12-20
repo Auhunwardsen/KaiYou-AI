@@ -41,9 +41,12 @@ _DEFAULT_GROUPS = {"kaiyou.approvals": "Safety", "kaiyou.diagnostics": "Self", "
 class Ctx(PluginContext):
     """Everything a command needs. `plugins` is the PluginManager (may be None)."""
 
-    def __init__(self, cfg, store, llm, brain, plugins, conv_id=None, cancel=None):
+    tier_gate = True      # False for the local CLI and for tests that run commands directly
+
+    def __init__(self, cfg, store, llm, brain, plugins, conv_id=None, cancel=None, tier_gate=True):
         super().__init__(llm, store, brain, cfg, conv_id, cancel)
         self.plugins = plugins
+        self.tier_gate = tier_gate
 
 
 # ---------------------------------------------------------------- lazy modules
@@ -211,6 +214,29 @@ def _cancelled(ctx):
     return ctx.cancel is not None and ctx.cancel.is_set()
 
 
+# Commands that stop for an owner's approval before they run (permission tier 3). Empty on purpose:
+# most tier-3 commands are ordinary tools the tests and the CLI expect to run at once. Add a name here
+# when that command is one the owner should confirm first (see kaiyou/approvals.py, T-12).
+GATED_TIERS = frozenset()
+
+
+def _tier_gate(name, ctx):
+    """One question before a gated tier-3 command runs. None means go ahead (or nothing to ask)."""
+    if not name or name not in GATED_TIERS:
+        return None
+    if not getattr(ctx, "tier_gate", True):
+        return None
+    try:
+        from . import approvals, capabilities
+        reg = capabilities.get_registry(getattr(ctx, "plugins", None))
+        if reg.tier_of(name) < 3 or approvals.approved(name):
+            return None
+        return approvals.pending(name)
+    except Exception:      # the gate never stops a command because the gate itself failed
+        log.exception("tier gate failed")
+        return None
+
+
 # ---------------------------------------------------------------- registry
 REGISTRY = {}   # name -> dict(usage, desc, group, fn)
 ALIASES = {"h": "help", "?": "help", "mem": "memories", "rem": "remember", "td": "todos", "k": "knowledge",
@@ -285,6 +311,10 @@ def _dispatch(text, ctx):
     name, args = parse(text)
     name = ALIASES.get(name, name)
     try:
+        blocked = _tier_gate(name, ctx)
+        if blocked:
+            yield blocked
+            return
         if name in REGISTRY:
             out = REGISTRY[name]["fn"](args, ctx)
         else:

@@ -26,9 +26,9 @@ slow spot justifies native code, so those stay ideas until a measurement says ot
 
 Only a few things in v5 are real, near-term gaps rather than research:
 
-1. **Permission tiers 0–3.** Done in the registry and `/approvals` (T-12). Left: the prompt before a
-   tier-3 command is not wired into the dispatcher; gating every unknown command broke commands the tests
-   expect to run without a yes, so each command needs a decision first.
+1. **Permission tiers 0–3.** Done in the registry, `/approvals` and a wired gate (T-12). Left: `GATED_TIERS`
+   is empty — gating every unknown command broke commands the tests expect to run without a yes, so the
+   owner names which commands should ask first.
 2. **SQLite hygiene.** Done (T-13): WAL, `foreign_keys=ON`, `busy_timeout`, versioned migrations and a
    pre-migration backup in both databases.
 3. **Embedding model versioning.** Done (T-14): model and vector size recorded; a change clears and re-embeds.

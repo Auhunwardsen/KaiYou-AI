@@ -14,7 +14,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Parser fuzz tests and golden visual parity tests | Built | `tests/test_parsers_fuzz.py` (ZIP, WAV, MP4, OBJ, glTF, JSON, store text; seeded, 61 cases) and PSNR/SSIM golden checks in `tests/test_export_presets.py`; run in CI's preflight job |
 | One-click diagnostic bundle (`/diagnostics`) | Built | One ZIP: hardware, settings, recent timings and errors, log tail. Secrets and personal paths are redacted; nothing is sent anywhere |
 | Embedding model versioning (`embedding_model_id` + size on every vector index) | Built | `store.embedding_identity` / `set_embedding_identity` / `embedding_is_current`; `brain.check_embed_model` clears and re-indexes when the model or its vector size changes. Background re-index is the existing wake path |
-| Permission tiers 0-3, one approval prompt per tier | Partial | Tiers are derived from `effect` in the registry and `/approvals` records an owner's approval for a tier-3 command; the prompt is not wired into the dispatcher yet (T-12) |
+| Permission tiers 0-3, one approval prompt per tier | Partial | Tiers derive from `effect` in the registry; `/approvals` records an owner's approval; the gate (`commands._tier_gate`) is wired but `GATED_TIERS` is empty, so no command asks yet (T-12) |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
 | Light and dark theme, text size, accent colors | Built | |
 | Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |

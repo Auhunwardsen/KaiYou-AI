@@ -14,8 +14,8 @@ Every command has a permission tier derived from facts, never declared: 0 read, 
 2 system (its usage asks for a typed "yes"), 3 confirm (not proven safe). The registry in
 `kaiyou/capabilities.py` carries `tier` next to `effect`. `/approvals` lists, grants and revokes an owner's
 approval for a tier-3 command for this profile; nothing is approved by default and nothing is remembered
-outside the profile. Tiers are built and tested; the prompt before a tier-3 command is not wired into the
-dispatcher yet.
+outside the profile. The gate is wired (`commands._tier_gate`), but `GATED_TIERS` is empty, so no command
+asks first until the owner names the ones that should.
 
 ## Reference details
 

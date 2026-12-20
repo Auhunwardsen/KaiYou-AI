@@ -93,3 +93,19 @@ def test_tier3_is_where_the_v5_plan_said(home):
     assert reg.get("stats").tier == 0 and reg.get("remember").tier == 1
     assert reg.get("optimize").tier == 2 and reg.get("calc").tier == 3
     assert reg.get("approvals").effect == "change" and reg.get("approvals").tier == 1
+
+
+def test_the_gate_is_off_by_default_and_turns_on_for_a_gated_command(home, monkeypatch):
+    """GATED_TIERS starts empty; a gated tier-3 command is stopped until the owner approves it."""
+    from kaiyou import commands as C2
+    assert C2.GATED_TIERS == frozenset()
+    assert C2._tier_gate("clean", None) is None            # not gated
+    monkeypatch.setattr(C2, "GATED_TIERS", frozenset({"clean"}))
+    assert C2._tier_gate("clean", None) is not None
+    assert "tier 3" in C2._tier_gate("clean", None)
+    A.approve("clean", 5)
+    assert C2._tier_gate("clean", None) is None            # approved
+    A.revoke("clean")
+    class Ctx:                                             # a context with the gate switched off
+        tier_gate = False
+    assert C2._tier_gate("clean", Ctx()) is None

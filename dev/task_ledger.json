@@ -1,7 +1,7 @@
 {
   "project": "KaiYou Suite",
   "source_baseline": "1.5.1",
-  "checkpoint": 9,
+  "checkpoint": 10,
   "resume_task": "T-09",
   "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
   "tasks": [
@@ -99,7 +99,7 @@
       "status": "in_progress",
       "owner": null,
       "objective": "Permission tiers 0-3: add a tier field to the capability registry and one approval prompt per tier, keeping the existing effect field.",
-      "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py with approve/revoke/approved/pending/listing/allow_once/clear_expired and the /approvals command (Safety group, tier 1). tests/test_capabilities.py and tests/test_approvals.py pass (43 tests with test_core.py). Left: the prompt before a tier-3 command is not wired into commands._dispatch - gating the dispatcher broke existing commands that tests expect to run without a yes (calc, plugin install), so it needs a per-command decision first."
+      "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py (approve/revoke/approved/pending/listing/allow_once/clear_expired) and the /approvals command; commands.GATED_TIERS + commands._tier_gate wired into _dispatch, with Ctx.tier_gate=False for the CLI/tests. GATED_TIERS is empty on purpose: gating all tier-3 commands broke 8 existing tests (calc, plugin install, learn, export...), so the owner picks which commands ask first. Left: put names in GATED_TIERS, and a GUI prompt for the question."
     },
     {
       "task_id": "T-13",
