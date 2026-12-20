@@ -36,6 +36,7 @@ READONLY_COMMANDS = {
     "quantum": False,   # show
     "work": False,      # recent
     "videoplan": False, # a plan only: describes the frames a clip would need, renders nothing
+    "slices": False,    # the one resource policy: reads who holds the slice, grants nothing
 }
 
 
@@ -139,6 +140,7 @@ SAFE_ACTIONS = {
     "quantum": ("show",),
     "work": ("recent",),
     "videoplan": (),          # a plan is not a reading: the model may not run it at all
+    "slices": ("status",),
 }
 
 

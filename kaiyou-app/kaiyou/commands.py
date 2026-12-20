@@ -1072,6 +1072,18 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("slices", "/slices status", "One resource policy: who holds the one heavy slice, and what the policy decided", "Self")
+def cmd_slices(args, ctx):
+    """The one resource policy: one heavy job at a time, whoever asks (fabric, video, plan)."""
+    from . import slices as S
+    yield S.describe()
+    snap = S.snapshot()
+    if snap["holder"]:
+        yield f"holding: `{snap['holder']}`"
+    else:
+        yield "nothing is holding the slice right now."
+
+
 @command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] [seed=N] | resume",
          "Plan a clip as one atom per frame: ask first, then make only the frames that are left, one leased slice each",
          "Media")

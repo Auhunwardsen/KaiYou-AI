@@ -243,7 +243,16 @@ class Fabric:
                 atom.status = "skipped"
                 self.note = f"waiting: {placement.reason}"
                 continue
-            lease_ = self._hold(atom, placement.cores)
+            from . import slices as _slices
+            ticket = _slices.acquire(f"fabric:{atom.label}")
+            if ticket is None:                       # one heavy job at a time: wait, never fail
+                atom.status = "skipped"
+                self.note = f"waiting: {_slices.busy()} holds the slice"
+                continue
+            try:
+                lease_ = self._hold(atom, placement.cores)
+            finally:
+                pass
             if not lease_.held:
                 if lease_.status == "deferred":
                     atom.status = "skipped"
@@ -263,6 +272,7 @@ class Fabric:
                 self.note = f"{type(exc).__name__}: {exc}"[:200]
             finally:
                 HL.release(lease_, store=self.store, author="fabric")
+                _slices.release(ticket)
             if ok:
                 atom.status = "done"
                 atom.seconds = round(time.time() - started, 3)

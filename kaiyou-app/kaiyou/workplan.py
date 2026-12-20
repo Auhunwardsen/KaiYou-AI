@@ -343,6 +343,11 @@ class PlanRunner:
             time.sleep(max(0.1, self.cooldown))
             return
         if getattr(step, "device", None) is not None:
+            from . import slices as _slices
+            if _slices.busy() is not None:          # one heavy job at a time: wait, never fail
+                plan.note = f"waiting: {_slices.busy()} holds the slice"
+                time.sleep(max(0.1, self.cooldown))
+                return
             lease_ = self._lease_step(step)
             if lease_ is not None and not lease_.held:
                 plan.note = f"waiting: {lease_.reason or 'no slice for this step'}"

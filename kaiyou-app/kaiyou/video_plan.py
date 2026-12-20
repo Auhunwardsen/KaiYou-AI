@@ -207,6 +207,12 @@ def render(plan, render_frame, store=None, sample=None, router=None, author="vid
             continue
         frame.status = "running"
         started = time.time()
+        from . import slices as _slices
+        ticket = _slices.acquire(f"video:{frame.label}")
+        if ticket is None:                       # one heavy job at a time: this frame waits its turn
+            frame.status = "skipped"
+            plan.note = f"waiting: {_slices.busy()} holds the slice"
+            continue
         lease_ = None
         try:                      # the slice for this one frame: threads capped, given back right after
             lease_ = HL.lease(HL.Device(cores=2, ram_mb=compute_fabric.DEFAULT_ATOM_RAM_MB,
@@ -226,6 +232,7 @@ def render(plan, render_frame, store=None, sample=None, router=None, author="vid
                     HL.release(lease_, store=store, author="video")
                 except Exception:
                     pass
+            _slices.release(ticket)
         frame.seconds = time.time() - started
         if ok:
             frame.status = "done"

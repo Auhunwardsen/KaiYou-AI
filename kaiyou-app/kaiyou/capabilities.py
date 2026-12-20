@@ -104,7 +104,7 @@ def effect_of(name, usage=""):
     if name in CHANGES_OWN_DATA or name in SAFETY_OWN_DATA:
         return "change"
     if name in ("studio", "workers", "ref", "plan", "recipe", "quantum", "hw", "fabric", "virtual", "work",
-                "videoplan"):
+                "videoplan", "slices"):
         # the studio stack: it acts only on what it is given and records what it did. Commands the chat model
         # may call are already read-only (they are on agent_tools.READONLY_COMMANDS), so they never reach here.
         return "change"

@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 26,
+ "checkpoint": 27,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -276,6 +276,14 @@
    "owner": null,
    "objective": "Wire the studio stack into the hub and the chat model, and write the white paper for the invention.",
    "evidence": "dashboard Studio tab (tools, slices, plans, recipes) + /studio command in gui.LOCAL_COMMANDS and capabilities.WINDOW_COMMANDS; hub rail STUDIO group (studio, tree); agent_tools.SAFE_ACTIONS so the chat model may read but never run a multi-action studio command; videoplan resume action implemented; docs/reference/WHITE_PAPER_IMAGINARY_HARDWARE.md; docs/IDEAS.md 'The invented layer, in one place'; verify.py 451 files; 130 new-core tests pass; tests/test_hub_menu.py RAIL_KEYS updated."
+  },
+  {
+   "task_id": "T-18",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "One resource policy: one heavy job at a time, whoever asks.",
+   "evidence": "kaiyou/slices.py (Ticket, acquire, release, wait_for, snapshot, describe, reset); wired into compute_fabric.Fabric.run, video_plan.render and workplan.PlanRunner._advance (a second request waits, never fails); /slices command; agent_tools SAFE_ACTIONS read-only; tests/test_slices.py (5 tests)."
   }
  ],
  "roadmap": [

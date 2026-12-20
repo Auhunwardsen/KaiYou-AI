@@ -258,3 +258,11 @@ Two consequences worth stating plainly, because they are the invention and not a
 2. **Nothing is invented.** A slice the real pools cannot back is `refused` with the number; an unknown request
    with no way to compute is `refused`, never faked; "quantum" is exact arithmetic on a superposition of
    candidates, never a claim about a physical quantum computer.
+
+### One resource policy (T-18)
+
+`kaiyou/slices.py` is the single place that decides whether a heavy slice may be held *right now*. The rule is
+absolute: **one slice held at a time**. The fabric, the video plan and the governed plan all take the same
+ticket before they lease, and a second request **waits** instead of failing. That is the same rule
+`jobs.JobQueue` already applies to `/image`, `/makevideo` and `/model3d` - now the rest of the stack stands in
+that queue too, instead of three private ones.
