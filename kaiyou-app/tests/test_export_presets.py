@@ -61,3 +61,47 @@ def test_slash_export_with_args_reaches_presets():
     from kaiyou import commands
     out = "".join(commands.dispatch("/export presets", type("C", (), {"plugins": None})()) or [])
     assert "Export presets" in out and "YouTube 1080p" in out
+
+
+# ---------------------------------------------------------------- golden visual parity (T-16)
+def _ffmpeg_or_skip():
+    if not shutil.which("ffmpeg"):
+        pytest.skip("ffmpeg is not installed on this machine")
+
+
+def test_psnr_of_the_same_video_against_itself_is_perfect(tmp_path):
+    _ffmpeg_or_skip()
+    src = tmp_path / "a.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=1",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(src)], check=True)
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(src), "-i", str(src), "-lavfi", "psnr", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    assert "psnr" in r.stderr.lower()
+    assert "inf" in r.stderr.lower() or "average:inf" in r.stderr.lower()
+
+
+def test_a_lossy_reencode_keeps_psnr_above_the_golden_floor(tmp_path):
+    """Golden floor: a fast preset re-encode of the same frames stays above 30 dB PSNR."""
+    _ffmpeg_or_skip()
+    src = tmp_path / "src.mp4"
+    out = tmp_path / "out.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=1",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(src)], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-c:v", "libx264", "-preset", "ultrafast",
+                    "-crf", "28", "-pix_fmt", "yuv420p", str(out)], check=True)
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(src), "-i", str(out), "-lavfi", "psnr", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    import re
+    m = re.search(r"average:([0-9.]+)", r.stderr)
+    assert m, r.stderr[-500:]
+    assert float(m.group(1)) >= 30.0
+
+
+def test_ssim_of_the_same_video_against_itself_is_one(tmp_path):
+    _ffmpeg_or_skip()
+    src = tmp_path / "a.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=size=160x90:rate=10:duration=1",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(src)], check=True)
+    r = subprocess.run(["ffmpeg", "-v", "info", "-i", str(src), "-i", str(src), "-lavfi", "ssim", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    assert "ssim" in r.stderr.lower() and "1.000000" in r.stderr

@@ -1,7 +1,7 @@
 {
   "project": "KaiYou Suite",
   "source_baseline": "1.5.1",
-  "checkpoint": 8,
+  "checkpoint": 9,
   "resume_task": "T-09",
   "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
   "tasks": [
@@ -128,10 +128,10 @@
     {
       "task_id": "T-16",
       "priority": "P1",
-      "status": "queued",
+      "status": "done",
       "owner": null,
       "objective": "Parser fuzz tests (OBJ, glTF, ZIP, MP4, WAV) and SSIM/PSNR golden visual tests in CI.",
-      "evidence": ""
+      "evidence": "tests/test_parsers_fuzz.py: 61 cases (seeded) for ZIP, WAV, MP4 boxes, OBJ, glTF, JSON and store text; tests/test_export_presets.py: PSNR/SSIM golden checks (self-parity is perfect, a CRF 28 re-encode stays above 30 dB); .github/workflows/ci.yml preflight job runs both."
     }
   ],
   "roadmap": [

@@ -44,6 +44,9 @@ jobs:
           PY
       - name: Check malformed command inputs without running actions
         run: python dev/check_command_inputs.py
+      - name: Parser fuzz and golden visual parity
+        working-directory: kaiyou-app
+        run: python -m pytest -q -p no:cacheprovider tests/test_parsers_fuzz.py tests/test_export_presets.py
 
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
