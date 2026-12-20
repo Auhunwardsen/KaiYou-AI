@@ -74,7 +74,9 @@ owner explicitly changes them.
 
 1. Smallest correct change. Keep behavior and public names. Standard library first; a new dependency needs a reason,
    a switch and a fallback.
-2. New behavior needs a test. Speed claims need a before and after measurement on the same input.
+2. New behavior needs a test. Keep CI workflows, dependencies, test selectors and supported-platform coverage aligned
+   with the project as it evolves; verify the exact commit's Actions run. Speed claims need a before and after
+   measurement on the same input.
 3. Say what was tested and what was not. Use **built**, **built (simulated)**, **partial** or **planned**. Reports
    from agents are claims until the tests and the diff have been checked.
 4. Never open windows or steal focus while the owner is using the PC. Run tests headless in a temporary profile.

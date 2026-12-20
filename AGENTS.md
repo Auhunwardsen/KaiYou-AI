@@ -41,6 +41,9 @@ Run from `kaiyou-app/`, headless so no windows open. Use targeted tests while wo
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests ../project-board ../dev
 
 On the owner's PC `python` is `../../test-runtime/python/python.exe`. New behaviour needs a test.
+Keep CI aligned with the whole project: update workflow test selectors, dependencies and supported-platform coverage
+alongside feature changes. Check the Actions result for the exact pushed commit; CI maintenance is ongoing, not only
+a release task.
 
 ## Git: save first, always
 
