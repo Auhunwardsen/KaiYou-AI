@@ -142,7 +142,7 @@ def _steps_of(plan):
     steps = []
     for step in getattr(plan, "steps", []) or []:
         steps.append({"tool": str(step.tool), "op": str(step.op), "out": str(step.out or ""),
-                      "extra": dict(step.extra or {})})
+                      "extra": dict(step.extra or {}), "grid": dict(getattr(step, "grid", {}) or {})})
     return steps[:MAX_STEPS]
 
 

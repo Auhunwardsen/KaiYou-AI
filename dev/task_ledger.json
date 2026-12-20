@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 19,
+ "checkpoint": 20,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -212,6 +212,14 @@
    "owner": null,
    "objective": "Recipes: a sequence that worked once is saved with its reference, found again by goal, adapted (only the named fields replaced), and replayed as a plan.",
    "evidence": "kaiyou/recipes.py (key, learn_from, find, all_recipes, adapt, plan_from, forget, describe), /recipe command, workplan._advance saves a recipe on a finished plan, tests/test_recipes.py; verified by hand: plan done -> recipe saved, same recipe bumped to 2 uses, find by different wording, adapt replaced out/extra, unknown field refused, forget removed it."
+  },
+  {
+   "task_id": "T-27",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Quantum choice: a superposition of candidate values per step, amplitude from evidence and cost, interference that reinforces agreement and damps the loner, one seeded measurement; wired into workplan steps and /quantum.",
+   "evidence": "kaiyou/quantum.py (Candidate, Space.probabilities/interfere/measure/collapse, vary, choose, describe), /quantum command, workplan.Step.grid + PlanRunner._collapse, recipes keep the grid; tests/test_quantum.py. Verified by hand: 2-of-3 agreement gives the agreeing pair 0.3745 each and the loner 0.2511; a measured step recorded roughness=0.1."
   }
  ],
  "roadmap": [

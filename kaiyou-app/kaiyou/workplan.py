@@ -111,10 +111,12 @@ class Step:
     status: str = "pending"      # pending | running | done | failed | skipped
     seconds: float = 0.0
     note: str = ""
+    grid: dict = field(default_factory=dict)   # {param: [values]} -> the step is chosen by measurement
 
     def as_dict(self):
         return {"tool": self.tool, "op": self.op, "out": self.out, "status": self.status,
-                "seconds": round(self.seconds, 2), "note": self.note}
+                "seconds": round(self.seconds, 2), "note": self.note,
+                "grid": self.grid or {}, "chosen": self.extra or {}}
 
 
 @dataclass
@@ -340,10 +342,39 @@ class PlanRunner:
             return
         self._run(plan, step)
 
+    def _collapse(self, step):
+        """Hold every candidate of a step at once, let the evidence interfere, and measure one.
+
+        Returns the chosen `extra` (the step's own extra merged with the measured values) or the step's own
+        extra when it has no grid. Never raises: a broken superposition is just the base values.
+        """
+        if not step.grid:
+            return dict(step.extra or {})
+        try:
+            from . import quantum
+            template = {"tool": step.tool, "op": step.op, "out": step.out, "extra": dict(step.extra or {})}
+            candidates = quantum.vary(template, step.grid)
+            space = quantum.Space(candidates).interfere()
+            winner = space.measure(self._rng())
+            data = dict(winner.data or {})
+            return dict(data.get("extra") or {})
+        except Exception:
+            return dict(step.extra or {})
+
+    def _rng(self):
+        """The random source for a measurement: a callable returning one, or None for the default."""
+        source = getattr(self, "rng", None)
+        return source() if callable(source) else source
+
     def _run(self, plan, step):
         with self._lock:
             step.status = "running"
             plan.note = f"running {step.tool} {step.op}"
+        chosen = self._collapse(step)
+        if chosen != (step.extra or {}):
+            step.extra = chosen
+            step.note = "measured " + ", ".join(f"{k}={v}" for k, v in chosen.items())
+            plan.note = f"measured {step.tool} {step.op}: " + ", ".join(f"{k}={v}" for k, v in chosen.items())
         started = time.time()
         try:
             if self._run_step is not None:

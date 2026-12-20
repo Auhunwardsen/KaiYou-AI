@@ -1072,6 +1072,38 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("quantum", "/quantum <param>=<v1>,<v2>,... | show",
+         "Hold every candidate at once, let the evidence interfere, measure one (a superposition of options)",
+         "Create")
+def cmd_quantum(args, ctx):
+    """Quantum choice: many candidates, interference, one measurement. Small, exact, and visible."""
+    from . import quantum as Q
+    text = (args or "").strip()
+    if not text or text.lower() == "show":
+        yield "**/quantum**: give a grid, e.g. `/quantum roughness=0.1,0.4,0.9 metallic=1.0`."
+        return
+    grid = {}
+    for token in text.split():
+        if "=" not in token:
+            continue
+        key, _, values = token.partition("=")
+        grid[key] = [v for v in values.split(",") if v]
+    if not grid:
+        yield "**/quantum**: nothing to measure; give at least one `param=value,value`."
+        return
+    try:
+        candidates = Q.vary({"tool": "blender", "op": "make_material", "extra": {}}, grid)
+        space = Q.Space(candidates).interfere()
+        result = space.collapse()
+    except ValueError as exc:
+        yield f"**/quantum**: {exc}"
+        return
+    rows = [f"**measured**: {result['winner']['label']}"]
+    for row in result["table"]:
+        rows.append(f"- {row['label']}: {row['probability'] * 100:.1f}% · cost {row['cost']:g}")
+    yield "\n".join(rows)
+
+
 @command("recipe", "/recipe list | show <name> | use <name> [out=<path>] | forget <name>",
          "Proven step sequences that worked once, ready to adapt and run again", "Create")
 def cmd_recipe(args, ctx):
