@@ -23,6 +23,7 @@ import os
 import re
 import threading
 import time
+from types import SimpleNamespace
 
 from kaiyou import config
 from kaiyou.replies import reply as _r
@@ -174,6 +175,7 @@ class JobQueue:
             self._save()
             self.cond.notify_all()
         told, ticket = False, None
+        hw_lease, slice_env = None, {}
         try:
             # 1. wait for our turn
             while True:
@@ -226,6 +228,43 @@ class JobQueue:
                 self._finish(job, "cancelled", "cancelled while waiting")
                 yield f"Job {job.id} cancelled.\n"
                 return
+            # 3b. the imaginary-hardware layer: rent a slice of the real machine for this job before it runs.
+            # The lease is recorded in the shared route log so `/hw` and `/studio` show real jobs, and its
+            # thread caps are given to the generation worker process for the duration of the job.
+            hw_lease = None
+            try:
+                from kaiyou import hardware_layer as HL
+                cores = max(1, (os.cpu_count() or 4) // 2)
+                device = HL.Device(cores=cores, ram_mb=2048, seconds=int(self.polite_max_wait) + 3600)
+                # the polite gate just checked the owner's activity, so reuse that answer instead of sampling
+                # the whole machine again (a full sample costs about a second)
+                try:
+                    import psutil
+                    ram_free = int(psutil.virtual_memory().available // (1024 * 1024))
+                except Exception:
+                    ram_free = 8192
+                try:
+                    from kaiyou import polite
+                    on_bat = bool(polite.on_battery())
+                except Exception:
+                    on_bat = False
+                sample = SimpleNamespace(cores=os.cpu_count() or 4, ram_free_mb=ram_free, busy=bool(said),
+                                         on_battery=on_bat)
+                hw_lease = HL.lease(device, sample=sample, author="job", want="now")
+                if hw_lease.held:
+                    job.note = (job.note + " | " if job.note else "") + f"slice: {device}"
+                    slice_env = HL.env_for(device, tool="genworker")
+                else:
+                    job.note = (job.note + " | " if job.note else "") + f"slice: {hw_lease.status} ({hw_lease.reason})"
+                    slice_env = {}
+            except Exception:
+                hw_lease, slice_env = None, {}
+            if slice_env:
+                try:
+                    from kaiyou import genclient
+                    genclient.get_client().env_extra = dict(slice_env)
+                except Exception:
+                    pass
             with self.cond:
                 job.state, job.started = "running", self.clock()
                 self._save()
@@ -266,6 +305,18 @@ class JobQueue:
         finally:
             if ticket is not None:
                 slices.release(ticket)
+            if hw_lease is not None:
+                try:
+                    from kaiyou import hardware_layer as HL
+                    HL.release(hw_lease, author="job")
+                except Exception:
+                    pass
+            if slice_env:
+                try:
+                    from kaiyou import genclient
+                    genclient.get_client().env_extra = {}
+                except Exception:
+                    pass
             with self.cond:
                 if job.state in ACTIVE:   # any other way out: never leave the slot taken
                     job.state = "failed"
