@@ -97,3 +97,19 @@ Rules, current status and build order: `docs/reference/UI_RULES.md`.
 - [ ] Watch a live self-build with the real model that needs a retry (only tested with simulated replies).
 - [ ] Test the create/videogen GPU speedups against real torch workloads.
 - [ ] Decide whether the portable download should offer ffmpeg (large) as an optional add-on.
+
+## Found by reading the code on 2026-12-19, not fixed yet
+
+Each needs a test that shows it before the fix.
+
+- `compute_fabric.Fabric.run`: the slice ticket is not released when the lease is refused or deferred, so everything
+  that uses `slices.py` waits until a restart.
+- `slices.release` does not compare the ticket's token; a stale ticket can free someone else's slice.
+- `video_plan`: a "skipped" frame is not in `pending()`, so a paused clip does not resume; a refused lease still
+  renders; "already made" does not check that a file exists.
+- `dispatch.work`: a partly finished job is remembered as complete, and only counts are stored, not results.
+- `compute_fabric.recent` returns the oldest of its records first, though it says newest first.
+- `tests/test_hardware_layer.py`: 5 tests fail on PCs with 2 cores ("cores 4 > 2"), which keeps CI red.
+- `explorer.py`: without a model "make 808s hit harder in the mix" found nothing; with one it once kept a page about
+  the Nokia 808 phone. Relevance needs another check with a real model.
+- T-11: `nova-ai/` is only the old menu module and its test; the app does not use it.
