@@ -98,6 +98,9 @@ Tested on Windows with local Ollama. Shared project and asset formats are define
   full-quality frame shortly after you stop.
 
 ## What I can do (main areas)
+My command list is also given to the model as a short manifest (`kaiyou/manifest.py`, `/manifest`): every
+command with its permission tier, so the chat can offer the right one instead of guessing. The manifest is
+read-only and says what I am allowed to do without asking, not permission to run anything.
 Chat and research; PC health and evidence-based optimization (`/pc`, `/optimize`); files, backups and
 sorting; decompiler for files the user owns; Editor for video, photo and audio with export presets for any
 GPU (`/export`); local pictures, video and 3D (`/image`, `/makevideo`, `/model3d`); Skin Studio for original

@@ -16,7 +16,7 @@ import unicodedata
 from array import array
 from collections import OrderedDict, deque
 
-from . import agent_tools, preferences, readers
+from . import agent_tools, manifest, preferences, readers
 from .llm import Cancelled, OllamaError, ToolCalls
 from .store import jaccard, tokens, trust_level, trust_rank
 
@@ -424,6 +424,9 @@ class Brain:
         parts.append("Guidelines: be concise and practical, use markdown for steps/code, say so when you are "
                      "unsure instead of guessing, never invent facts about the user. The user can type /help to "
                      "see slash commands (e.g. /remember, /idea, /todo, /learn, /decompile).")
+        catalogue = manifest.text(self.cfg)
+        if catalogue:
+            parts.append(catalogue)
         return "\n\n".join(parts)
 
     def history(self, conv_id, exclude_mid=None):

@@ -1,7 +1,7 @@
 {
   "project": "KaiYou Suite",
   "source_baseline": "1.5.1",
-  "checkpoint": 11,
+  "checkpoint": 12,
   "resume_task": "T-09",
   "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
   "tasks": [
@@ -132,6 +132,30 @@
       "owner": null,
       "objective": "Parser fuzz tests (OBJ, glTF, ZIP, MP4, WAV) and SSIM/PSNR golden visual tests in CI.",
       "evidence": "tests/test_parsers_fuzz.py: 61 cases (seeded) for ZIP, WAV, MP4 boxes, OBJ, glTF, JSON and store text; tests/test_export_presets.py: PSNR/SSIM golden checks (self-parity is perfect, a CRF 28 re-encode stays above 30 dB); .github/workflows/ci.yml preflight job runs both."
+    },
+    {
+      "task_id": "T-17",
+      "priority": "P1",
+      "status": "done",
+      "owner": null,
+      "objective": "Give the chat model a readable capability manifest (what KaiYou can do, and what each command is allowed to do).",
+      "evidence": "kaiyou/manifest.py: rows()/summary()/text()/run() and the /manifest command (tier 0, read-only, on agent_tools.READONLY_COMMANDS). text() is put in brain.system_prompt (max ~2600 chars, cached, switched by config capability_manifest). Lists tier 0/1 commands by default and the owner's current tier-3 approvals; built from capabilities.Registry so tiers come from effect only. Registered in commands.BUILTIN_MODULES with group Self."
+    },
+    {
+      "task_id": "T-18",
+      "priority": "P1",
+      "status": "queued",
+      "owner": null,
+      "objective": "One job queue for every long task (image/video/3D, self-repair, absorb, exports) with one priority order and one resource policy.",
+      "evidence": "Recorded in docs/IDEAS.md (universal application). Today: agent_runtime.AgentSupervisor (agents), jobs.py (generation), selfrepair threads, learner.idle_steps - each with its own gate."
+    },
+    {
+      "task_id": "T-19",
+      "priority": "P1",
+      "status": "queued",
+      "owner": null,
+      "objective": "Per-OS backends behind one interface for pctools/optimize/winplace/winstyle so a non-Windows host gets a clear 'not supported here' instead of a Windows-only path.",
+      "evidence": "Recorded in docs/IDEAS.md. Windows-specific modules are pctools.py, optimize.py, winplace.py, winstyle.py."
     }
   ],
   "roadmap": [

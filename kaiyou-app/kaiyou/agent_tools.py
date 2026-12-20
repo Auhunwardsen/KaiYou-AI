@@ -23,6 +23,7 @@ READONLY_COMMANDS = {
     "todos": False,
     "preferences": False,
     "working": False,
+    "manifest": True,   # the capability catalogue: reads the command list, runs nothing
 }
 
 
