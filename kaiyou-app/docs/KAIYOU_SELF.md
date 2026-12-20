@@ -120,3 +120,8 @@ out-of-memory paths are tested only with simulations. Still planned: a GUI panel
 cache for generation steps, frame-exact timing for the other video commands (Phase A leftovers); the Craft app
 GPU pipeline, node graph and color science (Phase B); the GPU 3D viewer, OpenUSD export and render denoising
 (Phase C). See `docs/reference/ROADMAP_BLUEPRINT.md`. When asked about those, say they are planned, not available.
+
+Sub-agents that cost nothing (`kaiyou/workers.py`, `/workers`): a small pool of read-only workers that index the
+knowledge store, count what exists, list what is missing, search and digest, then write their notes into the
+shared HexStore (`agent:<kind>:<topic>`) and report one line. They never call a model, never change a file and
+wait while the owner is busy, so running several is free and safe.

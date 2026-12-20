@@ -1006,6 +1006,52 @@ def cmd_team(args, ctx):
     yield team.command(args) if team else "Open KaiYou chat to use /team."
 
 
+@command("workers", "/workers index|survey|gaps|digest [topic] | search <topic> | status [id] | cancel <id> | clear",
+         "Run free local sub-agents that read, index and report into the shared store", "Tools")
+def cmd_workers(args, ctx):
+    """Free sub-agents: no model, no cost, read-only. They write what they find into the shared HexStore."""
+    from . import workers as W
+    brain = getattr(ctx, "brain", None)
+    if brain is None:
+        yield "Open KaiYou chat to use /workers."
+        return
+    busy = getattr(ctx, "busy", None)
+    if busy is None:
+        try:
+            from . import polite
+            busy = polite.user_busy
+        except Exception:
+            busy = None
+    sup = W.shared(brain, busy=busy)
+    parts = (args or "").strip().split(None, 1)
+    action = parts[0].lower() if parts else "status"
+    rest = parts[1].strip() if len(parts) > 1 else ""
+    if action in W.KINDS:
+        try:
+            task_id = sup.submit(action, rest)
+        except ValueError as exc:
+            yield f"**/workers**: {exc}"
+            return
+        yield f"Worker {task_id} queued. `/workers status {task_id}` shows what it found."
+        return
+    if action == "status":
+        if rest:
+            row = sup.snapshot(rest)
+            yield f"**{row['kind']}** · {row['status']} · {row['notes']} note(s)\n{row['summary'] or row['error']}" if row \
+                else f"No worker called {rest}."
+            return
+        yield sup.describe()
+        return
+    if action == "cancel":
+        yield "Cancelled." if rest and sup.cancel(rest) else "No queued or running worker with that id."
+        return
+    if action == "clear":
+        yield f"Cleared finished reports ({sup.clear()} still queued or running)."
+        return
+    yield ("**/workers**: use " + " | ".join(f"`{k}`" for k in W.KINDS) +
+           " or `status [id]`, `cancel <id>`, `clear`.")
+
+
 @command("brief", "/brief [note.md]", "Read or list this chat's text references", "Knowledge")
 def cmd_brief(args, ctx):
     from . import brief

@@ -16,7 +16,7 @@ import tkinter as tk
 from collections import Counter
 from tkinter import filedialog, font, ttk
 
-from kaiyou import absorb, polite, webmind
+from kaiyou import absorb, polite, skeletons, webmind
 from kaiyou import config, center, learn, theme, winplace, winstyle
 
 DURATIONS = [("15 min", 15), ("30 min", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480)]
@@ -171,6 +171,14 @@ class LearningDashboard:
         button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
         return button
 
+    def _toast(self, text, kind="info"):
+        """A short message that removes itself; never raises (a toast must not break a screen)."""
+        try:
+            self._last_toast = skeletons.Toast(self.win, self.colors, self.font_family, text, kind)
+        except Exception:
+            self._last_toast = None
+        return self._last_toast
+
     def _table(self, parent, cols, height=4):
         table = ttk.Treeview(parent, style="Dash.Treeview", columns=[c[0] for c in cols],
                              show="headings", height=height, selectmode="browse")
@@ -207,6 +215,15 @@ class LearningDashboard:
         self.heading.pack(side="left")
         self.summary = self._label(head, "Checking status...", 10, self.colors["MUTED"], True)
         self.summary.pack(side="right")
+        # a soft placeholder under the heading while the first data is on its way, so the window never
+        # looks empty for the second it takes to read the status
+        self.skeleton = None
+        try:
+            self.skeleton = skeletons.Skeleton(self.center, self.colors,
+                                               rows=((0.30, 14), (0.92, 10), (0.78, 10)))
+            self.skeleton.frame.pack(fill="x", pady=(0, 12))
+        except Exception:
+            self.skeleton = None
         nav = self.nav = tk.Frame(outer, bg=self.colors["BG"])
         nav.pack(fill="x", pady=(14, 0))
         self.tabs = ttk.Notebook(outer, style="Dash.TNotebook")
@@ -585,6 +602,7 @@ class LearningDashboard:
                         self.last_render = time.time()
                     except Exception as exc:
                         self.summary.configure(text=f"Refresh failed ({type(exc).__name__}). Retrying...", fg=self.colors["BAD"])
+                        self._toast(f"Refresh failed ({type(exc).__name__}). Retrying...", "bad")
                         import logging
                         logging.getLogger("kaiyou").exception("Dashboard refresh failed")
                 elif msg[0] == "markdown":
@@ -661,6 +679,9 @@ class LearningDashboard:
             view.stop()
 
     def _render(self, d, heavy):
+        if getattr(self, "skeleton", None) is not None:
+            self.skeleton.stop()
+            self.skeleton = None
         st, web, (ok, why) = d.get("status", {}), d.get("web", {}), d.get("polite", (True, ""))
         working = st.get("working_on")
         if working:
@@ -805,6 +826,13 @@ class LearningDashboard:
                 view.stop()
             except Exception:
                 pass
+        for name in ("skeleton", "_last_toast"):
+            piece = getattr(self, name, None)
+            if piece is not None:
+                try:
+                    piece.stop() if hasattr(piece, "stop") else piece.dismiss()
+                except Exception:
+                    pass
         LearningDashboard._open = None
         self.win.destroy()
 
