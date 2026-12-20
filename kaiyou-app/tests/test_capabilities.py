@@ -70,6 +70,7 @@ def test_window_commands_match_the_gui_list():
     gui = {d["cmd"][1:]: d["group"] for d in ast.literal_eval(local.value)}
     mine = {n: g for n, _u, _d, g in K.WINDOW_COMMANDS}
     assert gui == mine
+    assert K.get_registry().get("panel").source == "window"
 
 
 def test_effects_come_from_facts_only():

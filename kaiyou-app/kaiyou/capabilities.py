@@ -34,6 +34,7 @@ WINDOW_COMMANDS = (
     ("skinstudio", "/skinstudio [image]", "CS2 Skin Studio window: design original weapon finishes and export Workshop-ready TGAs", "Media"),
     ("center", "/center", "Live Command Center", "Self"),
     ("dashboard", "/dashboard", "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time", "Self"),
+    ("panel", "/panel", "Show or hide the details panel", "Tools"),
 )
 LISTED_WINDOW = frozenset({"timer"})  # window commands that list_commands() has always included
 
