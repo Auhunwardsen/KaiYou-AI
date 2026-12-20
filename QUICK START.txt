@@ -77,7 +77,7 @@ python3 -m kaiyou.app. Windows-only tools say so instead of failing.
     Each Windows account controls access to its own data. Profiles within
     one account are separate workspaces, not password-protected accounts.
 
-See START HERE.md for screenshots and KaiYou Project Guide.docx for the tour.
+See START HERE.md for screenshots and docs/reference/guides/KaiYou Project Guide.docx for the tour.
 
 
 

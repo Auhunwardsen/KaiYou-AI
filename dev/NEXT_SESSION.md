@@ -49,7 +49,7 @@ was asked for and its state. `docs/reference/MASTER_PLAN_V5_NOTES.md` says what 
 
 `work-links` was merged into `development` in checkpoint 11. What came across: `explorer.py`,
 `media_text.py`, `readers.py` and their tests, plus the wiring in `brain.py`, `bandwidth.py`,
-`learner.py`. What did not: the older docs and the `nova-ai/` leftovers — `development`'s docs and
+`learner.py`. What did not: the older docs and the `nova-ai/` leftovers — now archived under `archive/legacy/nova-ai/` — `development`'s docs and
 1.6 code stayed. `commands.py` needed one hand resolution (both the explorer module and
 approvals/diagnostics registered; explorer gets its own context when it runs in a thread).
 

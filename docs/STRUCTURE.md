@@ -43,14 +43,15 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | `kaiyou-app/` | The app: package `kaiyou/`, `tests/`, user guides in `docs/`, installers |
 | `kaiyou-app/nova/` | Old package name, kept only so older plugins and installs work. Add nothing here |
 | `fl-companion/` | FL Studio helper. Also runs alone |
-| `docs/` | Rules, structure, plans (this folder) |
+| `docs/` | Rules, structure, plans (this folder). `reference/guides/` holds the Word reference documents |
 | `dev/` | Development tools. Not part of the app |
 | `project-board/` | Live progress board and its data |
 | `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
-| `nova-ai/` | Leftover from the old name: `nova/appmenu.py` and its test. Not part of the app; delete in T-11 |
+| `archive/legacy/nova-ai/` | Old Nova placeholder menu module and test, kept for reference. Not part of the app; `kaiyou-app/nova/` remains the compatibility shim |
 | `Samples/`, `Screenshots/` | Example files and pictures |
 
-Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs) and the user's
+Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs),
+`../archive/logs/classic/` (old local test logs) and the user's
 data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or `~/KaiYou`.
 
 ## Branches
