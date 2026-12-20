@@ -84,7 +84,10 @@ owner explicitly changes them.
 
 ## Git
 
-- Work lands on `development`. `main` moves only when the owner says so, by fast-forward. Never force-push.
+- Work lands on the development branch for its target app version. The current `development` branch is the active
+  1.6 line; start each later version from updated `main`.
+- Promote a finished version to `main` through a PR with owner approval. GitHub Auto-Merge waits for required CI; no
+  manual merge is needed. Local checkouts still need to pull remote updates. Never force-push.
 - One branch per piece of work, merged and deleted when done. Unfinished work is committed and pushed, marked WIP.
 - **Save first:** commit and push after every finished step, even unfinished work on a `work-*` branch. The full rule
   for every AI and helper is in [AGENTS.md](../AGENTS.md).
