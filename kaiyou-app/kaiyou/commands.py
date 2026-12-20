@@ -1072,6 +1072,53 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("virtual", "/virtual ask <op> [param=value ...] | rule <op> <param>=<source>*<factor> | stats",
+         "Virtual compute: answer from what is derived or remembered before anything is computed",
+         "Create")
+def cmd_virtual(args, ctx):
+    """Virtual compute: the same question asked twice costs nothing the second time."""
+    from . import virtual_compute as V
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "stats"
+    if head == "rule":
+        if len(words) < 3 or "=" not in words[2] or "*" not in words[2]:
+            yield "**/virtual rule**: `/virtual rule render height=width*0.5625`."
+            return
+        op, spec = words[1], words[2]
+        param, _, expr = spec.partition("=")
+        source, _, factor = expr.partition("*")
+        try:
+            ok = V.learn_rule(op, param, (source, float(factor)), store=getattr(ctx, "store", None))
+        except Exception as exc:
+            yield f"**/virtual**: {type(exc).__name__}: {exc}"
+            return
+        yield (f"**learned**: for `{op}`, `{param}` follows from `{source}` x {factor}" if ok
+               else "**/virtual**: the rule could not be stored")
+        return
+    if head == "ask":
+        if len(words) < 2:
+            yield "**/virtual ask**: name an operation, e.g. `/virtual ask render width=1920`."
+            return
+        params = {}
+        for token in words[2:]:
+            key, _, value = token.partition("=")
+            if key:
+                try:
+                    params[key] = float(value)
+                except Exception:
+                    params[key] = value
+        request = V.Request(words[1], params)
+        vm = V.VirtualMachine(store=getattr(ctx, "store", None))
+        answer = vm.ask(request)
+        yield V.describe(answer)
+        if answer.value is not None:
+            yield f"value: {answer.value}"
+        return
+    yield ("**/virtual**: `ask <op> [param=value ...]` answers from what is derived or remembered; "
+           "`rule <op> <param>=<source>*<factor>` teaches a derivation; `stats` shows the hit rate.")
+
+
 @command("fabric", "/fabric plan <label> atoms=<n> [ram=<mb>] [vram=<mb>] [seconds=<s>] | status",
          "The compute fabric: split a job into atoms, price them, place each on the cheapest tier, run one slice at a time",
          "Create")

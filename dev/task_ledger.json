@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 22,
+ "checkpoint": 23,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -244,6 +244,14 @@
    "owner": null,
    "objective": "Compute fabric: the algorithm that splits a job into atoms, prices and remembers them, places each on the cheapest tier, and runs one leased slice per atom so the machine never holds the whole job.",
    "evidence": "kaiyou/compute_fabric.py (Atom, split, price, remember_price, place, Fabric.plan/run/status/peak/total/describe), /fabric command, tests/test_compute_fabric.py. Verified: 32 atoms of a 320 s job give peak 2048 MB (not the sum), 8 atoms -> 8 held + 8 released leases in the store, a refused atom runs nothing, a second job skips done atoms."
+  },
+  {
+   "task_id": "T-31",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Virtual compute: a surface that answers from what is derived or remembered before anything is computed, and refuses an unknown request instead of inventing it.",
+   "evidence": "kaiyou/virtual_compute.py (Request, fingerprint, Derivation, derive, learn_rule, rules_for, VirtualMachine.ask/remember/recall/stats, Answer, describe), /virtual command, tests/test_virtual_compute.py. Verified: a learned rule answers width=1920 -> height=1080 with no run; the second identical ask is a memo hit; an unknown op with no way to compute is refused."
   }
  ],
  "roadmap": [

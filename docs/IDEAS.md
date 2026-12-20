@@ -159,6 +159,24 @@ slices), **pause/stop/resume for free** (atoms are independent), and **reuse ins
 is skipped). What it cannot do: it cannot invent compute. A slice larger than the real pool is refused, never
 pretended - that is the line that keeps the whole idea honest.
 
+### Virtual compute: answer before computing
+
+`kaiyou/virtual_compute.py` (`/virtual`) is the surface that makes the imaginary hardware feel *instant*. It
+answers in three ways, cheapest first, and always says which one it used:
+
+1. **Derived** - a parameter that follows from one the request already has, through a rule that was *learned*
+   from what worked (`render`: `height = width * 0.5625`). The answer comes with its chain
+   (`width=1920 -> height=1080`) and no compute at all.
+2. **Remembered** - a memo keyed by a fingerprint of *what was asked* (op + sorted parameters + quality), never
+   the clock or the path. The same question twice costs nothing the second time, and the seconds it saved are
+   reported.
+3. **Computed** - only when neither applies: a real atom on a leased slice, exactly as the fabric does. An
+   unknown request with no way to compute it is **refused, never invented**.
+
+This is the sense in which the layer "mimics real computing and does more with less": it does not fake a result,
+it makes a result that already exists - or that follows from one that exists - cost nothing to obtain. The saving
+is real because most heavy work in practice is a repeat of something close to what was already done.
+
 ### What would make it more universal (not committed)
 
 - One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).

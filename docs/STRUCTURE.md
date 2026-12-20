@@ -31,7 +31,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | Studio: media | Video, photo and audio editing, export | `editor.py`, `editlog.py`, `export_presets.py`, `timebase.py`, `hwenc.py`, media commands in `powertools.py` |
 | Studio: generation | Pictures, video, 3D models, the job queue | `create.py`, `videogen.py`, `model3d.py`, `jobs.py`, `job_panel.py`, `genclient.py`, `genworker.py`, `hwprofile.py`, `vramwatch.py` |
 | Studio: CS2 skins | Skin Studio | `skinstudio.py`, `skins.py`, `finish_library.py`, `weapon_library.py`, `valve_models.py` |
-| Studio: hardware | The imaginary hardware layer and the compute fabric that runs a job atom by atom | `hardware_layer.py`, `compute_fabric.py` |
+| Studio: hardware | The imaginary hardware layer, the compute fabric that runs a job atom by atom, and the virtual compute surface that answers before computing | `hardware_layer.py`, `compute_fabric.py`, `virtual_compute.py` |
 | Studio: other software | The studio loop: research, governed plans, quantum choice, recipes, the headless bridge to Blender/Unreal/Godot/GIMP/FFmpeg, the shared store, free workers | `references.py`, `workplan.py`, `quantum.py`, `recipes.py`, `studio_bridge.py`, `hexstore.py`, `workers.py`, `manifest.py` |
 | PC and tools | Health, optimization, files, research, decompiler, daily tools | `pctools.py`, `optimize.py`, `powertools.py`, `decompiler.py`, `labs.py`, `daily.py`, `craft.py` |
 | Music | Beat kits and sounds; the FL Studio helper | `music.py`, `fl-companion/` |

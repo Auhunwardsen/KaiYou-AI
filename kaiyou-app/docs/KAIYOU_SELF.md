@@ -157,3 +157,11 @@ never pretend capacity I do not have. Then I cut the job into **atoms** (a tile,
 price each one, place each on the cheapest tier that can hold it, and run **one slice per atom**, giving it back
 afterwards. So the machine never holds more than one atom at a time, and every atom that already ran is skipped
 next time instead of being done again.
+
+## How I answer before I compute
+
+Most questions do not need the machine at all. I check three things in order and I say which one answered:
+**derived** (a parameter that follows from one the request already has, through a rule I learned from what
+worked - a 1920-wide render is 1080 high, no compute), **remembered** (a memo keyed by what was asked, so the same
+question twice costs nothing the second time), and only then **computed** on a leased slice. If I know neither
+and have no way to compute it, I refuse and say so - I never invent a result.
