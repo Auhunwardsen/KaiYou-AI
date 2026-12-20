@@ -3,6 +3,19 @@
 KaiYou is a native desktop app (Python, tkinter) with a local, self-learning AI that talks to Ollama. This file is
 read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details are linked.
 
+## CI must stay in step (a requirement, not a nicety)
+
+Every change that adds a module, a test or a folder updates `.github/workflows/ci.yml` in the same commit:
+
+- a new test file in `kaiyou-app/tests/` (or `dev/`, `project-board/`) is run by a workflow step — either named
+  in the pytest list or covered by a step that runs the whole folder;
+- the preflight job always keeps `python verify.py` and `python dev/check_command_inputs.py`;
+- before committing, read the workflow and ask: *does CI still run everything I just added or changed?*
+  If not, add the step (the `New-core unit checks` step is the model for a small named list).
+
+CI is adaptive: it is edited with the code, never left behind. A commit that adds tests without touching the
+workflow is not finished.
+
 ## Standing orders (always, on every change)
 
 Architecture, stability, optimization, universal, self-efficient. Read them in full in `docs/RULES.md` ("Standing
