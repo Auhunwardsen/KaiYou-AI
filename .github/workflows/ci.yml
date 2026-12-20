@@ -85,6 +85,7 @@ jobs:
           tests/test_ui_window.py::test_poll_recovers_after_callback_error_and_stops_on_close
           tests/test_skins.py::test_export_retry_after_startup_and_render_failure
           ../dev/test_module_map.py::test_source_map_from_unpacked_handoff
+          ../project-board/test_verify.py
 
   test:
     needs: preflight
