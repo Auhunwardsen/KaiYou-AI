@@ -45,6 +45,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | `dev/` | Development tools. Not part of the app |
 | `project-board/` | Live progress board and its data |
 | `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
+| `nova-ai/` | Leftover from the old name: `nova/appmenu.py` and its test, merged from `work-menu`. Not part of the app. Move or delete in T-11 |
 | `Samples/`, `Screenshots/` | Example files and pictures |
 
 Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs) and the user's
