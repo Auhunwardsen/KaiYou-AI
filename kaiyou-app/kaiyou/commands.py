@@ -12,6 +12,7 @@ Sources of commands, in priority order:
 """
 import ast
 import difflib
+import io
 import importlib
 import logging
 import math
@@ -1004,6 +1005,71 @@ def cmd_calc(args, ctx):
 def cmd_team(args, ctx):
     team = getattr(ctx, "team", None)
     yield team.command(args) if team else "Open KaiYou chat to use /team."
+
+
+@command("studio", "/studio tools | ops <tool> | run <tool> <op> [out=<path>] | recent",
+         "Detect Blender / Unreal / Godot / GIMP and drive them headless for models, PBR materials, renders",
+         "Create")
+def cmd_studio(args, ctx):
+    """Studio Bridge: the agents' hands on other software (Blender, Unreal, Godot, GIMP, FFmpeg)."""
+    from . import studio_bridge as SB
+    parts = (args or "").strip().split(None, 2)
+    action = parts[0].lower() if parts else "tools"
+    rest = parts[1:] if len(parts) > 1 else []
+    if action == "tools":
+        yield SB.describe_tools()
+        return
+    if action == "ops":
+        tool = rest[0].lower() if rest else ""
+        if tool not in SB.TOOLS:
+            yield f"**/studio**: pick a tool: {', '.join(sorted(SB.TOOLS))}."
+            return
+        lines = [f"**{SB.TOOLS[tool]['title']}** - {SB.TOOLS[tool]['what']}"]
+        lines += [f"- `{op.name}` (tier {op.tier}): {op.what}" for op in SB.ops_for(tool)]
+        yield "\n".join(lines)
+        return
+    if action == "run":
+        if len(rest) < 2:
+            yield "**/studio**: use `run <tool> <op> [out=<path>] [k=v ...]`."
+            return
+        tool, op = rest[0].lower(), rest[1].lower()
+        extra = {}
+        out = None
+        for token in (rest[2].split() if len(rest) > 2 else []):
+            if "=" in token:
+                key, _, value = token.partition("=")
+                if key.lower() == "out":
+                    out = value
+                else:
+                    extra[key] = value
+        problems = SB.preflight(tool, op)
+        if problems:
+            yield "**/studio**: " + "; ".join(problems)
+            return
+        script = SB.script_for(tool, op)
+        if op != "version" and not script and "script" not in extra:
+            yield (f"**/studio**: `{tool} {op}` needs a script. Give one with `script=<path>` "
+                   f"or use an op KaiYou ships: {', '.join(sorted(k[1] for k in SB.SCRIPTS if k[0] == tool))}.")
+            return
+        if "script" in extra:
+            try:
+                with io.open(extra.pop("script"), encoding="utf-8") as f:
+                    script = f.read()
+            except Exception as exc:
+                yield f"**/studio**: could not read the script ({type(exc).__name__})."
+                return
+        result = SB.run(tool, op, script=script, out=out, extra=extra)
+        yield SB.describe_run(result) + ("\n" + result.output[-600:] if result.output and not result.ok else "")
+        return
+    if action == "recent":
+        rows = SB.recent_runs()
+        if not rows:
+            yield "No studio runs recorded yet."
+            return
+        yield "\n".join(f"- {row.get('tool')} {row.get('op')}: {'ok' if row.get('ok') else 'failed'} "
+                         f"({row.get('seconds', 0)}s)" for row in rows)
+        return
+    yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
 @command("workers", "/workers index|survey|gaps|digest [topic] | search <topic> | status [id] | cancel <id> | clear",

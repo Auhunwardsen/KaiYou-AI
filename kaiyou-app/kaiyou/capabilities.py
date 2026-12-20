@@ -102,6 +102,10 @@ def effect_of(name, usage=""):
         pass
     if name in CHANGES_OWN_DATA or name in SAFETY_OWN_DATA:
         return "change"
+    if name in ("studio", "workers"):
+        # both act only on what they are given and record what they did: studio writes files under the
+        # owner's out= path and the shared store; workers only read and write the shared store
+        return "change"
     return "unknown"
 
 

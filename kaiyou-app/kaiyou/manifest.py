@@ -79,6 +79,7 @@ def _block(limit, tiers):
     rest = len(chosen) - limit
     if rest > 0:
         lines.append(f"- … and {rest} more (the owner can type /manifest to see all of them)")
+    lines.append(_studio_line())
     approved = _approved_line()
     if approved:
         lines.append(approved)
@@ -108,6 +109,21 @@ def text(cfg=None, limit=60, tiers=(0, 1)):
 def clear_cache():
     """Forget the cached block (used by tests and after a plugin install)."""
     _CACHE.update(key=None, text="", at=0.0)
+
+
+def _studio_line():
+    """What creative software is on this PC, so the model knows what it can ask the Studio Bridge to drive."""
+    try:
+        from . import studio_bridge
+        found = [i for i in studio_bridge.detect_all(probe=False) if i.found]
+        if not found:
+            return ("Studio Bridge: no 3D/game tools found yet (Blender, Unreal, Godot, GIMP). "
+                    "Say so rather than pretending to use one.")
+        names = ", ".join(f"{i.title} at {i.path}" for i in found)
+        return ("Studio Bridge (headless, via /studio run <tool> <op>): " + names +
+                ". An operation is one of the tool's listed ops (/studio ops <tool>); the owner runs it or approves it.")
+    except Exception:
+        return ""
 
 
 def _approved_line():
