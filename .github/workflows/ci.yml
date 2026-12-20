@@ -56,6 +56,7 @@ jobs:
           tests/test_workplan.py tests/test_references.py tests/test_recipes.py
           tests/test_quantum.py tests/test_hardware_layer.py tests/test_compute_fabric.py
           tests/test_virtual_compute.py tests/test_dispatch.py tests/test_video_plan.py tests/test_slices.py tests/test_neural.py
+          tests/test_skeletons.py
 
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
@@ -103,7 +104,7 @@ jobs:
           tests/test_learner.py tests/test_owned.py tests/test_hub_desktop.py tests/test_blackhole_ext.py
           tests/test_labs.py tests/test_job_panel.py tests/test_agent_chat.py tests/test_skins.py::test_window_crash_recovery
           tests/test_webmind_learning.py tests/test_learning_transport.py tests/test_ui_window.py tests/test_winplace.py
-          tests/test_capabilities.py ../dev/test_local_monitor.py
+          tests/test_capabilities.py ../dev/test_local_monitor.py tests/test_skeletons.py
       - name: Save test report
         if: always()
         uses: actions/upload-artifact@v4

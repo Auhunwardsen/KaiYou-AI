@@ -209,6 +209,32 @@ def stage_dir(attempt_id):
     return os.path.join(root(), attempt_id, "suite", os.path.basename(APP_ROOT) or "kaiyou-app")
 
 
+def _link_or_copy(src, dst):
+    """Hard-link `src` to `dst` when the OS allows it; copy otherwise. The model edits few files, so most of a
+    testing copy can share bytes with the last attempt instead of being copied again."""
+    try:
+        os.link(src, dst)
+        return True
+    except OSError:
+        shutil.copy2(src, dst)
+        return False
+
+
+def _tree_copy(src, dst):
+    """Mirror `src` into `dst` with the same ignore rules as copytree, hard-linking where possible."""
+    os.makedirs(dst, exist_ok=True)
+    for r, dirs, files in os.walk(src):
+        skip = set(_ignore(r, dirs + files))
+        dirs[:] = [d for d in dirs if d not in skip]
+        rel = os.path.relpath(r, src)
+        target = dst if rel == "." else os.path.join(dst, rel)
+        os.makedirs(target, exist_ok=True)
+        for f in files:
+            if f in skip:
+                continue
+            _link_or_copy(os.path.join(r, f), os.path.join(target, f))
+
+
 def make_stage(attempt_id):
     stage = stage_dir(attempt_id)
     suite = os.path.dirname(stage)
@@ -217,11 +243,11 @@ def make_stage(attempt_id):
     for d in COPY_DIRS:
         src = os.path.join(APP_ROOT, d)
         if os.path.isdir(src):
-            shutil.copytree(src, os.path.join(stage, d), ignore=_ignore)
+            _tree_copy(src, os.path.join(stage, d))
     for d in SUITE_EXTRAS:  # read-only references some tests use (sample plugins, FL Companion)
         src = os.path.join(os.path.dirname(APP_ROOT), d)
         if os.path.isdir(src):
-            shutil.copytree(src, os.path.join(suite, d), ignore=_ignore)
+            _tree_copy(src, os.path.join(suite, d))
     return stage
 
 
@@ -458,6 +484,13 @@ def apply_edits(stage, edits):
     for rel, result in changed.items():
         path = os.path.join(stage, rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
+        # A hard-linked file shares its bytes with the real app; removing the link first makes the write a new
+        # file, so the main application is never touched before the owner approves.
+        try:
+            if os.path.exists(path):
+                os.unlink(path)
+        except OSError:
+            pass
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(result)
     return sorted(changed), problems

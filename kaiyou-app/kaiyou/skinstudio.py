@@ -822,6 +822,47 @@ class SkinStudio:
         controls = tk.Frame(body, bg=self.colors["BG"])
         controls.pack(fill="x")
         job = [None]
+        seeds_strip = tk.Frame(body, bg=self.colors["BG"])
+        seeds_strip.pack(fill="x", pady=(self.S(6), 0))
+        seed_thumbs = {}
+
+        def show_seed_previews(base_seed):
+            """Four random seeds rendered as thumbnails; click one to adopt it. Shows how the pattern seed changes
+            the look before adding anything to the project."""
+            for w in seeds_strip.winfo_children():
+                w.destroy()
+            seed_thumbs.clear()
+            tk.Label(seeds_strip, text="Random seeds (click to use):", bg=self.colors["BG"],
+                     fg=self.colors["MUTED"], font=self.F(8)).pack(anchor="w")
+            row_f = tk.Frame(seeds_strip, bg=self.colors["BG"])
+            row_f.pack(fill="x")
+            picks = [base_seed] + [random.randint(1, 99999) for _ in range(3)]
+            for sd in picks:
+                try:
+                    params = {k: state[k] for k in ("base", "accent", "roughness", "metal", "pearl",
+                                                     "pearl_scale", "flake", "scale")}
+                    mat = finish_library.generate_material(state["kind"], 64, seed=sd, **params)
+                    img = mat["color"].resize((84, 84))
+                    ph = ImageTk.PhotoImage(img)
+                    seed_thumbs[sd] = ph
+                    btn = tk.Button(row_f, image=ph, bg=self.colors["PANEL2"], bd=0, highlightthickness=1,
+                                    highlightbackground=self.colors["BORDER"], cursor="hand2",
+                                    command=lambda s=sd: adopt_seed(s))
+                    btn.pack(side="left", padx=(0, self.S(6)))
+                    tk.Label(row_f, text=str(sd), bg=self.colors["BG"], fg=self.colors["MUTED"],
+                             font=self.F(7)).pack(side="left", padx=(0, self.S(6)))
+                except Exception:
+                    continue
+
+        def adopt_seed(sd):
+            state["seed"] = int(sd)
+            try:
+                seed_var.set(int(sd))
+            except Exception:
+                pass
+            changed()
+
+        seed_var = None
 
         def refresh_preview():
             job[0] = None
@@ -883,14 +924,27 @@ class SkinStudio:
                        lambda v, key=key, res=res: (state.__setitem__(key, v if res < 1 else int(v)), changed()),
                        self.acc, self.k, self.colors["BG"], colors=self.colors).pack(side="left", fill="x", expand=True)
             r = row("Seed")
+            nonlocal seed_var
+            seed_var = tk.IntVar(g, value=int(state["seed"]))
             seed_lbl = tk.Label(r, text=str(state["seed"]), bg=self.colors["BG"], fg=self.colors["TEXT"], font=self.F(10), width=6, anchor="w")
             seed_lbl.pack(side="left")
 
-            def reseed():
-                state["seed"] = random.randint(1, 99999)
+            def set_seed(v):
+                state["seed"] = int(float(v))
                 seed_lbl.configure(text=str(state["seed"]))
                 changed()
+
+            Slider(r, 1, 99999, float(state["seed"]), 1,
+                   lambda v: (seed_var.set(int(v)), set_seed(v)),
+                   self.acc, self.k, self.colors["BG"], colors=self.colors).pack(side="left", fill="x", expand=True)
+
+            def reseed():
+                sd = random.randint(1, 99999)
+                seed_var.set(sd)
+                set_seed(sd)
+                show_seed_previews(sd)
             self._btn(r, "Randomize", reseed).pack(side="left")
+            show_seed_previews(int(state["seed"]))
 
         def apply():
             folder = self.folder or sk.project_dir(self.doc["name"])
@@ -1329,13 +1383,48 @@ class SkinStudio:
         if record and self.has3d:
             self.show_tab("3d")
 
+    def _obj_recent(self):
+        """Recently opened knife / glove OBJs for this profile (most recent first), so re-loading is one click."""
+        try:
+            recent = list(sk.load_settings().get("recent_objs", []))
+        except Exception:
+            recent = []
+        return [p for p in recent if isinstance(p, str)]
+
+    def _remember_obj(self, path):
+        try:
+            recent = [path] + [p for p in self._obj_recent() if p != path]
+            s = sk.load_settings()
+            s["recent_objs"] = recent[:8]
+            sk.save_settings(s)
+        except Exception:
+            pass
+
     def pick_obj(self):
-        p = filedialog.askopenfilename(parent=self.win.winfo_toplevel(), title="Weapon OBJ from Valve's workshop resources",
+        """Load a knife or glove OBJ (or a gun model): offers recent files first, then a file picker."""
+        recent = self._obj_recent()
+        if recent:
+            menu = tk.Menu(self.win, tearoff=False, bg=self.colors["PANEL2"], fg=self.colors["TEXT"])
+            for p in recent:
+                menu.add_command(label=os.path.basename(p), command=lambda path=p: self.load_obj(path))
+            menu.add_separator()
+            menu.add_command(label="Choose another OBJ…", command=self._pick_obj_file)
+            try:
+                menu.tk_popup(self.win.winfo_pointerx(), self.win.winfo_pointery())
+            finally:
+                menu.grab_release()
+        else:
+            self._pick_obj_file()
+
+    def _pick_obj_file(self):
+        p = filedialog.askopenfilename(parent=self.win.winfo_toplevel(),
+                                       title="Knife, glove or weapon OBJ (any Wavefront OBJ)",
                                        filetypes=[("Wavefront OBJ", "*.obj"), ("All files", "*.*")])
         if p:
             self.load_obj(p)
 
     def load_obj(self, path, record=True):
+        self._remember_obj(path)
         self._load_mesh(os.path.basename(path), lambda: sk.parse_obj(path), record, path=path)
 
     def choose_workshop_model(self, slug, record=True):
@@ -1380,13 +1469,19 @@ class SkinStudio:
             self._changed(render=False)
         self._sync_model_choice()
         n_uv = sum(1 for t in mesh["tris"] if t[3] >= 0)
-        self.mesh_lbl.configure(text=f"Weapon: {mesh['name']}\n{len(mesh['tris']):,} triangles, {n_uv:,} with UVs",
-                                fg=self.colors["TEXT"])
+        if mesh["tris"] and n_uv == 0:
+            self.mesh_lbl.configure(text=f"{mesh['name']}\n{len(mesh['tris']):,} triangles - NO UVs",
+                                    fg=self.colors["DANGER_FG"] if "DANGER_FG" in self.colors else self.colors["TEXT"])
+            self._status(f"{mesh['name']} has no UV coordinates, so the texture cannot show on it. "
+                         "Pick a mesh exported with UVs (the CS2 model files include them).")
+        else:
+            self.mesh_lbl.configure(text=f"Weapon: {mesh['name']}\n{len(mesh['tris']):,} triangles, {n_uv:,} with UVs",
+                                    fg=self.colors["TEXT"])
+            self._status(f"Loaded {mesh['name']}.")
         self._wire_cache = (None, None)
         self._full_wire = (None, None)
         self.schedule_render(0)
         self.request_3d(force=True)
-        self._status(f"Loaded {mesh['name']}.")
 
     # ------------------------------------------------------------ layer list
     def _refresh_list(self):

@@ -883,3 +883,50 @@ def test_render_3d_material_shading(tmp_path):
     assert (p0 != p1).any()  # pearlescent scale shifts hue with the view angle
     maps = skins.surface_maps(skins.new_doc("m", 1024), 32)
     assert maps.shape == (32, 32, 3) and float(maps[0, 0, 0]) == 128.0
+
+
+def test_prepare_mesh3d_builds_smooth_vertex_normals(tmp_path):
+    from kaiyou import skins
+    import pytest
+    if skins.np is None:
+        pytest.skip("numpy not installed")
+    m3 = skins.prepare_mesh3d(skins.parse_obj(write_obj(str(tmp_path))))
+    assert m3["vnormals"].shape == m3["V"].shape  # one smooth normal per vertex
+    lengths = skins.np.linalg.norm(m3["vnormals"], axis=1)
+    assert (lengths > 0.99).all() and (lengths < 1.01).all()
+
+
+def test_obj_import_remembers_recent_files_and_settings_keep_them(tmp_path, monkeypatch):
+    from kaiyou import skins, skinstudio
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    saved = {}
+    monkeypatch.setattr(skins, "load_settings", lambda: dict(saved, recent_objs=list(saved.get("recent_objs", []))))
+    monkeypatch.setattr(skins, "save_settings", lambda s: saved.update(s))
+    st = skins.clean_settings({"recent_objs": ["C:/a.obj", "C:/b.obj"]})
+    assert st["recent_objs"] == ["C:/a.obj", "C:/b.obj"]
+    saved["recent_objs"] = ["C:/a.obj", "C:/b.obj"]
+    # the studio helper is what the Import button uses; it should order newest first and avoid duplicates
+    obj = skinstudio.SkinStudio.__dict__["_obj_recent"]
+    remember = skinstudio.SkinStudio.__dict__["_remember_obj"]
+    class Dummy:
+        pass
+    d = Dummy()
+    d._obj_recent = lambda: obj(d)
+    d._remember_obj = lambda p: remember(d, p)
+    assert d._obj_recent() == ["C:/a.obj", "C:/b.obj"]
+    d._remember_obj("C:/b.obj")
+    assert d._obj_recent()[0] == "C:/b.obj" and d._obj_recent().count("C:/b.obj") == 1
+
+
+def test_mesh_without_uvs_is_flagged(tmp_path):
+    from kaiyou import skins
+    import pytest
+    if skins.np is None:
+        pytest.skip("numpy not installed")
+    no_uv = "o nuv\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+    p = tmp_path / "nouv.obj"
+    p.write_text(no_uv, encoding="utf-8")
+    mesh = skins.parse_obj(str(p))
+    assert all(t[3] < 0 for t in mesh["tris"])
+    m3 = skins.prepare_mesh3d(mesh)
+    assert m3["has_uv"].sum() == 0

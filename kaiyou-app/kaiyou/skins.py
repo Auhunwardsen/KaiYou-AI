@@ -1227,6 +1227,9 @@ def clean_settings(d):
     pat = d.get("name_pattern")
     if isinstance(pat, str) and pat.strip():
         out["name_pattern"] = normalize_pattern(pat)
+    recent = d.get("recent_objs")
+    if isinstance(recent, list):
+        out["recent_objs"] = [p for p in recent if isinstance(p, str) and p.strip()][:8]
     return out
 
 
@@ -1456,7 +1459,14 @@ def prepare_mesh3d(mesh):
     tv = T[:, 3:6].copy()
     has_uv = (tv >= 0).all(axis=1)
     tv[tv < 0] = 0
-    return {"V": V, "F": F, "TV": tv, "VT": VT, "has_uv": has_uv, "normals": normals}
+    # Smooth vertex normals: average the face normals at each shared vertex so curved surfaces shade smoothly.
+    vertex_normals = np.zeros_like(V)
+    np.add.at(vertex_normals, F[:, 0], normals)
+    np.add.at(vertex_normals, F[:, 1], normals)
+    np.add.at(vertex_normals, F[:, 2], normals)
+    vertex_normals /= np.maximum(1e-9, np.linalg.norm(vertex_normals, axis=1, keepdims=True))
+    return {"V": V, "F": F, "TV": tv, "VT": VT, "has_uv": has_uv, "normals": normals,
+            "vnormals": vertex_normals}
 
 
 def surface_maps(doc, size=256, folder=None, cache=None):
@@ -1618,11 +1628,21 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=N
     np.not_equal(sp[1:], sp[:-1], out=keep[1:])
     win = order[keep]
     face, pix, w0, w1, w2 = face[win], pix[win], w0[win], w1[win], w2[win]
-    # shading from the face normal (two-sided)
-    n = m3["normals"] @ R.T
+    # shading (two-sided): interpolate the per-vertex normals across each triangle when smooth normals exist, so
+    # curved surfaces shade smoothly instead of showing flat facets. Fall back to the face normal otherwise.
+    vn = m3.get("vnormals")
     light = np.array([0.35, 0.55, 0.76], dtype=np.float32)
-    ndl = np.abs(n @ light)
-    shade = (0.38 + 0.62 * ndl)[face][:, None]
+    if vn is not None:
+        vn_r = vn @ R.T
+        n3 = (w0[:, None] * vn_r[F[face, 0]] + w1[:, None] * vn_r[F[face, 1]] + w2[:, None] * vn_r[F[face, 2]])
+        n3 /= np.maximum(1e-9, np.linalg.norm(n3, axis=1, keepdims=True))
+        ndl = np.abs(n3 @ light)
+        n = n3
+        face_shade = ndl
+    else:
+        n = m3["normals"] @ R.T
+        face_shade = np.abs(n @ light)[face]
+    shade = (0.38 + 0.62 * face_shade)[:, None]
     if isinstance(tex, np.ndarray):
         tex_a = tex
         if tex_a.ndim != 3 or tex_a.shape[2] != 3:
@@ -1648,7 +1668,7 @@ def render_3d(m3, tex, yaw=0.6, pitch=0.3, w=400, h=300, bg=(20, 21, 25), maps=N
     mv = np.clip((((1.0 - v) % 1.0) * mh).astype(np.int64), 0, mh - 1)
     surf = maps[mv, mu] / 255.0
     rough, metal, pearl = surf[:, 0:1], surf[:, 1:2], surf[:, 2:3]
-    nf = n[face]
+    nf = n if vn is not None else n[face]
     nf = nf * np.sign(nf[:, 2:3] + 1e-9)  # two-sided: face the viewer
     ndv = np.clip(nf[:, 2:3], 0.0, 1.0)
     if pearl_scale:

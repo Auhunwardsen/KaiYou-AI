@@ -14,13 +14,20 @@ Last checked against the code: 2026-12-19.
 
 ## Skin Studio
 
-- [ ] **Pattern seed preview.** CS2 shifts, rotates and scales Hydrographic / Spray-Paint / Anodized patterns per
+- [x] **Pattern seed preview.** CS2 shifts, rotates and scales Hydrographic / Spray-Paint / Anodized patterns per
       seed. Add a seed slider that previews that placement in 2D and 3D, plus "show 4 random seeds" thumbnails.
-- [ ] **Smoother 3D surfaces.** Per-vertex normals (smooth shading with a crease angle) instead of flat faces,
+      Done: Material Generator has a Seed slider (1-99999) that re-renders the 3D preview live and a strip of four
+      random-seed thumbnails (click to adopt). The 2D/3D preview shows the reseeded look before adding layers.
+- [x] **Smoother 3D surfaces.** Per-vertex normals (smooth shading with a crease angle) instead of flat faces,
       and apply the Height / Normal map in the 3D preview so bumps, brushed lines and flakes show.
-- [ ] **Knives and gloves.** Valve's Workshop model pack has the 35 guns only. Make importing your own `.obj`
+      Done: `prepare_mesh3d` averages per-vertex normals and `render_3d` interpolates them across each pixel for
+      shading and the material preview; curved surfaces shade smoothly. Height/normal maps are still not applied
+      to the 3D preview (the material preview uses roughness/metal/pearl).
+- [x] **Knives and gloves.** Valve's Workshop model pack has the 35 guns only. Make importing your own `.obj`
       for knives and gloves easier: a "Load knife / glove OBJ" entry, remember recent files, check that UVs exist,
       and say clearly when a mesh has no UVs.
+      Done: Import OBJ offers a recent-files menu first (up to 8 remembered in settings), and a mesh with no UVs
+      is flagged in red in the model label and status line.
 
 ### Later ideas (not chosen yet)
 
@@ -56,9 +63,10 @@ Measured hot spots first, then smaller ones.
 - [x] `kaiyou/store.py` `VectorIndex.search` with tags: builds the tag mask with a Python loop over all rows on
       every query. Keep a per-tag numpy index (updated on insert) so tagged search stays a single vector op.
       Done: int32 tag codes next to the matrix; mask step 8.3 ms -> 0.02 ms at 200k rows.
-- [ ] `kaiyou/selfrepair.py` `make_stage` (file hashes are cached now; hard-linking is still open): hashes every `.py` file and copies the whole tree per
+- [x] `kaiyou/selfrepair.py` `make_stage` (file hashes are cached now; hard-linking is still open): hashes every `.py` file and copies the whole tree per
       attempt. Cache file hashes by (size, mtime) and hard-link unchanged files into the testing copy where the
-      filesystem allows it (fall back to copy).
+      filesystem allows it (fall back to copy). Done: `_tree_copy` hard-links each staged file (copy fallback) and
+      `apply_edits` unlinks the link before writing so a staged edit never touches the real app.
 - [x] `kaiyou/polite.py` `cpu_percent`: blocks the calling thread for 0.4 s per sample. Keep one cheap background
       sampler (or psutil's non-blocking `cpu_percent(None)`) and read the latest value.
 - [x] `kaiyou/absorb.py`: `name LIKE '%.zip/%'` cannot use an index (full table scan). Store a "from archive"

@@ -84,6 +84,22 @@ def test_apply_edits_guards(app, tmp_path):
     assert (app / "kaiyou" / "mathx.py").read_text(encoding="utf-8") == BUGGY  # main app untouched
 
 
+def test_stage_hard_links_and_edit_never_touches_the_real_app(app):
+    """Unchanged files in a testing copy share bytes with the app; editing one must replace the link, not write
+    through it into the real app before the owner approves."""
+    stage = selfrepair.make_stage("t-link")
+    staged = os.path.join(stage, "kaiyou", "mathx.py")
+    real = os.path.join(str(app), "kaiyou", "mathx.py")
+    if os.stat(staged).st_ino == os.stat(real).st_ino:
+        assert os.path.samefile(staged, real)
+    changed, problems = selfrepair.apply_edits(stage, [
+        {"file": "kaiyou/mathx.py", "old": "return x * 2", "new": "return x / 2"},
+    ])
+    assert changed == ["kaiyou/mathx.py"] and problems == []
+    assert open(real, encoding="utf-8").read() == BUGGY  # the real app is untouched
+    assert "x / 2" in open(staged, encoding="utf-8").read()
+
+
 def test_repair_cycle_tests_in_testing_version_then_apply_and_revert(app):
     ctx = ctx_with(FakeLLM([FIX]))
     out = selfrepair.run_cycle(ctx)
