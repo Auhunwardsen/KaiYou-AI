@@ -25,10 +25,17 @@ def clean(monkeypatch, tmp_path):
         owned.kill_tree(p)
 
 
+def ended(pid):
+    try:
+        return psutil.Process(pid).status() == psutil.STATUS_ZOMBIE
+    except psutil.NoSuchProcess:
+        return True
+
+
 def gone(pid):
     end = time.time() + 5
     while time.time() < end:
-        if not psutil.pid_exists(pid) or psutil.Process(pid).status() == psutil.STATUS_ZOMBIE:
+        if ended(pid):
             return True
         time.sleep(0.05)
     return False

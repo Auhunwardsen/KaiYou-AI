@@ -24,6 +24,11 @@ class FakeStore:
         self.values[key] = value
 
 
+class FakeSettings(dict):
+    def set(self, key, value):
+        self[key] = value
+
+
 class FakeVar:
     def __init__(self, master=None, value=False):
         self._value = value
@@ -62,7 +67,7 @@ def make_windows(store_values=None):
     root.after.return_value = "job-1"
     root.wm_frame.return_value = "0x1234"
     root.state.return_value = "normal"
-    hub = SimpleNamespace(win=root, svc=SimpleNamespace(store=store), board=MagicMock(), apps={},
+    hub = SimpleNamespace(win=root, svc=SimpleNamespace(store=store, cfg=FakeSettings()), board=MagicMock(), apps={},
                           navigate=Mock(), menu_error=None)
     menu = Mock()
     windows = desk.Windows(hub, menu)
@@ -75,10 +80,20 @@ def test_tray_is_off_by_default(window_hooks, tray_class):
     assert env.windows.icon is None
     tray_class.assert_not_called()
     assert "tray_enabled" not in env.store.values
-    env.menu.add_checkbutton.assert_called_once()
-    options = env.menu.add_checkbutton.call_args.kwargs
+    options = env.menu.add_checkbutton.call_args_list[0].kwargs
     assert options["label"] == "Tray icon and minimized reply alerts"
     assert options["variable"].get() is False
+
+
+def test_learning_after_closing_is_off_until_chosen(window_hooks, tray_class):
+    env = make_windows()
+    option = env.menu.add_checkbutton.call_args_list[1].kwargs
+    assert option["label"] == "Keep learning after closing (stays in the tray)"
+    assert option["variable"].get() is False and "learn_after_close" not in env.hub.svc.cfg
+    option["variable"].set(True)
+    option["command"]()
+    assert env.hub.svc.cfg["learn_after_close"] is True
+    tray_class.assert_not_called()  # the learner shows its own icon, only after the Hub closed
 
 
 def test_turning_the_tray_on_adds_one_icon_and_remembers_it(window_hooks, tray_class):
