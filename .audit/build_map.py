@@ -6,7 +6,7 @@ import re
 os.makedirs(".audit", exist_ok=True)
 skip = {
     ".git", "node_modules", "dist", "build", "target", "bin", "obj",
-    "__pycache__", ".venv", "venv", ".next", ".audit", ".vs", ".idea",
+    "__pycache__", ".venv", "venv", ".next", ".vs", ".idea",
     "vendor", "Pods", "out", "third_party", "archive", "test-runtime", "releases", "release-candidates"
 }
 exts = (
@@ -26,7 +26,7 @@ def sources():
     else:  # unpacked source handoff
         paths = unpacked()
     for path in paths:
-        if path.is_symlink() or not path.is_file():
+        if skip.intersection(path.parts[:-1]) or path.is_symlink() or not path.is_file():
             continue
         if path.suffix in exts or path.name in builds or path.as_posix().startswith(".github/workflows/"):
             yield path.as_posix()
@@ -34,7 +34,7 @@ def sources():
 
 def unpacked():
     for base, dirs, names in os.walk("."):
-        dirs[:] = [d for d in dirs if d not in skip - {".audit"}]
+        dirs[:] = [d for d in dirs if d not in skip]
         for name in names:
             yield Path(base) / name
 
