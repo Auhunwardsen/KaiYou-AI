@@ -34,3 +34,4 @@ Start here. Each question has one home; if two files disagree, the one listed fi
    agent does not have to re-derive it. Record the reason, not just the choice.
 6. The `T-##` ledger (`dev/task_ledger.json`) is the only place task state and evidence live; the docs above
    describe intent and behaviour, never the status of a task.
+| `reference/COMPUTE_QUALITY.md` | Speed and cost measurements that back the invented layer; how to re-run them |
