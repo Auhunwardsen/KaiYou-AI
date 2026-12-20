@@ -31,7 +31,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Studio tab (`/studio`) | Built | The hub's Studio page and the `/studio` command: the tools KaiYou can drive (probed, never assumed), the slices it has leased, the plans it has run and the recipes it keeps - all read from the shared store, nothing started from the page |
 | One resource policy (`/slices`, `slices.py`) | Built | One heavy job at a time, whoever asks: the fabric, the video plan and the governed plan all take the same slice before leasing, and a second request waits instead of failing. One place decides, so two parts cannot lease at once |
 | The neural system's shared memory (`agent_runtime/neural.py`) | Built | Every task that ends is written into the shared HexStore the rest of KaiYou reads, a task holds the one heavy slice while it works and gives it back, and a held slice makes the next task wait instead of fail |
-| Interface craft shared by every window (`skeletons.py`) | Partial | Skeleton loading bars, inline notice, toast, empty state, focus ring, hover state and reduced-motion check, all from theme colours; dashboard and chat adopt them |
+| Interface craft shared by every window (`skeletons.py`) | Partial | Skeleton loading bars, inline notice, toast, empty state, focus ring, hover state and reduced-motion check, all from theme colours; dashboard and chat adopt them (the chat list shows skeleton bars while its first load runs) |
 | Shared, verified, versioned knowledge file (`hexstore.py`) | Partial | One file per profile (`data/hexstore.khs`): records as bytes, every write a new revision with a checksum in its log, file locked so parallel agents can append, bounded by a size and record limit, corrupt or missing file reads as empty. `put/get/remove/search/stats/verify/log/export/restore`, `shared_store()`. Wired into the diagnostic bundle; not yet the agent runtime's memory (T-18) |
 | Permission tiers 0-3, one approval prompt per tier | Partial | Tiers derive from `effect` in the registry; `/approvals` records an owner's approval; the gate (`commands._tier_gate`) is wired but `GATED_TIERS` is empty, so no command asks yet (T-12) |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
@@ -76,8 +76,8 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Own lightweight Blender-like editor | Missing | Decide: simple viewer and editor, or Blender only |
 | Generation queue and panel, `/jobs` | Built | |
 | CS2 Skin Studio | Built | |
-| CS2 pattern seed preview | Partial | Reseeding exists; no slider, 3D placement or four thumbnails |
-| CS2 knives and gloves | Partial | Easier import, recent files, missing-UV message |
+| CS2 pattern seed preview | Built | Material Generator has a Seed slider that re-renders the 2D/3D preview and four random-seed thumbnails to adopt; smoother per-vertex normals shade the 3D preview |
+| CS2 knives and gloves | Built | Import OBJ offers a recent-files menu and flags a mesh with no UVs in the model label and status line |
 | FilmCraft and PhotoCraft patches | Partial | UI patches were never compiled |
 
 ## PC and tools

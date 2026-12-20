@@ -953,7 +953,9 @@ class KaiYouWindow:
 
         self.chat_panel = tk.Frame(sb, bg=PANEL)
         self.conv_list, cwrap = self._listbox(self.chat_panel)
+        self._conv_wrap = cwrap
         cwrap.pack(fill="both", expand=True, padx=(14, 8))
+        self._conv_skeleton = None  # one placeholder while the first list of chats is on its way
         self.conv_list.bind("<<ListboxSelect>>", self._conv_clicked)
         self.conv_list.bind("<Button-3>", self._conv_menu)
         self.conv_list.bind("<Delete>", lambda e: self._conv_delete(self._sel(self.conv_list)))
@@ -1879,9 +1881,27 @@ class KaiYouWindow:
             self.item_hint.configure(text=self._item_hint_text(kind))
             self.reload_items()
 
+    def _conv_loading_placeholder(self, on):
+        """Show the shared skeleton bars under the chat list while the first load is running; off removes it."""
+        if on and self._conv_skeleton is None:
+            try:
+                from kaiyou import skeletons
+                skel = skeletons.Skeleton(self._conv_wrap, self.colors, bg=PANEL)
+                skel.frame.pack(fill="x", side="bottom")
+                self._conv_skeleton = skel
+            except Exception:
+                self._conv_skeleton = None
+        elif not on and self._conv_skeleton is not None:
+            try:
+                self._conv_skeleton.stop()
+            except Exception:
+                pass
+            self._conv_skeleton = None
+
     def refresh_convs(self):
         if not self.convs and self.conv_list.size() == 0:
             self._list_note(self.conv_list, "Loading chats…")
+            self._conv_loading_placeholder(True)
         self.bg(self.svc.conversations, then=self._fill_convs,
                 err=lambda e: self._list_note(self.conv_list, "Couldn't load chats. Try again in a moment."))
 
@@ -1893,6 +1913,7 @@ class KaiYouWindow:
         lb.itemconfigure(0, fg=MUTED)
 
     def _fill_convs(self, convs):
+        self._conv_loading_placeholder(False)
         self.convs = list(convs or [])
         lb = self.conv_list
         lb.delete(0, "end")
