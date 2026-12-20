@@ -1072,6 +1072,62 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("plan", "/plan <title> | <tool>:<op> [out=path] ... | status [id] | pause|resume|stop <id>",
+         "Run heavy creative work step by step, only when the machine has room (governed plan)", "Create")
+def cmd_plan(args, ctx):
+    """A governed work plan: steps run one at a time, each only when RAM/CPU/owner allow it."""
+    from . import workplan as W
+    runner = W.shared(getattr(ctx, "brain", None))
+    text = (args or "").strip()
+    if not text or text.split()[0].lower() == "status":
+        parts = text.split()
+        if len(parts) > 1:
+            row = runner.status(parts[1])
+            yield W.describe_plan(runner._plans[parts[1]]) if row and parts[1] in runner._plans \
+                else f"No plan called {parts[1]}."
+            return
+        yield runner.describe()
+        return
+    action = text.split()[0].lower()
+    if action in ("pause", "resume", "stop"):
+        pid = text.split()[1] if len(text.split()) > 1 else ""
+        ok = getattr(runner, action)(pid)
+        yield (f"Plan {pid} {action}d." if ok else f"No plan {pid} that can be {action}d.")
+        return
+    # "title | tool:op out=path | tool:op ..."
+    title, _, rest = text.partition("|")
+    title = title.strip() or "plan"
+    steps = []
+    for chunk in rest.split("|") if rest else []:
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        words = chunk.split()
+        tool, _, op = words[0].partition(":")
+        if not op:
+            yield f"**/plan**: each step is `<tool>:<op>`, got {words[0]!r}."
+            return
+        extra, out = {}, ""
+        for word in words[1:]:
+            if "=" in word:
+                key, _, value = word.partition("=")
+                if key == "out":
+                    out = value
+                else:
+                    extra[key] = value
+        steps.append(W.Step(tool=tool, op=op, out=out, extra=extra))
+    if not steps:
+        yield "**/plan**: add steps, e.g. `/plan metal PBR | blender:make_material out=metal.blend`."
+        return
+    try:
+        plan = W.make_plan(title, steps)
+    except ValueError as exc:
+        yield f"**/plan**: {exc}"
+        return
+    runner.submit(plan)
+    yield f"Plan {plan.plan_id} queued ({len(plan.steps)} step(s)). `/plan status {plan.plan_id}` follows it."
+
+
 @command("workers", "/workers index|survey|gaps|digest [topic] | search <topic> | status [id] | cancel <id> | clear",
          "Run free local sub-agents that read, index and report into the shared store", "Tools")
 def cmd_workers(args, ctx):

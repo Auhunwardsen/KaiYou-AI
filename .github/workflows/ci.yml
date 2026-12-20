@@ -53,6 +53,7 @@ jobs:
           python -m pytest -q -p no:cacheprovider
           tests/test_approvals.py tests/test_hexstore.py tests/test_worldtree.py
           tests/test_diagnostics.py tests/test_workers.py tests/test_studio_bridge.py
+          tests/test_workplan.py
 
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}

@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 16,
+ "checkpoint": 17,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -188,6 +188,14 @@
    "owner": null,
    "objective": "Studio Bridge: detect and drive other creative software headless (Blender, Unreal, Godot, GIMP, FFmpeg) through named, tiered operations; record every run in the shared HexStore; tell the chat model what is installed.",
    "evidence": "kaiyou/studio_bridge.py (TOOLS, detect/detect_all, ops_for, preflight, run, recent_runs, shipped scripts for make_material/make_model/render), /studio command, manifest._studio_line, tests/test_studio_bridge.py. Next: Unreal ops beyond make_material, reference lookup (web) before a run, and a /studio plan step that turns 'make a PBR metal material' into operations."
+  },
+  {
+   "task_id": "T-24",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Governed work plans: heavy creative work as bounded steps that start only when the machine has room (RAM, CPU, battery, owner activity), with pause/resume/stop and a reason for every wait or failure.",
+   "evidence": "kaiyou/workplan.py (Governor, sample_machine, make_plan, PlanRunner, describe_plan), /plan command, tests/test_workplan.py; verified by hand: governor waits on RAM/CPU/busy/battery, a plan runs in order, a busy machine waits, a failed step fails the plan with its reason."
   }
  ],
  "roadmap": [
