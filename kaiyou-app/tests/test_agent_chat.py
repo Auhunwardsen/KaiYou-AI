@@ -29,6 +29,7 @@ def test_shared_results_and_restart(svc, monkeypatch):
     monkeypatch.setattr(svc.llm, "chat", reply)
     assert "Queued 3" in ask(svc, "/team run research,testing | check this")
     runtime = svc.team.runtime
+    assert svc.team.pool.model is svc.llm and svc.team.pool.slots == 1
     pid = runtime.latest_plan()
     assert runtime.wait(pid)
     assert prompts[-1].count("verified example") == 2

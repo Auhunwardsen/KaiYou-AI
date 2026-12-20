@@ -23,6 +23,8 @@ owner explicitly changes them.
 7. **Works for anyone.** Windows, macOS and Linux; AMD, Intel, NVIDIA, Apple or CPU only. Never assume one person,
    hobby or PC. Detect hardware, because parts get swapped.
 8. **Free and private.** Core features work offline with local models and no credits.
+9. **One reasoning model, many roles.** Chat and in-app agent roles share the one configured local model through the
+   shared pool. Roles do not start or select separate models. Media-generation backends are tools, not agent models.
 
 ## Running, closing and learning
 
