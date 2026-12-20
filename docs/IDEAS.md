@@ -177,6 +177,14 @@ This is the sense in which the layer "mimics real computing and does more with l
 it makes a result that already exists - or that follows from one that exists - cost nothing to obtain. The saving
 is real because most heavy work in practice is a repeat of something close to what was already done.
 
+### One entry point: `work(request)`
+
+The four layers below are only useful if nobody has to know they exist. `kaiyou/dispatch.py` is the single call
+that walks them, cheapest first: **virtual compute** (derived, then remembered) -> **compute fabric** (split into
+atoms, place each on the cheapest tier) -> **hardware layer** (a leased slice per atom) -> **remember what was
+computed**. It returns a `Chain`: what answered, what ran, what the machine did not spend. A request that cannot
+be answered and cannot be computed is refused, never invented.
+
 ### What would make it more universal (not committed)
 
 - One registry-driven **capability manifest** the chat model can read (built: `kaiyou/manifest.py`, `/manifest`).

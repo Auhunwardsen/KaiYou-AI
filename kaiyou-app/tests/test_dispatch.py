@@ -1,0 +1,78 @@
+"""The one entry point: derived or remembered first, otherwise atoms on leased slices, and a recorded chain."""
+import pytest
+
+from kaiyou import dispatch as D
+from kaiyou import hexstore
+from kaiyou import virtual_compute as V
+
+
+@pytest.fixture()
+def store(tmp_path):
+    return hexstore.HexStore(str(tmp_path / "k.hex"))
+
+
+class _Room:
+    ram_free_mb = 20000
+    busy = False
+    on_battery = False
+
+
+class _Tight:
+    ram_free_mb = 1024
+    busy = False
+    on_battery = False
+
+
+def test_a_learned_rule_answers_the_whole_call_with_no_run(store):
+    V.learn_rule("render", "height", ("width", 9 / 16), store=store)
+    calls = []
+    chain = D.work(V.Request("render", {"width": 1920}), run=lambda a: calls.append(a), store=store,
+                   sample=_Room())
+    assert chain.source == "derived" and chain.value == 1080
+    assert calls == []
+
+
+def test_an_unknown_request_is_computed_in_atoms_on_leased_slices(store):
+    ran = []
+    chain = D.work(V.Request("bake", {"samples": 64}), run=lambda a: ran.append(a.label) or True,
+                   atoms=4, store=store, sample=_Room())
+    assert chain.source == "computed" and len(ran) == 4
+    keys = [str(k) for k, _, _ in store.records_with_meta()]
+    assert sum("hw:route:" in k and "held" in k for k in keys) == 4
+    assert sum("hw:route:" in k and "released" in k for k in keys) == 4
+
+
+def test_the_same_request_twice_is_remembered_the_second_time(store):
+    ran = []
+    D.work(V.Request("bake", {"samples": 64}), run=lambda a: ran.append(a.label) or True, atoms=2,
+           store=store, sample=_Room())
+    assert len(ran) == 2
+    again = D.work(V.Request("bake", {"samples": 64}), run=lambda a: ran.append(a.label) or True, atoms=2,
+                   store=store, sample=_Room())
+    assert again.source == "memo" and len(ran) == 2
+
+
+def test_a_request_with_no_way_to_compute_it_is_refused(store):
+    chain = D.work(V.Request("unknown", {"x": 1}), run=None, store=store, sample=_Room())
+    assert chain.source == "refused" and chain.value is None
+
+
+def test_an_atom_no_tier_can_hold_refuses_the_call(store):
+    chain = D.work(V.Request("bake", {"samples": 1}), run=lambda a: True, atoms=1, store=store,
+                   sample=_Tight())
+    assert chain.source == "refused"
+    assert "refused" in " ".join(chain.steps).lower() or "RAM" in " ".join(chain.steps)
+
+
+def test_the_chain_is_recorded_and_can_be_read_back(store):
+    D.work(V.Request("render", {"width": 800}), run=lambda a: True, atoms=1, store=store, sample=_Room())
+    rows = D.recent(store=store)
+    assert rows and rows[0]["op"] == "render"
+
+
+def test_describe_names_the_source_and_the_last_step(store):
+    chain = D.work(V.Request("render", {"width": 800}), run=lambda a: True, atoms=1, store=store,
+                   sample=_Room())
+    text = D.describe(chain)
+    assert "computed" in text
+    assert "no chain" in D.describe(None)

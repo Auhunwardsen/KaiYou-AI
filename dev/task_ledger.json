@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 23,
+ "checkpoint": 24,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -252,6 +252,14 @@
    "owner": null,
    "objective": "Virtual compute: a surface that answers from what is derived or remembered before anything is computed, and refuses an unknown request instead of inventing it.",
    "evidence": "kaiyou/virtual_compute.py (Request, fingerprint, Derivation, derive, learn_rule, rules_for, VirtualMachine.ask/remember/recall/stats, Answer, describe), /virtual command, tests/test_virtual_compute.py. Verified: a learned rule answers width=1920 -> height=1080 with no run; the second identical ask is a memo hit; an unknown op with no way to compute is refused."
+  },
+  {
+   "task_id": "T-32",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "One entry point: work(request) asks virtual compute first, falls to the fabric on leased slices, remembers what it computed, and returns the chain.",
+   "evidence": "kaiyou/dispatch.py (Chain, work, describe, recent), /work command, tests/test_dispatch.py. Verified: a learned rule answered a whole call with no run; 4 atoms ran with 4 held and 4 released leases; the second identical request was a memo hit with no run; a request with no way to compute was refused; chains are recorded in the HexStore."
   }
  ],
  "roadmap": [

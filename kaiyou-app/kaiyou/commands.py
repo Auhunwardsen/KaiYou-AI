@@ -1072,6 +1072,47 @@ def cmd_studio(args, ctx):
     yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
 
 
+@command("work", "/work <op> [param=value ...] [atoms=<n>] | recent",
+         "One entry point: derived or remembered first, otherwise atoms on leased slices, with the chain recorded",
+         "Create")
+def cmd_work(args, ctx):
+    """One entry point for the whole stack: ask the virtual machine, fall to the fabric, record the chain."""
+    from . import dispatch as D, virtual_compute as V
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "recent"
+    if head == "recent":
+        rows = D.recent(store=getattr(ctx, "store", None), limit=5)
+        if not rows:
+            yield "**/work**: nothing has been asked yet."
+            return
+        for row in rows:
+            yield f"- {row.get('source')} · {row.get('op')}" + (f" · saved {row.get('saved')}s"
+                                                               if row.get("saved") else "")
+        return
+    op = words[0]
+    params = {}
+    atoms = 1
+    for token in words[1:]:
+        key, _, value = token.partition("=")
+        if not key:
+            continue
+        if key == "atoms":
+            try:
+                atoms = max(1, int(float(value)))
+            except Exception:
+                pass
+            continue
+        try:
+            params[key] = float(value)
+        except Exception:
+            params[key] = value
+    chain = D.work(V.Request(op, params), run=None, atoms=atoms, store=getattr(ctx, "store", None))
+    yield D.describe(chain)
+    if chain.value is not None:
+        yield f"value: {chain.value}"
+
+
 @command("virtual", "/virtual ask <op> [param=value ...] | rule <op> <param>=<source>*<factor> | stats",
          "Virtual compute: answer from what is derived or remembered before anything is computed",
          "Create")
