@@ -11,6 +11,8 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | One app for everything, with icons that open each tool | Built | |
 | Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
 | Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |
+| Web exploration: finds, reads and keeps web knowledge by itself (`/explore`) | Built | `explorer.py`: follows links from good pages, stricter relevance, refunds unused download allowance; runs on the idle cycle; budget shared with `bandwidth` |
+| Learn from video and audio as text (`/learn <file>`, yt-dlp + faster-whisper, both optional) | Built | `media_text.py` + `readers.py`; pinned av below 17, real sizes in the setup text; the model is offered, not installed without a yes |
 | Parser fuzz tests and golden visual parity tests | Built | `tests/test_parsers_fuzz.py` (ZIP, WAV, MP4, OBJ, glTF, JSON, store text; seeded, 61 cases) and PSNR/SSIM golden checks in `tests/test_export_presets.py`; run in CI's preflight job |
 | One-click diagnostic bundle (`/diagnostics`) | Built | One ZIP: hardware, settings, recent timings and errors, log tail. Secrets and personal paths are redacted; nothing is sent anywhere |
 | Embedding model versioning (`embedding_model_id` + size on every vector index) | Built | `store.embedding_identity` / `set_embedding_identity` / `embedding_is_current`; `brain.check_embed_model` clears and re-indexes when the model or its vector size changes. Background re-index is the existing wake path |

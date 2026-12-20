@@ -1,7 +1,7 @@
 {
   "project": "KaiYou Suite",
   "source_baseline": "1.5.1",
-  "checkpoint": 10,
+  "checkpoint": 11,
   "resume_task": "T-09",
   "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
   "tasks": [
@@ -80,10 +80,10 @@
     {
       "task_id": "T-10",
       "priority": "P1",
-      "status": "queued",
+      "status": "done",
       "owner": null,
       "objective": "Review and merge the finished work-links branch: web explorer, media-to-text and document readers.",
-      "evidence": "Trial merge of origin/work-links into development completed with no conflicts (13 files, +3064 lines: explorer.py, media_text.py, readers.py and tests, plus brain.py, commands.py, bandwidth.py, learner.py). Docs conflicts are expected in KAIYOU_SELF.md, AI.md, RULES.md, STRUCTURE.md, MODULE_REFERENCE.md, OPERATIONS.md; resolve in favour of development. Drop nova-ai/ from the merge (T-11). Full merge steps in dev/NEXT_SESSION.md."
+      "evidence": "Merged origin/work-links into development (merge commit 820bea9): explorer.py, media_text.py, readers.py and tests/test_explorer.py, test_media_text.py, test_readers.py. Kept development's docs and 1.6 code (approvals.py, diagnostics.py, T-13/T-14 store and learn work, the tier gate); resolved commands.py by hand (both the explorer module and approvals/diagnostics registered, explorer given its own context), removed an older duplicate _sync_right_panel_visibility that the merge duplicated, and initialised gui._narrow/_wbucket. No nova-ai/ files came across."
     },
     {
       "task_id": "T-11",
