@@ -29,7 +29,7 @@ log = logging.getLogger("kaiyou")
 START_TIME = time.time()
 
 BUILTIN_MODULES = ["kaiyou.pctools", "kaiyou.optimize", "kaiyou.journal", "kaiyou.safemode", "kaiyou.powertools", "kaiyou.music", "kaiyou.daily",
-                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun"]
+                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.explorer", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun"]
 RAW_FOLLOWUP = {"research", "web", "price", "learnweb"}  # modules that send a complete, source-grounded prompt
 ALWAYS_ON = {"kaiyou.optimize", "kaiyou.journal", "kaiyou.evolve"}  # safety + maintenance can't be switched off
 _DEFAULT_GROUPS = {"kaiyou.safemode": "Safety", "kaiyou.pctools": "PC", "kaiyou.optimize": "PC", "kaiyou.journal": "PC", "kaiyou.powertools": "Power tools",
@@ -327,6 +327,8 @@ def _run_builtin(mod, name, args, ctx):
     """Run a built-in module command: dict result (pctools contract) or a streaming iterator."""
     if name == "research" and mod.__name__ == "kaiyou.powertools":
         res = mod.run(name, args, store=ctx.store)
+    elif mod.__name__ == "kaiyou.explorer":
+        res = mod.run(name, args, svc=ctx)
     else:
         res = mod.run(name, args)
         if name == "learnweb" and args.strip() == "now" and mod.__name__ == "kaiyou.webmind":

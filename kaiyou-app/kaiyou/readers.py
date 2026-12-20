@@ -131,11 +131,6 @@ def _read_pdf(path):
 
 
 def _read_docx(path):
-    try:
-        import docx  # python-docx
-        return _join(p.text for p in docx.Document(path).paragraphs)
-    except ImportError:
-        pass
     z = _Zip(path)
     try:
         root = z.xml("word/document.xml")
@@ -202,7 +197,7 @@ def _odf_text(el, out):
         elif name == "line-break":
             out.append("\n")
         elif name == "s":
-            out.append(" " * int(node.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}c") or 1))
+            out.append(" " * min(100, int(node.get("{urn:oasis:names:tc:opendocument:xmlns:text:1.0}c") or 1)))
         else:
             if node.text:
                 out.append(node.text)

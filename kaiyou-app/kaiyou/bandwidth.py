@@ -147,9 +147,10 @@ def live_learner(hexbin, mem, urls, cfg, opener=None):
                 raise
             return Response(response)
 
+    from kaiyou import explorer
     caps = policy(cfg)
     learner = LiveLearner(mem, urls, mbps=caps["link"]*caps["effective"],
-                     daily_bytes=int(cfg.get("web_budget_mb_day") or 60)*1_000_000)
+                     daily_bytes=max(1, int(cfg.get("web_budget_mb_day") or 60)*1_000_000 - explorer.used_today()))
     transport = opener if opener is not None else _web_transport(hexbin, learner.opener)
     learner.opener = Meter()
     return learner

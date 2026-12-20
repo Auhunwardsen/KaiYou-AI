@@ -475,6 +475,7 @@ class Brain:
         msgs += hist
         msgs.append({"role": "user", "content": text})
         used = [m["id"] for m in ctx["memories"]]
+        self._last_context = (ctx["knowledge"], bool(ctx["memories"] or ctx["knowledge"] or ctx["examples"]))
         if sources is not None:
             sources.extend(self._file_sources(ctx["knowledge"]))
             if used:
@@ -488,6 +489,7 @@ class Brain:
         try:
             sources = []
             msgs, used = self.build_messages(conv_id, text, exclude_mid, sources=sources)
+            passages, known = self._last_context
             streamed = False
             try:
                 for piece in self._stream_answer(msgs, cancel):
@@ -514,6 +516,7 @@ class Brain:
                 self.store.touch_items(used)
                 if not streamed:
                     return
+            self._explorer("after_answer", text, passages, known)
             if conv_id and (cancel is None or not cancel.is_set()):
                 with self._act_lock:
                     self._answer_sources[conv_id] = tuple(sources)
@@ -522,6 +525,14 @@ class Brain:
                         self._answer_sources.popitem(last=False)
         finally:
             self._end()
+
+    def _explorer(self, event, *args):
+        """Tell the web explorer what an answer used or missed. Learning must never break the chat."""
+        try:
+            from . import explorer
+            getattr(explorer, event)(self, *args)
+        except Exception:
+            log.exception("explorer %s failed", event)
 
     def _stream_answer(self, msgs, cancel):
         """Plain streaming, or a bounded tool-calling loop when `agent_tools` is on."""
@@ -659,6 +670,10 @@ class Brain:
         question = self.store.prev_user_message(msg["conv_id"], message_id)
         if not question or question.startswith("/"):
             return
+        if rating < 0:
+            with self._act_lock:
+                sources = self._answer_sources.get(msg["conv_id"])
+            self._explorer("bad_answer", question, sources)
         meta = {"question": _clip(question, 1000), "answer": _clip(msg["content"], 2500), "message_id": message_id}
         if rating > 0:
             self.add_item("example", _clip(question, 300), meta=meta, embed_text=question, dedupe=False)
