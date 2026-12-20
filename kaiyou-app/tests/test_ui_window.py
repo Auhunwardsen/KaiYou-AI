@@ -34,14 +34,13 @@ def _pump(win, secs):
 
 
 def _skip_unless_tk():
-    try:
-        import tkinter  # noqa: F401
-    except ImportError:
-        import pytest
-        pytest.skip("tkinter not available in this Python")
     if not os.environ.get("DISPLAY") and sys.platform != "win32":
         import pytest
         pytest.skip("no display")
+    from tk_test import tk_available
+    if not tk_available():
+        import pytest
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
 
 
 def test_sidebar_splitter_saves_and_restores():

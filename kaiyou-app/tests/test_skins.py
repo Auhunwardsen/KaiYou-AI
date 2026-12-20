@@ -803,28 +803,34 @@ def run_recovery_window_test():
 
 
 def test_window_crash_recovery():
-    try:
-        import tkinter  # noqa: F401
-        from PIL import ImageTk  # noqa: F401
-    except ImportError:
-        import pytest
-        pytest.skip("tkinter / Pillow ImageTk not available in this Python")
     if not os.environ.get("DISPLAY") and sys.platform != "win32":
         import pytest
         pytest.skip("no display (run under xvfb-run)")
+    from tk_test import tk_available
+    if not tk_available():
+        import pytest
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
+    try:
+        from PIL import ImageTk  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("Pillow ImageTk not available in this Python")
     assert run_recovery_window_test()
 
 
 def test_window():
-    try:
-        import tkinter  # noqa: F401
-        from PIL import ImageTk  # noqa: F401
-    except ImportError:
-        import pytest
-        pytest.skip("tkinter / Pillow ImageTk not available in this Python")
     if not os.environ.get("DISPLAY") and sys.platform != "win32":
         import pytest
         pytest.skip("no display (run under xvfb-run)")
+    from tk_test import tk_available
+    if not tk_available():
+        import pytest
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
+    try:
+        from PIL import ImageTk  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("Pillow ImageTk not available in this Python")
     assert run_window_test(shots=False)
 
 

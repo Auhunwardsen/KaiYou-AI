@@ -190,14 +190,13 @@ def run_gui_test(shots=True):
 
 
 def test_gui():
-    try:
-        import tkinter  # noqa: F401
-    except ImportError:
-        import pytest
-        pytest.skip("tkinter not available in this Python")
     if not os.environ.get("DISPLAY") and sys.platform != "win32":
         import pytest
         pytest.skip("no display (run under xvfb-run)")
+    from tk_test import tk_available
+    if not tk_available():
+        import pytest
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
     assert run_gui_test(shots=False)
 
 
@@ -291,15 +290,18 @@ def run_editor_test():
 
 
 def test_editor_journal_timebase_and_drafts():
-    try:
-        import tkinter  # noqa: F401
-        import PIL  # noqa: F401
-    except ImportError:
-        import pytest
-        pytest.skip("tkinter / Pillow not available in this Python")
     if not os.environ.get("DISPLAY") and sys.platform != "win32":
         import pytest
         pytest.skip("no display (run under xvfb-run)")
+    from tk_test import tk_available
+    if not tk_available():
+        import pytest
+        pytest.skip("tkinter cannot start a window in this Python (missing Tk data files or no display)")
+    try:
+        import PIL  # noqa: F401
+    except ImportError:
+        import pytest
+        pytest.skip("Pillow not available in this Python")
     assert run_editor_test()
 
 

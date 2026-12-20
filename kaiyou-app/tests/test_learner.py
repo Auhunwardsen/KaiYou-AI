@@ -25,8 +25,8 @@ def home(tmp_path, monkeypatch):
 
 
 def test_blackhole_is_part_of_idle_learning(monkeypatch):
-    from kaiyou import study, web_index, webmind
-    for module, name in ((study, "refresh_watched"), (web_index, "refresh"), (webmind, "on_idle")):
+    from kaiyou import explorer, study, web_index, webmind
+    for module, name in ((study, "refresh_watched"), (web_index, "refresh"), (webmind, "on_idle"), (explorer, "on_idle")):
         monkeypatch.setattr(module, name, Mock())
     monkeypatch.setattr(absorb, "on_idle", Mock(return_value="Absorbed 1 new file(s)"))
     svc = SimpleNamespace(brain=Mock())

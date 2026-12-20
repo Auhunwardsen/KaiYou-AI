@@ -1,179 +1,396 @@
 {
-  "project": "KaiYou Suite",
-  "source_baseline": "1.5.1",
-  "checkpoint": 2,
-  "resume_task": "T-09",
-  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
-  "tasks": [
-    {
-      "task_id": "T-01",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Run the full regression baseline and record environment and results.",
-      "evidence": "Linux Python 3.12: 644 passed, 11 skipped in 92.21s; source manifest verified 296 files. See BASELINE.md."
-    },
-    {
-      "task_id": "T-02",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Map imports/dependencies across kaiyou-app and fl-companion, identify duplication, and reconcile the original TODO with the actual source.",
-      "evidence": "dev/MODULE_MAP.md, produced by dev/module_map.py (3 tests): 96 modules, no load-time import cycles, 8 exact function copies, open TODO items checked against the source."
-    },
-    {
-      "task_id": "T-03",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Maintain the versioned task ledger and create a durable source checkpoint with rollback provenance.",
-      "evidence": "The ledger, baseline report, and source provenance are tracked together as checkpoint 1 on the development branch."
-    },
-    {
-      "task_id": "T-04",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Design and implement the built-in agent supervisor, logical roles, and local model reuse.",
-      "evidence": "Service /team, bounded profile queue, foreground lease, registry check and dependency synthesis. test_agent_chat.py and test_agent_runtime_engine.py passed. Local qwen3.5:4b completed research, testing and synthesis on 17+25."
-    },
-    {
-      "task_id": "T-05",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Implement bounded delegation, task dependencies, budgets, cancellation, and loop prevention.",
-      "evidence": "Dependencies, bounded and inherited budgets, depth and task limits, cancel of child tasks, timeouts, repeat-call and ancestor loop detection, saved state. Built (mocked): tests/test_agent_runtime_engine.py, plus tests/test_agent_runtime_contracts.py."
-    },
-    {
-      "task_id": "T-06",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Create a validated capability registry and unified intent routing while preserving legacy commands.",
-      "evidence": "kaiyou/capabilities.py (validated registry) and kaiyou/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
-    },
-    {
-      "task_id": "T-07",
-      "priority": "P0",
-      "status": "done",
-      "owner": null,
-      "objective": "Define shared application infrastructure, project/asset formats, and event exchange.",
-      "evidence": "Shared contract definitions and asset exchange fixtures in kaiyou/shared_contracts.py. 25 checks in test_shared_contracts.py. Live app adoption remains under R-03."
-    },
-    {
-      "task_id": "T-08",
-      "priority": "P1",
-      "status": "done",
-      "owner": null,
-      "objective": "Add the native jobs panel for /jobs in Blueprint Phase A, including status, cancellation and failure recovery.",
-      "evidence": "Generation jobs in Hub View and Project progress. Native Windows tests exercised pause, resume, declined and confirmed cancellation and draft-only retry. 28 passing with tests/test_jobs.py and tests/test_job_panel.py."
-    },
-    {
-      "task_id": "T-09",
-      "priority": "P1",
-      "status": "in_progress",
-      "owner": null,
-      "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
-      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md."
-    }
-  ],
-  "roadmap": [
-    {
-      "id": "R-01",
-      "priority": "P0",
-      "status": "in_progress",
-      "objective": "Baseline and architecture"
-    },
-    {
-      "id": "R-02",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Unified interface"
-    },
-    {
-      "id": "R-03",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Shared application infrastructure"
-    },
-    {
-      "id": "R-04",
-      "priority": "P0",
-      "status": "in_progress",
-      "objective": "Built-in agent engine"
-    },
-    {
-      "id": "R-05",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Self-learning"
-    },
-    {
-      "id": "R-06",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Model evolution"
-    },
-    {
-      "id": "R-07",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Repair and reliability"
-    },
-    {
-      "id": "R-08",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Resource optimization"
-    },
-    {
-      "id": "R-09",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Game Studio foundation"
-    },
-    {
-      "id": "R-10",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Creative application integration"
-    },
-    {
-      "id": "R-11",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Gameplay engineering"
-    },
-    {
-      "id": "R-12",
-      "priority": "P2",
-      "status": "queued",
-      "objective": "Worlds and rendering"
-    },
-    {
-      "id": "R-13",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Performance laboratory"
-    },
-    {
-      "id": "R-14",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Deployment center"
-    },
-    {
-      "id": "R-15",
-      "priority": "P1",
-      "status": "queued",
-      "objective": "Knowledge compendium"
-    },
-    {
-      "id": "R-16",
-      "priority": "P0",
-      "status": "queued",
-      "objective": "Security and release"
-    }
-  ]
+ "project": "KaiYou Suite",
+ "source_baseline": "1.5.1",
+ "checkpoint": 28,
+ "resume_task": "T-09",
+ "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
+ "tasks": [
+  {
+   "task_id": "T-01",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Run the full regression baseline and record environment and results.",
+   "evidence": "Linux Python 3.12: 644 passed, 11 skipped in 92.21s; source manifest verified 296 files. See BASELINE.md."
+  },
+  {
+   "task_id": "T-02",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Map imports/dependencies across kaiyou-app and fl-companion, identify duplication, and reconcile the original TODO with the actual source.",
+   "evidence": "dev/MODULE_MAP.md, produced by dev/module_map.py (3 tests): 96 modules, no load-time import cycles, 8 exact function copies, open TODO items checked against the source."
+  },
+  {
+   "task_id": "T-03",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Maintain the versioned task ledger and create a durable source checkpoint with rollback provenance.",
+   "evidence": "The ledger, baseline report, and source provenance are tracked together as checkpoint 1 on the development branch."
+  },
+  {
+   "task_id": "T-04",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Design and implement the built-in agent supervisor, logical roles, and local model reuse.",
+   "evidence": "Service /team, bounded profile queue, foreground lease, registry check and dependency synthesis. test_agent_chat.py and test_agent_runtime_engine.py passed. Local qwen3.5:4b completed research, testing and synthesis on 17+25."
+  },
+  {
+   "task_id": "T-05",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Implement bounded delegation, task dependencies, budgets, cancellation, and loop prevention.",
+   "evidence": "Dependencies, bounded and inherited budgets, depth and task limits, cancel of child tasks, timeouts, repeat-call and ancestor loop detection, saved state. Built (mocked): tests/test_agent_runtime_engine.py, plus tests/test_agent_runtime_contracts.py."
+  },
+  {
+   "task_id": "T-06",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Create a validated capability registry and unified intent routing while preserving legacy commands.",
+   "evidence": "kaiyou/capabilities.py (validated registry) and kaiyou/intent.py (suggests, never runs); /help <words>, /ask, /status, /system; legacy commands kept. tests/test_capabilities.py. Full suite: 831 passed, 23 skipped."
+  },
+  {
+   "task_id": "T-07",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "Define shared application infrastructure, project/asset formats, and event exchange.",
+   "evidence": "Shared contract definitions and asset exchange fixtures in kaiyou/shared_contracts.py. 25 checks in test_shared_contracts.py. Live app adoption remains under R-03."
+  },
+  {
+   "task_id": "T-08",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Add the native jobs panel for /jobs in Blueprint Phase A, including status, cancellation and failure recovery.",
+   "evidence": "Generation jobs in Hub View and Project progress. Native Windows tests exercised pause, resume, declined and confirmed cancellation and draft-only retry. 28 passing with tests/test_jobs.py and tests/test_job_panel.py."
+  },
+  {
+   "task_id": "T-09",
+   "priority": "P1",
+   "status": "in_progress",
+   "owner": null,
+   "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
+   "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md. Verified against main: dev/task_ledger.json checkpoint 3, 2026-12-20."
+  },
+  {
+   "task_id": "T-10",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Review and merge the finished work-links branch: web explorer, media-to-text and document readers.",
+   "evidence": "Merged origin/work-links into development (merge commit 820bea9): explorer.py, media_text.py, readers.py and tests/test_explorer.py, test_media_text.py, test_readers.py. Kept development's docs and 1.6 code (approvals.py, diagnostics.py, T-13/T-14 store and learn work, the tier gate); resolved commands.py by hand (both the explorer module and approvals/diagnostics registered, explorer given its own context), removed an older duplicate _sync_right_panel_visibility that the merge duplicated, and initialised gui._narrow/_wbucket. No nova-ai/ files came across."
+  },
+  {
+   "task_id": "T-11",
+   "priority": "P1",
+   "status": "queued",
+   "owner": null,
+   "objective": "Review the saved work-* branches in docs/ROADMAP.md, keep what is better, delete the rest.",
+   "evidence": "After T-10: delete work-links, work-media, work-readers, work-ui-layout, work-single-model-clarity, restructure and work-menu. Keep work-fl, work-hub, work-system, work-tools as unreviewed snapshots. See dev/NEXT_SESSION.md."
+  },
+  {
+   "task_id": "T-12",
+   "priority": "P0",
+   "status": "in_progress",
+   "owner": null,
+   "objective": "Permission tiers 0-3: add a tier field to the capability registry and one approval prompt per tier, keeping the existing effect field.",
+   "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py (approve/revoke/approved/pending/listing/allow_once/clear_expired) and the /approvals command; commands.GATED_TIERS + commands._tier_gate wired into _dispatch, with Ctx.tier_gate=False for the CLI/tests. GATED_TIERS is empty on purpose: gating all tier-3 commands broke 8 existing tests (calc, plugin install, learn, export...), so the owner picks which commands ask first. Left: put names in GATED_TIERS, and a GUI prompt for the question."
+  },
+  {
+   "task_id": "T-13",
+   "priority": "P0",
+   "status": "done",
+   "owner": null,
+   "objective": "SQLite hygiene across every database: WAL mode, foreign_keys=ON, busy_timeout, versioned migrations with a pre-migration backup.",
+   "evidence": "store.py: WAL, busy_timeout=10000, foreign_keys=ON, synchronous=NORMAL, schema_version migrations with a pre-migration backup. learn.py: busy_timeout=10000, foreign_keys=ON, WAL, user_version migrations and a pre-migration backup (_backup_before_migration). Read-only one-off connections need none. tests/test_learn.py: 12 passed (2 new)."
+  },
+  {
+   "task_id": "T-14",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Embedding model versioning: record embedding_model_id and dimension on every vector index, and re-index in the background when it changes.",
+   "evidence": "store.Store.embedding_identity / set_embedding_identity / embedding_dim / embedding_is_current; brain.check_embed_model clears vectors when the model or its measured vector size changes and records the identity; add_item accepts pre-made float32 bytes. tests/test_store_hardening.py: 18 passed (3 new). Full suite 979 passed, 25 skipped (2026-12-20)."
+  },
+  {
+   "task_id": "T-15",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "One-click diagnostic bundle: hardware, recent timings and error traces with secrets and personal paths redacted, no cloud telemetry.",
+   "evidence": "kaiyou/diagnostics.py: /diagnostics [folder] writes exports/diagnostics/kaiyou-diagnostics-<stamp>.zip with report.json (app, hardware, settings, timings, errors), hardware.md and log.txt; redaction of secret-looking keys, home paths, URL credentials and 32+ char tokens; a failing source leaves an error section instead of stopping. tests/test_diagnostics.py: 7 passed."
+  },
+  {
+   "task_id": "T-16",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Parser fuzz tests (OBJ, glTF, ZIP, MP4, WAV) and SSIM/PSNR golden visual tests in CI.",
+   "evidence": "tests/test_parsers_fuzz.py: 61 cases (seeded) for ZIP, WAV, MP4 boxes, OBJ, glTF, JSON and store text; tests/test_export_presets.py: PSNR/SSIM golden checks (self-parity is perfect, a CRF 28 re-encode stays above 30 dB); .github/workflows/ci.yml preflight job runs both."
+  },
+  {
+   "task_id": "T-17",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Give the chat model a readable capability manifest (what KaiYou can do, and what each command is allowed to do).",
+   "evidence": "kaiyou/manifest.py: rows()/summary()/text()/run() and the /manifest command (tier 0, read-only, on agent_tools.READONLY_COMMANDS). text() is put in brain.system_prompt (max ~2600 chars, cached, switched by config capability_manifest). Lists tier 0/1 commands by default and the owner's current tier-3 approvals; built from capabilities.Registry so tiers come from effect only. Registered in commands.BUILTIN_MODULES with group Self."
+  },
+  {
+   "task_id": "T-18",
+   "priority": "P1",
+   "status": "queued",
+   "owner": null,
+   "objective": "One job queue for every long task (image/video/3D, self-repair, absorb, exports) with one priority order and one resource policy.",
+   "evidence": "Recorded in docs/IDEAS.md (universal application). Today: agent_runtime.AgentSupervisor (agents), jobs.py (generation), selfrepair threads, learner.idle_steps - each with its own gate."
+  },
+  {
+   "task_id": "T-19",
+   "priority": "P1",
+   "status": "queued",
+   "owner": null,
+   "objective": "Per-OS backends behind one interface for pctools/optimize/winplace/winstyle so a non-Windows host gets a clear 'not supported here' instead of a Windows-only path.",
+   "evidence": "Recorded in docs/IDEAS.md. Windows-specific modules are pctools.py, optimize.py, winplace.py, winstyle.py."
+  },
+  {
+   "task_id": "T-20",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "World Tree tab: a native, animated visual of KaiYou growing and adapting (branches from what it learned, built, fixed and reverted), driven by the same activity/learning events the dashboard reads, and adapting as the tree grows.",
+   "evidence": "kaiyou/worldtree.py (build/summarise/branch_summary/leaf_positions + WorldTreeView) and the World Tree tab in dashboard.py; tests/test_worldtree.py (data tests, view test skips without a display). verify.py 427 files."
+  },
+  {
+   "task_id": "T-21",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Free local sub-agents: a worker supervisor that reads what the app knows, writes notes into the shared HexStore under agent:<kind>:<topic>, and reports back; exposed as /workers.",
+   "evidence": "kaiyou/workers.py (WorkerSupervisor, KINDS index/survey/gaps/search/digest, MAX_WORKERS 4, MAX_NOTES 40, busy gate via polite.user_busy) and the /workers command in commands.py; verified by hand (index -> gaps 0 of N, survey counts, digest counts agent records)."
+  },
+  {
+   "task_id": "T-22",
+   "priority": "P1",
+   "status": "in_progress",
+   "owner": null,
+   "objective": "GUI craft pass: shared interface pieces (skeleton loading, inline notice, toast, empty state, focus ring, hover, reduced motion) built once and adopted across the app.",
+   "evidence": "kaiyou/skeletons.py written (pure helpers + Skeleton, Notice, Toast, EmptyState, focus_ring, hover); adoption in dashboard/chat next.",
+   "note": "skeletons.py built and adopted in dashboard.py only; the chat window and the other windows still to adopt."
+  },
+  {
+   "task_id": "T-23",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Studio Bridge: detect and drive other creative software headless (Blender, Unreal, Godot, GIMP, FFmpeg) through named, tiered operations; record every run in the shared HexStore; tell the chat model what is installed.",
+   "evidence": "kaiyou/studio_bridge.py (detect_all, run, run_script, generated scripts); /studio command; Studio tab in dashboard.py; tests/test_studio_bridge.py; commits 54cf68d, 73d6718."
+  },
+  {
+   "task_id": "T-24",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Governed work plans: heavy creative work as bounded steps that start only when the machine has room (RAM, CPU, battery, owner activity), with pause/resume/stop and a reason for every wait or failure.",
+   "evidence": "kaiyou/workplan.py (Governor, sample_machine, make_plan, PlanRunner, describe_plan), /plan command, tests/test_workplan.py; verified by hand: governor waits on RAM/CPU/busy/battery, a plan runs in order, a busy machine waits, a failed step fails the plan with its reason."
+  },
+  {
+   "task_id": "T-25",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "References: research before acting - look a technique up, keep the source and the facts in the shared HexStore, and let a governed plan quote them.",
+   "evidence": "kaiyou/references.py (lookup/facts/brief/remember_source/sources/describe), /ref command, workplan.PlanRunner.research on submit, studio_bridge.reference_for, tests/test_references.py; verified by hand: lookup stores ref:pbr-materials, second lookup makes no request, offline returns None, facts quote albedo/roughness."
+  },
+  {
+   "task_id": "T-26",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Recipes: a sequence that worked once is saved with its reference, found again by goal, adapted (only the named fields replaced), and replayed as a plan.",
+   "evidence": "kaiyou/recipes.py (key, learn_from, find, all_recipes, adapt, plan_from, forget, describe), /recipe command, workplan._advance saves a recipe on a finished plan, tests/test_recipes.py; verified by hand: plan done -> recipe saved, same recipe bumped to 2 uses, find by different wording, adapt replaced out/extra, unknown field refused, forget removed it."
+  },
+  {
+   "task_id": "T-27",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Quantum choice: a superposition of candidate values per step, amplitude from evidence and cost, interference that reinforces agreement and damps the loner, one seeded measurement; wired into workplan steps and /quantum.",
+   "evidence": "kaiyou/quantum.py (Candidate, Space.probabilities/interfere/measure/collapse, vary, choose, describe), /quantum command, workplan.Step.grid + PlanRunner._collapse, recipes keep the grid; tests/test_quantum.py. Verified by hand: 2-of-3 agreement gives the agreeing pair 0.3745 each and the loner 0.2511; a measured step recorded roughness=0.1."
+  },
+  {
+   "task_id": "T-28",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Docs that evolve with the code: the studio loop recorded as a concept, a standing rule that every change updates the docs that own it, and the layout table extended for the new modules.",
+   "evidence": "docs/IDEAS.md 'The studio loop' (six pieces, the loop in one line, what 'quantum' means and does not, what is still open); docs/RULES.md 'Docs must evolve with the code' (owner table); AGENTS.md same rule; docs/README.md pointers; docs/STRUCTURE.md 'Studio: other software' row; kaiyou-app/docs/KAIYOU_SELF.md 'How I do a big job now'. verify.py 440 files."
+  },
+  {
+   "task_id": "T-29",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Imaginary hardware layer: a described slice (Device), leased from the real machine only when the governor and vramwatch allow it, routed to the cheapest tier that can back it, and turned into real limits (threads, VRAM, timeout, environment).",
+   "evidence": "kaiyou/hardware_layer.py (Device, Lease, Router, lease, release, apply_limits, env_for, limits_for, probe, describe, recent_routes), /hw command, studio_bridge.run(device=...) applies the slice, workplan.Step.device leases before a step and releases after, tests/test_hardware_layer.py. Verified: slice the machine can back -> local-now; busy owner -> local-deferred; too large -> refused with the number; argv gains --threads 4 -noaudio."
+  },
+  {
+   "task_id": "T-30",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Compute fabric: the algorithm that splits a job into atoms, prices and remembers them, places each on the cheapest tier, and runs one leased slice per atom so the machine never holds the whole job.",
+   "evidence": "kaiyou/compute_fabric.py (Atom, split, price, remember_price, place, Fabric.plan/run/status/peak/total/describe), /fabric command, tests/test_compute_fabric.py. Verified: 32 atoms of a 320 s job give peak 2048 MB (not the sum), 8 atoms -> 8 held + 8 released leases in the store, a refused atom runs nothing, a second job skips done atoms."
+  },
+  {
+   "task_id": "T-31",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Virtual compute: a surface that answers from what is derived or remembered before anything is computed, and refuses an unknown request instead of inventing it.",
+   "evidence": "kaiyou/virtual_compute.py (Request, fingerprint, Derivation, derive, learn_rule, rules_for, VirtualMachine.ask/remember/recall/stats, Answer, describe), /virtual command, tests/test_virtual_compute.py. Verified: a learned rule answers width=1920 -> height=1080 with no run; the second identical ask is a memo hit; an unknown op with no way to compute is refused."
+  },
+  {
+   "task_id": "T-32",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "One entry point: work(request) asks virtual compute first, falls to the fabric on leased slices, remembers what it computed, and returns the chain.",
+   "evidence": "kaiyou/dispatch.py (Chain, work, describe, recent), /work command, tests/test_dispatch.py. Verified: a learned rule answered a whole call with no run; 4 atoms ran with 4 held and 4 released leases; the second identical request was a memo hit with no run; a request with no way to compute was refused; chains are recorded in the HexStore."
+  },
+  {
+   "task_id": "T-33",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "A video follows the same idea: one atom per frame, ask first, one leased slice per frame, resume at the first frame left.",
+   "evidence": "kaiyou/video_plan.py (Frame, VideoPlan.plan_video/cached/remember/resume_from/describe, render, describe_result), /videoplan command, tests/test_video_plan.py. Verified: a 24-frame clip rendered once and the same request was a memo hit with no render; a clip stopped at frame 2 resumed at 2; a machine with no room deferred the frames; 4 frames produced 4 held and 4 released leases."
+  },
+  {
+   "task_id": "T-34",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Wire the studio stack into the hub and the chat model, and write the white paper for the invention.",
+   "evidence": "dashboard Studio tab (tools, slices, plans, recipes) + /studio command in gui.LOCAL_COMMANDS and capabilities.WINDOW_COMMANDS; hub rail STUDIO group (studio, tree); agent_tools.SAFE_ACTIONS so the chat model may read but never run a multi-action studio command; videoplan resume action implemented; docs/reference/WHITE_PAPER_IMAGINARY_HARDWARE.md; docs/IDEAS.md 'The invented layer, in one place'; verify.py 451 files; 130 new-core tests pass; tests/test_hub_menu.py RAIL_KEYS updated."
+  },
+  {
+   "task_id": "T-18",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "One resource policy: one heavy job at a time, whoever asks.",
+   "evidence": "kaiyou/slices.py (Ticket, busy, acquire, release, wait_for, snapshot, describe, reset); wired into compute_fabric.Fabric.run, video_plan.render and workplan.PlanRunner._advance; /slices status; tests/test_slices.py; commit 80e10e7."
+  },
+  {
+   "task_id": "T-35",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Wire the neural system (agent runtime) to the shared memory and the one resource policy.",
+   "evidence": "kaiyou/agent_runtime/neural.py (remember_task, recall_task, recall_recent, context_refs, shared_memory); engine._finish_locked writes every finished task to the HexStore and releases the slice; _start_locked takes the slice; _loop waits while another holder has it; tests/test_neural.py (5 tests)."
+  }
+ ],
+ "roadmap": [
+  {
+   "id": "R-01",
+   "priority": "P0",
+   "status": "in_progress",
+   "objective": "Baseline and architecture"
+  },
+  {
+   "id": "R-02",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Unified interface"
+  },
+  {
+   "id": "R-03",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Shared application infrastructure"
+  },
+  {
+   "id": "R-04",
+   "priority": "P0",
+   "status": "in_progress",
+   "objective": "Built-in agent engine"
+  },
+  {
+   "id": "R-05",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Self-learning"
+  },
+  {
+   "id": "R-06",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Model evolution"
+  },
+  {
+   "id": "R-07",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Repair and reliability"
+  },
+  {
+   "id": "R-08",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Resource optimization"
+  },
+  {
+   "id": "R-09",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Game Studio foundation"
+  },
+  {
+   "id": "R-10",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Creative application integration"
+  },
+  {
+   "id": "R-11",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Gameplay engineering"
+  },
+  {
+   "id": "R-12",
+   "priority": "P2",
+   "status": "queued",
+   "objective": "Worlds and rendering"
+  },
+  {
+   "id": "R-13",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Performance laboratory"
+  },
+  {
+   "id": "R-14",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Deployment center"
+  },
+  {
+   "id": "R-15",
+   "priority": "P1",
+   "status": "queued",
+   "objective": "Knowledge compendium"
+  },
+  {
+   "id": "R-16",
+   "priority": "P0",
+   "status": "queued",
+   "objective": "Security and release"
+  }
+ ]
 }

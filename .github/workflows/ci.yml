@@ -29,7 +29,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install runtime dependencies
-        run: python -m pip install numpy Pillow psutil mido requests
+        run: python -m pip install pytest numpy Pillow psutil mido requests
       - name: Verify every file in the integrity manifest
         run: python verify.py
       - name: Check installation and command registry
@@ -44,6 +44,18 @@ jobs:
           PY
       - name: Check malformed command inputs without running actions
         run: python dev/check_command_inputs.py
+      - name: Parser fuzz and golden visual parity
+        working-directory: kaiyou-app
+        run: python -m pytest -q -p no:cacheprovider tests/test_parsers_fuzz.py tests/test_export_presets.py
+      - name: New-core unit checks (approvals, hexstore, world tree, diagnostics)
+        working-directory: kaiyou-app
+        run: >-
+          python -m pytest -q -p no:cacheprovider
+          tests/test_approvals.py tests/test_hexstore.py tests/test_worldtree.py
+          tests/test_diagnostics.py tests/test_workers.py tests/test_studio_bridge.py
+          tests/test_workplan.py tests/test_references.py tests/test_recipes.py
+          tests/test_quantum.py tests/test_hardware_layer.py tests/test_compute_fabric.py
+          tests/test_virtual_compute.py tests/test_dispatch.py tests/test_video_plan.py tests/test_slices.py tests/test_neural.py
 
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}

@@ -199,8 +199,8 @@ class Config:
                 value = max(1024, min(value, 131072))
             if key == "ollama_url":
                 value = value.rstrip("/")
-            if want is str and key not in ("personality", "plugin_index_url") and not value:
-                continue  # never blank out a model name / url
+            if want is str and key not in ("personality", "plugin_index_url", "user_name", "user_interests", "tone") and not value:
+                continue  # never blank out a model name / url (the user's own profile may be cleared)
             self._data[key] = value
 
     def update(self, partial: dict) -> dict:

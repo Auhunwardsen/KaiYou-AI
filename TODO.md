@@ -97,3 +97,10 @@ Rules, current status and build order: `docs/reference/UI_RULES.md`.
 - [ ] Watch a live self-build with the real model that needs a retry (only tested with simulated replies).
 - [ ] Test the create/videogen GPU speedups against real torch workloads.
 - [ ] Decide whether the portable download should offer ffmpeg (large) as an optional add-on.
+
+## Known limits
+
+- `explorer.py` judges relevance by words when no model runs. A page that uses all words of a question close together
+  about something else can still pass; with a model running, the model checks every page.
+- `video_plan.render` has no caller in the app: `/videoplan` only plans. Connect it to `videogen` before claiming more.
+- T-11: `nova-ai/` is only the old menu module and its test; the app does not use it.

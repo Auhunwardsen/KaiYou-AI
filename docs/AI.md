@@ -1,7 +1,8 @@
 # AI structure
 
-KaiYou is one AI. The roles, learners and tools below are parts of it, not separate assistants, and they share one
-local model.
+KaiYou is one AI. The roles, learners and tools below are parts of it, not separate assistants. Chat and every runtime
+agent role use the same configured local reasoning model through one shared pool; roles never launch or select
+separate models. Image, video and other specialist generation backends are feature tools, not worker agents.
 
 ```mermaid
 flowchart TD
@@ -103,17 +104,18 @@ Learning adds reference material and preferences. It does not retrain the model,
 5. **Measured quality.** `dev/answer_eval.py` has six cases. It needs more before it can gate a release.
 6. **Roles that plan.** The user picks roles now. Automatic planning waits until reviews prove useful.
 
-## Agents that build KaiYou
+## Development workflow roles
 
-These are development helpers, separate from the AI inside the app.
+These roles describe the external development process, not models or processes KaiYou launches. They do not change
+the single-model rule for the app's runtime.
 
 | Who | Does | Does not |
 | --- | --- | --- |
-| Lead (a strong model) | Plans, reviews every diff, runs the full tests, merges, pushes | Hand over design decisions |
-| Helpers (at most 5, small models) | One clear task each, own `work-*` branch and folder, own tests; push after every step | Merge into `development` or touch another helper's files |
-| Local open-source team | Small overnight tasks on `local-model` | Large or design work; anything unreviewed |
+| Lead | Plans, reviews diffs, runs tests, integrates and approves releases | Hand over owner decisions |
+| Optional helpers | One bounded task each, own branch and tests, report evidence | Merge to a release branch or overlap another helper's files |
 
-A task for a helper states the goal, the files it may change, the check that proves it and what to report. Details:
+A task for a helper states the goal, the files it may change, the check that proves it and what to report. Development
+helpers are not bundled with or started by KaiYou. Details:
 [runtime agents](../kaiyou-app/docs/AGENT_RUNTIME.md), [self-repair](reference/SELF_REPAIR.md),
 [model setup](reference/LOCAL_AGENT.md), [storage](reference/LEARNING_STORAGE.md),
 [local team](../dev/LOCAL_MODELS.md).

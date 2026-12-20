@@ -111,3 +111,23 @@ def test_damaged_learning_database_is_kept_and_replaced(tmp_path):
     learn.note("export", "start", True, preset="B")
     assert [e["preset"] for e in learn.events()] == ["B"]
     assert list((tmp_path / "data").glob("learn.sqlite.corrupt-*"))
+
+
+def test_learning_database_has_wal_and_a_timeout(tmp_path):
+    learn.note("export", "start", True, preset="A")
+    db = learn._db()
+    assert db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert db.execute("PRAGMA busy_timeout").fetchone()[0] >= 1000
+    assert db.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+
+
+def test_an_old_learning_database_is_backed_up_before_it_is_upgraded(tmp_path):
+    data = tmp_path / "data"
+    data.mkdir(parents=True, exist_ok=True)
+    path = data / "learn.sqlite"
+    with closing(sqlite3.connect(path)) as db:          # a database from before the schema existed
+        db.execute("CREATE TABLE old_stuff(x)")
+        db.commit()
+    learn.note("export", "start", True, preset="A")
+    assert list(data.glob("learn.sqlite.pre-migration-v1.bak"))
+    assert [e["preset"] for e in learn.events()] == ["A"]

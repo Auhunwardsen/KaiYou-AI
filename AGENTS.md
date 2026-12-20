@@ -3,6 +3,25 @@
 KaiYou is a native desktop app (Python, tkinter) with a local, self-learning AI that talks to Ollama. This file is
 read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details are linked.
 
+## CI must stay in step (a requirement, not a nicety)
+
+Every change that adds a module, a test or a folder updates `.github/workflows/ci.yml` in the same commit:
+
+- a new test file in `kaiyou-app/tests/` (or `dev/`, `project-board/`) is run by a workflow step — either named
+  in the pytest list or covered by a step that runs the whole folder;
+- the preflight job always keeps `python verify.py` and `python dev/check_command_inputs.py`;
+- before committing, read the workflow and ask: *does CI still run everything I just added or changed?*
+  If not, add the step (the `New-core unit checks` step is the model for a small named list).
+
+CI is adaptive: it is edited with the code, never left behind. A commit that adds tests without touching the
+workflow is not finished.
+
+## Standing orders (always, on every change)
+
+Architecture, stability, optimization, universal, self-efficient. Read them in full in `docs/RULES.md` ("Standing
+orders"): put code in the layer that owns the job, never break what works, make each touched thing cheaper, assume
+no one's PC, and let KaiYou do its own housekeeping instead of handing work to the owner.
+
 ## Rules that always apply
 
 1. No web GUIs. Native tkinter only. No emojis anywhere.
@@ -13,13 +32,40 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
    Quarantine, do not delete.
 6. Smallest correct change. Keep existing behaviour and public names. Standard library first; no new dependencies.
 7. Speed work needs a before and after measurement. Same output alone does not prove it got faster.
-8. Local coding models are development helpers only and never run with KaiYou.
+8. KaiYou's chat and runtime-agent roles share the one configured local reasoning model through the shared pool.
+   Never start or assign a separate model per role. Media-generation backends are feature tools, not agent models.
+   Development assistants are external tools and are never launched by KaiYou.
 9. Say what was tested and what was not. Never claim a check that did not run.
 10. No tokens, passwords, emails or personal paths in the repo.
 11. Skin Studio is strictly for CS2. Do not make it work for other games or general 3D work; a universal tool is a
     separate idea for later (see `TODO.md`).
 12. Project rules guide current work but can evolve when the owner directs a change. Update the relevant rule
     deliberately; do not silently bypass it or weaken safety, privacy or reversibility.
+
+## Read this before changing anything
+
+The idea, the decisions and the layering are in `docs/IDEAS.md` ("The universal application idea"). It is the
+reference for what KaiYou is for: one native app that drives the whole machine (hardware, OS, files, media, apps)
+on any PC. If a change does not fit a layer in that table, it is the wrong place for it.
+
+The record of what was decided and why, kept so every agent reads the same page:
+
+| What | Where |
+| --- | --- |
+| Rules that never bend, and why | `docs/RULES.md` |
+| What KaiYou is made of, and where new code goes | `docs/STRUCTURE.md` |
+| How the AI, its learning and its agents fit together | `docs/AI.md` |
+| Concepts, decisions and the universal-application idea | `docs/IDEAS.md` |
+| What was asked for, and is it done (with the check) | `docs/FEATURES.md` |
+| Order of work | `docs/ROADMAP.md` |
+| Task state and evidence (the `T-##` ledger) | `dev/task_ledger.json` |
+| What the v5 research says, and what is real in it | `docs/reference/MASTER_PLAN_V5_NOTES.md` |
+| Start of a session: folders, branches, what is next | `dev/NEXT_SESSION.md` |
+| Small open items | `TODO.md` |
+
+When you decide something that a later agent would otherwise have to re-derive — a rule, a refusal, a split
+between layers, a reason a branch was dropped — write it in the file above that owns it, in the same commit as the
+code. Do not start a new status file: extend one of these.
 
 ## Where things are
 
@@ -64,7 +110,18 @@ For every AI model, helper and person. Work that is not on GitHub does not count
 Use the repo's configured no-reply identity. Run `python dev/update_manifest.py` before a commit that goes to
 `development`; `python verify.py` must pass.
 
+## Docs must evolve with the code
+
+A change is not finished until the docs that own it are updated in the same commit (the full table is in
+[docs/RULES.md](docs/RULES.md)): `docs/FEATURES.md` and `kaiyou-app/docs/KAIYOU_SELF.md` for a feature,
+`docs/IDEAS.md` for a concept, decision or refusal, `docs/RULES.md` + this file for a rule, `dev/task_ledger.json`
+for task state and evidence, `docs/STRUCTURE.md` for the layout, `.github/workflows/ci.yml` for a test or module.
+Replace wording that changed rather than leaving two versions to argue; move dropped ideas to "Declined" or
+"Parked" with the reason. Regenerate the manifest and run `python verify.py` before the commit.
+
 ## Handoff between AIs
+
+Start of a session: read [dev/NEXT_SESSION.md](dev/NEXT_SESSION.md) — where the folders and branches are, what is done, and the one merge that matters (`work-links`).
 
 Any AI can run out of tokens without warning, so keep this in sync. On the owner's PC:
 

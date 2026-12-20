@@ -12,11 +12,12 @@ import subprocess
 import sys
 import threading
 import time
+import json
 import tkinter as tk
 from collections import Counter
 from tkinter import filedialog, font, ttk
 
-from kaiyou import absorb, polite, webmind
+from kaiyou import absorb, polite, skeletons, webmind
 from kaiyou import config, center, learn, theme, winplace, winstyle
 
 DURATIONS = [("15 min", 15), ("30 min", 30), ("1 hour", 60), ("2 hours", 120), ("4 hours", 240), ("8 hours", 480)]
@@ -171,6 +172,14 @@ class LearningDashboard:
         button.bind("<Return>", lambda event: (event.widget.invoke(), "break")[1])
         return button
 
+    def _toast(self, text, kind="info"):
+        """A short message that removes itself; never raises (a toast must not break a screen)."""
+        try:
+            self._last_toast = skeletons.Toast(self.win, self.colors, self.font_family, text, kind)
+        except Exception:
+            self._last_toast = None
+        return self._last_toast
+
     def _table(self, parent, cols, height=4):
         table = ttk.Treeview(parent, style="Dash.Treeview", columns=[c[0] for c in cols],
                              show="headings", height=height, selectmode="browse")
@@ -207,15 +216,26 @@ class LearningDashboard:
         self.heading.pack(side="left")
         self.summary = self._label(head, "Checking status...", 10, self.colors["MUTED"], True)
         self.summary.pack(side="right")
+        # a soft placeholder under the heading while the first data is on its way, so the window never
+        # looks empty for the second it takes to read the status
+        self.skeleton = None
+        try:
+            self.skeleton = skeletons.Skeleton(self.center, self.colors,
+                                               rows=((0.30, 14), (0.92, 10), (0.78, 10)))
+            self.skeleton.frame.pack(fill="x", pady=(0, 12))
+        except Exception:
+            self.skeleton = None
         nav = self.nav = tk.Frame(outer, bg=self.colors["BG"])
         nav.pack(fill="x", pady=(14, 0))
         self.tabs = ttk.Notebook(outer, style="Dash.TNotebook")
         self.tabs.pack(fill="both", expand=True, pady=(14, 0))
         self.center, library, self.controls, history = [tk.Frame(self.tabs, bg=self.colors["BG"]) for _ in range(4)]
         self.history = history
+        self.tree_page = tk.Frame(self.tabs, bg=self.colors["BG"])
+        self.studio_page = tk.Frame(self.tabs, bg=self.colors["BG"])
         self._nav = {}
         for page, title in ((self.center, "Overview"), (library, "Knowledge"), (self.controls, "Learning controls"),
-                            (history, "Activity")):
+                            (history, "Activity"), (self.studio_page, "Studio"), (self.tree_page, "World Tree")):
             self.tabs.add(page)
             block = tk.Frame(nav, bg=self.colors["BG"])
             block.pack(side="left", padx=(0, 20))
@@ -230,7 +250,13 @@ class LearningDashboard:
                 active = name == self.tabs.select()
                 button.configure(fg=self.colors["ACCENT"] if active else self.colors["MUTED"])
                 line.configure(bg=self.colors["ACCENT"] if active else self.colors["BG"])
+            self._tree_visible()
+            if str(self.studio_page) == self.tabs.select():
+                self.refresh_studio()
         self.tabs.bind("<<NotebookTabChanged>>", select)
+        self.tree_view = None
+        self._build_tree()
+        self._build_studio()
         select()
         stats = self.stats = tk.Frame(self.center, bg=self.colors["BG"])
         stats.pack(fill="x", pady=(0, 14))
@@ -581,6 +607,7 @@ class LearningDashboard:
                         self.last_render = time.time()
                     except Exception as exc:
                         self.summary.configure(text=f"Refresh failed ({type(exc).__name__}). Retrying...", fg=self.colors["BAD"])
+                        self._toast(f"Refresh failed ({type(exc).__name__}). Retrying...", "bad")
                         import logging
                         logging.getLogger("kaiyou").exception("Dashboard refresh failed")
                 elif msg[0] == "markdown":
@@ -617,7 +644,179 @@ class LearningDashboard:
             self.refresh(heavy=self._tick % (max(10000, self.refresh_ms * 2) // 250) == 0)
         self.win.after(250, self._poll)
 
+    # ------------------------------------------------------------ World Tree tab
+    def _build_tree(self):
+        """One canvas that grows with what KaiYou learned and changed; animated only while its tab is shown."""
+        from kaiyou import worldtree
+        page = self.tree_page
+        head = tk.Frame(page, bg=self.colors["BG"])
+        head.pack(fill="x", pady=(0, 10))
+        self._label(head, "World Tree", 13, self.colors["TEXT"], True).pack(side="left")
+        self.tree_caption = self._label(
+            head, "Every leaf is something KaiYou learned, built, fixed or reverted. The tree grows as it works.",
+            10, self.colors["MUTED"])
+        self.tree_caption.pack(side="left", padx=(12, 0))
+        self.tree_legend = self._label(head, "", 10, self.colors["MUTED"])
+        self.tree_legend.pack(side="right")
+        try:
+            self.tree_view = worldtree.WorldTreeView(page, self.colors, self.font_family,
+                                                     width=self.px(900), height=self.px(520))
+        except Exception as exc:      # a canvas problem must never break the dashboard
+            self.tree_view = None
+            self._label(page, f"The World Tree could not be drawn here ({type(exc).__name__}).", 10,
+                        self.colors["BAD"]).pack(anchor="w")
+            return
+        self.tree_view.canvas.configure(bg=self.colors["PANEL"])
+        self.tree_legend.configure(text="Green: grew itself  ·  Blue: learned  ·  Accent: built  ·  Red: reverted")
+        self.tree_view.start()
+
+    # ------------------------------------------------------------ Studio tab
+    def _build_studio(self):
+        """One page for the whole job stack: the tools that are here, the slices leased, the plans and recipes.
+
+        Everything on this page is a *reading* of the shared store and the tool probe: it never starts a job, and a
+        missing piece shows an empty state instead of an error.
+        """
+        page = self.studio_page
+        head = tk.Frame(page, bg=self.colors["BG"])
+        head.pack(fill="x", pady=(0, 10))
+        self._label(head, "Studio", 13, self.colors["TEXT"], True).pack(side="left")
+        self.studio_caption = self._label(
+            head, "Other software KaiYou can drive, the slices it has leased, the plans it is running, and what "
+                  "it has learned to do again.", 10, self.colors["MUTED"])
+        self.studio_caption.pack(side="left", padx=(12, 0))
+        self._btn(head, "Refresh", self.refresh_studio, True).pack(side="right")
+
+        row = tk.Frame(page, bg=self.colors["BG"])
+        row.pack(fill="both", expand=True)
+
+        tools_card, tools_body = self._card(row, "Tools (headless)")
+        tools_card.pack(side="left", fill="both", expand=True, padx=(0, 10))
+        self.studio_tools = self._table(tools_body, [("tool", "Tool", 110), ("state", "Found", 60),
+                                                     ("where", "Where", 230)], 6)
+        self.studio_tools.tag_configure("found", foreground=self.colors["GOOD"])
+        self.studio_tools.tag_configure("missing", foreground=self.colors["MUTED"])
+        self.studio_tools_message = self._label(tools_body, "Checking tools...", 10, self.colors["MUTED"])
+        self.studio_tools_message.pack(fill="x", pady=(8, 0))
+
+        right = tk.Frame(row, bg=self.colors["BG"])
+        right.pack(side="left", fill="both", expand=True)
+
+        leases_card, leases_body = self._card(right, "Slices and plans")
+        leases_card.pack(fill="both", expand=True, pady=(0, 10))
+        self.studio_leases = self._table(leases_body, [("state", "State", 90), ("what", "What", 210),
+                                                       ("when", "When", 90)], 5)
+        for state, colour in (("held", self.colors["ACCENT"]), ("released", self.colors["MUTED"]),
+                              ("refused", self.colors["BAD"]), ("deferred", self.colors["MUTED"]),
+                              ("running", self.colors["ACCENT"]), ("done", self.colors["GOOD"]),
+                              ("failed", self.colors["BAD"]), ("queued", self.colors["MUTED"])):
+            self.studio_leases.tag_configure(state, foreground=colour)
+        self.studio_leases_message = self._label(leases_body, "Nothing leased or planned yet.", 10,
+                                                 self.colors["MUTED"])
+        self.studio_leases_message.pack(fill="x", pady=(8, 0))
+
+        recipes_card, recipes_body = self._card(right, "Recipes and remembered answers")
+        recipes_card.pack(fill="both", expand=True)
+        self.studio_recipes = self._table(recipes_body, [("what", "Recipe or answer", 220), ("uses", "Used", 70),
+                                                         ("when", "Steps", 70)], 4)
+        self.studio_recipes_message = self._label(recipes_body, "No recipes yet.", 10, self.colors["MUTED"])
+        self.studio_recipes_message.pack(fill="x", pady=(8, 0))
+
+    def refresh_studio(self):
+        """Read the tool probe and the shared store into the Studio tables. Never raises, never starts anything."""
+        try:
+            self._fill_studio()
+        except Exception as exc:      # a store that cannot be read shows a message, not a broken tab
+            try:
+                self.studio_tools_message.configure(text=f"Studio could not be read ({type(exc).__name__}).")
+            except Exception:
+                pass
+
+    def _fill_studio(self):
+        from kaiyou import hexstore, studio_bridge, hardware_layer, recipes
+
+        store = hexstore.shared_store()
+
+        # --- tools: probed, never assumed
+        infos = studio_bridge.detect_all()
+        table = self.studio_tools
+        table.delete(*table.get_children())
+        found = 0
+        for info in infos:
+            found += 1 if info.found else 0
+            table.insert("", "end", values=(info.title, "yes" if info.found else "no",
+                                            info.path or f"{len(info.looked_in)} place(s) looked in"),
+                         tags=("found" if info.found else "missing",))
+        self.studio_tools_message.configure(
+            text=f"{found} of {len(infos)} tools found. A missing tool is reported with where it was looked for.")
+
+        # --- leases and plans
+        leases = self.studio_leases
+        leases.delete(*leases.get_children())
+        routes = hardware_layer.recent_routes(store=store, limit=8)
+        for route in routes:
+            state = str(route.get("status") or route.get("state") or "?")
+            device = route.get("device") or {}
+            what = route.get("what") or route.get("label") or route.get("tool") or "-"
+            if isinstance(device, dict):
+                what = f"{what} · {device.get('cores', '?')}c/{device.get('ram_mb', '?')}MB"
+            leases.insert("", "end", values=(state, what, _ago(route.get("at") or 0)), tags=(state,))
+        plan_rows = []
+        try:
+            for key, value, info in store.records_with_meta():
+                if str(key).startswith("plan:"):
+                    plan_rows.append((json.loads(value.decode("utf-8") if isinstance(value, (bytes, bytearray))
+                                                 else value), info))
+        except Exception:
+            plan_rows = []
+        plan_rows.sort(key=lambda pair: (pair[1] or {}).get("at") or 0, reverse=True)
+        for data, info in plan_rows[:6]:
+            steps = data.get("steps") or []
+            leases.insert("", "end", values=(data.get("status") or "?",
+                                             data.get("title") or "plan",
+                                             f"{sum(1 for s in steps if s.get('status') == 'done')}/{len(steps)}"),
+                         tags=(data.get("status") or "",))
+        held = sum(1 for r in routes if str(r.get("state") or r.get("status")) == "held")
+        self.studio_leases_message.configure(
+            text="Nothing leased or planned yet." if not routes and not plan_rows else
+                 f"{held} slice(s) held now · {len(plan_rows)} plan(s) remembered.")
+
+        # --- recipes and remembered answers
+        rec_table = self.studio_recipes
+        rec_table.delete(*rec_table.get_children())
+        rows = []
+        try:
+            rows = recipes.all_recipes(store)
+        except Exception:
+            rows = []
+        for recipe in rows[:8]:
+            rec_table.insert("", "end", values=(recipe.name, f"{recipe.uses}x", f"{len(recipe.steps)} step(s)"))
+        memo = 0
+        try:
+            memo = sum(1 for key, _v, _i in store.records_with_meta() if str(key).startswith("vc:"))
+        except Exception:
+            memo = 0
+        self.studio_recipes_message.configure(
+            text=("No recipes yet: finish a plan and KaiYou saves the sequence that worked." if not rows
+                  else f"{len(rows)} recipe(s) · {memo} remembered answer(s)."))
+
+    def _tree_visible(self):
+        view = getattr(self, "tree_view", None)
+        if view is None:
+            return
+        try:
+            shown = self.tabs.select() == str(self.tree_page)
+        except Exception:
+            shown = False
+        if shown:
+            view.start()
+        else:
+            view.stop()
+
     def _render(self, d, heavy):
+        if getattr(self, "skeleton", None) is not None:
+            self.skeleton.stop()
+            self.skeleton = None
         st, web, (ok, why) = d.get("status", {}), d.get("web", {}), d.get("polite", (True, ""))
         working = st.get("working_on")
         if working:
@@ -692,6 +891,12 @@ class LearningDashboard:
                 self.recent.insert("", "end", values=(what.replace("**", "").replace("`", ""), _ago(t)))
         acts = d.get("activity", [])
         log = [(e.get("t"), e.get("sub"), e.get("msg")) for e in web.get("log", [])] if "error" not in web else []
+        view = getattr(self, "tree_view", None)
+        if view is not None:
+            try:
+                view.set_activity(acts)
+            except Exception:
+                pass
         merged = [(a.get("time"), a.get("source"), a.get("text")) for a in acts] + log
         merged = sorted((m for m in merged if m[0]), key=lambda m: -m[0])[:80]
         checked = time.strftime("%H:%M:%S")
@@ -750,6 +955,19 @@ class LearningDashboard:
         self.act.configure(state="disabled")
 
     def close(self):
+        view = getattr(self, "tree_view", None)
+        if view is not None:
+            try:
+                view.stop()
+            except Exception:
+                pass
+        for name in ("skeleton", "_last_toast"):
+            piece = getattr(self, name, None)
+            if piece is not None:
+                try:
+                    piece.stop() if hasattr(piece, "stop") else piece.dismiss()
+                except Exception:
+                    pass
         LearningDashboard._open = None
         self.win.destroy()
 

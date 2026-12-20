@@ -19,6 +19,7 @@ from .contracts import (
 from .engine import AgentSupervisor
 from .gateway import CapabilityBlocked, ReadOnlyGateway
 from .llm_executor import LLMAgentExecutor
+from .neural import context_refs, recall_recent, recall_task, remember_task, shared_memory
 from .pool import LocalModelPool
 from .registry import AgentRoleRegistry
 from .roles import AgentRole, RoleSpec
@@ -27,6 +28,11 @@ from .state import TaskStore
 from .validation import PlanError, validate_plan
 
 __all__ = [
+    "context_refs",
+    "recall_recent",
+    "recall_task",
+    "remember_task",
+    "shared_memory",
     "AgentSupervisor",
     "CapabilityBlocked",
     "LLMAgentExecutor",

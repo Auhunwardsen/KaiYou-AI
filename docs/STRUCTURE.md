@@ -31,6 +31,8 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | Studio: media | Video, photo and audio editing, export | `editor.py`, `editlog.py`, `export_presets.py`, `timebase.py`, `hwenc.py`, media commands in `powertools.py` |
 | Studio: generation | Pictures, video, 3D models, the job queue | `create.py`, `videogen.py`, `model3d.py`, `jobs.py`, `job_panel.py`, `genclient.py`, `genworker.py`, `hwprofile.py`, `vramwatch.py` |
 | Studio: CS2 skins | Skin Studio | `skinstudio.py`, `skins.py`, `finish_library.py`, `weapon_library.py`, `valve_models.py` |
+| Studio: hardware | The imaginary hardware layer, the compute fabric that runs a job atom by atom, and the virtual compute surface that answers before computing | `hardware_layer.py`, `compute_fabric.py`, `virtual_compute.py`, `dispatch.py`, `video_plan.py`, `slices.py` |
+| Studio: other software | The studio loop: research, governed plans, quantum choice, recipes, the headless bridge to Blender/Unreal/Godot/GIMP/FFmpeg, the shared store, free workers | `references.py`, `workplan.py`, `quantum.py`, `recipes.py`, `studio_bridge.py`, `hexstore.py`, `workers.py`, `manifest.py` |
 | PC and tools | Health, optimization, files, research, decompiler, daily tools | `pctools.py`, `optimize.py`, `powertools.py`, `decompiler.py`, `labs.py`, `daily.py`, `craft.py` |
 | Music | Beat kits and sounds; the FL Studio helper | `music.py`, `fl-companion/` |
 
@@ -45,6 +47,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | `dev/` | Development tools. Not part of the app |
 | `project-board/` | Live progress board and its data |
 | `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
+| `nova-ai/` | Leftover from the old name: `nova/appmenu.py` and its test. Not part of the app; delete in T-11 |
 | `Samples/`, `Screenshots/` | Example files and pictures |
 
 Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs) and the user's
@@ -55,8 +58,25 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 | Branch | Meaning |
 | --- | --- |
 | `main` | What users get. `/update` reads it |
-| `development` | Finished work that passed the tests |
+| `development` | Finished work that passed the tests. The active 1.6 line; can be ahead of `main` |
 | `work-*` | One piece of unfinished work each. See ROADMAP.md for what is in them |
+
+`work-links` is merged (T-10, checkpoint 11): explorer, media_text and readers are in `development` now.
+The rest of the `work-*` branches are WIP snapshots; `work-fl`, `work-hub`, `work-system`, `work-tools`
+and `work-ui-layout` still hold code no other branch has (T-11 decides what to keep).
+
+## Working copies
+
+One folder, one checkout: `KaiYou-AI/`. Branches are just branches; switch them in place.
+
+```
+git switch development
+git switch main
+git switch work-links
+```
+
+There are no extra worktrees. `KaiYou-next/` and `work/` were removed; their branches are still in
+`git branch` and on GitHub.
 
 ## Adding a feature
 
@@ -69,3 +89,6 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 
 More: [architecture](reference/ARCHITECTURE.md), [how to work on it](reference/HOW_TO_WORK.md),
 [module map](../dev/MODULE_MAP.md), [data and operations](reference/OPERATIONS.md).
+
+- `reference/WHITE_PAPER_IMAGINARY_HARDWARE.md` - the white paper for the layer: ask before
+  computing, imaginary hardware, compute fabric, the one entry point and the video worked example.

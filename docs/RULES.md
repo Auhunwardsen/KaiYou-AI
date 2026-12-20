@@ -2,6 +2,26 @@
 
 Set by the owner. They apply to the app, to KaiYou's own AI and to anyone working on the code.
 
+## Standing orders (always on)
+
+Four words the owner keeps in front of every change. They are a filter for each decision, not a separate feature:
+
+- **Architecture** - put new code in the layer that owns the job (see `docs/IDEAS.md`). One system: one memory, one
+  job queue, one game check, one undo log, one process list. No feature grows its own loop, store or helper that
+  duplicates an existing one; extend the owner of that job instead.
+- **Stability** - never break what works. Keep public names and behaviour, catch and report rather than crash, and
+  make every new path fail safe (corrupt or missing data reads as empty, never as an error).
+- **Optimization** - make it cheaper every time it is touched: fewer files, less memory, less background work, less
+  code that does nothing. Measured before and after for anything claimed as faster.
+- **Universal** - works on any PC, OS and hardware; no assumption about one person, hobby or setup. Detect, do not
+  assume, and keep the fallback path working where a feature cannot run.
+- **Self-efficient** - KaiYou should do more of its own housekeeping: clean up after itself, prune its own caches
+  and test copies, notice and repair its own failures, and improve itself through the gated self-build path. A
+  change that adds work for the owner to do by hand is the wrong shape.
+
+When two of these pull apart, safety and reversibility win first, then stability, then the rest. Record the choice
+where the decision belongs (`docs/IDEAS.md` for concepts, `docs/FEATURES.md` for features).
+
 ## Evolving the rules
 
 These rules guide current work; they are not a reason to block the product from evolving. When the owner asks for a
@@ -23,6 +43,8 @@ owner explicitly changes them.
 7. **Works for anyone.** Windows, macOS and Linux; AMD, Intel, NVIDIA, Apple or CPU only. Never assume one person,
    hobby or PC. Detect hardware, because parts get swapped.
 8. **Free and private.** Core features work offline with local models and no credits.
+9. **One reasoning model, many roles.** Chat and in-app agent roles share the one configured local model through the
+   shared pool. Roles do not start or select separate models. Media-generation backends are tools, not agent models.
 
 ## Running, closing and learning
 
@@ -96,3 +118,22 @@ owner explicitly changes them.
 Before merging to `main`: the full test suite and GUI tests pass, `python verify.py` passes after
 `python dev/update_manifest.py`, `evolve.validate_install()` and `dev/check_command_inputs.py` pass, CI is green for
 that exact commit, and the changelog, FEATURES.md and `KAIYOU_SELF.md` are current.
+
+## Docs must evolve with the code (always on)
+
+Every change that lands a feature, a module, a decision or a refusal updates the docs that own it **in the same
+commit**, and says so in the commit message:
+
+| A change to... | is recorded in |
+| --- | --- |
+| a feature that exists now | `docs/FEATURES.md` (the row) and `kaiyou-app/docs/KAIYOU_SELF.md` (what KaiYou says about itself) |
+| a concept, a design idea, a decision, a refusal | `docs/IDEAS.md` (concepts and decisions) |
+| a rule every agent must follow | `docs/RULES.md` and `AGENTS.md` (the same rule in both) |
+| the task state or what is next | `dev/task_ledger.json` (task + evidence + checkpoint) |
+| the layout, a new folder or module | `docs/STRUCTURE.md` |
+| a test or a module | `.github/workflows/ci.yml` (see "CI must stay in step") |
+
+A doc that contradicts the code is a bug. When a decision changes, the old wording is **replaced**, not left to
+argue with the new one; when something is dropped, it is moved to "Declined" or "Parked" with the reason, never
+silently deleted. The manifest (`python dev/update_manifest.py`) is regenerated before the commit, and
+`python verify.py` must pass. Docs are not a report written at the end; they are part of the change.

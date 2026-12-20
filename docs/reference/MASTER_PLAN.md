@@ -24,9 +24,11 @@ The 1.5.2 candidate was previously reported to contain a native Game Studio foun
 
 ## Development agents and runtime agents
 
-Development team: Astra Medium supervises architecture, reviews critical changes and approves releases; Astra Light dispatches tasks, compresses context and handles lightweight work; Sol Medium 1 owns core engineering and integration; Sol Medium 2 owns intelligence, models and efficiency; Sol Medium 3 owns Unreal, testing and deployment. Activate only needed specialists; use deterministic tools for trivial operations. Independent agent execution is not assumed available.
+The source plan's named Astra/Sol development-team roster was an external workflow proposal, not a requirement for
+KaiYou to run multiple models. Owner direction for the app runtime is one configured local reasoning model shared by
+chat and all logical agent roles; no role-specific model instances.
 
-Built-in Kai AI runtime agents are a separate P0 feature. Kai AI acts as supervisor; logical roles include Research, Learning, Developer, Creative, Optimization, Repair, Testing and Deployment. Roles share loaded local models rather than requiring eight resident models. Dynamically instantiate bounded workers, assign capability-scoped permissions, coordinate dependencies and terminate idle workers. Allow peer assistance and independent verification; prevent recursive delegation loops.
+Built-in Kai AI runtime agents are a separate P0 feature. Kai AI acts as supervisor; logical roles include Research, Learning, Developer, Creative, Optimization, Repair, Testing and Deployment. Every role uses the same configured local model through a shared pool; roles are task scopes, not separate models. Dynamically instantiate bounded workers, assign capability-scoped permissions, coordinate dependencies and terminate idle workers. Allow peer assistance and independent verification; prevent recursive delegation loops.
 
 Task contract: task ID, objective, dependencies, relevant file references, acceptance criteria, permitted capabilities, budget, deadline, status, result, evidence and escalation reason. Use a shared durable task ledger; agents exchange diffs, summaries and test evidence, not entire histories. Assign file ownership, merge changes transactionally, checkpoint and resume after interruption.
 

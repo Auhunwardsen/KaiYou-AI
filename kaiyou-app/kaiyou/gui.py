@@ -85,6 +85,11 @@ LOCAL_COMMANDS = [{"cmd": "/timer", "usage": "/timer 10m [label] | list | cancel
                   {"cmd": "/dashboard", "usage": "/dashboard",
                    "desc": "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time",
                    "group": "Self"},
+                  {"cmd": "/tree", "usage": "/tree",
+                   "desc": "World Tree: the animated picture of KaiYou growing", "group": "Self"},
+                  {"cmd": "/studio", "usage": "/studio",
+                   "desc": "Studio tab: the tools KaiYou can drive, the slices it leased, its plans and recipes",
+                   "group": "Self"},
                   {"cmd": "/panel", "usage": "/panel", "desc": "Show or hide the details panel", "group": "Tools"}]
 # Order of command groups in the "/" palette (matches what the command modules actually produce).
 GROUP_ORDER = ["Chat", "Daily", "Memory", "Ideas & Notes", "Knowledge", "Research", "Music", "Media", "Files",
@@ -817,6 +822,8 @@ class KaiYouWindow:
                 gui.get("right_panel_w"), None, UI_SCALE, int(56 * UI_SCALE), lo=180, hi=420)
         self.right_panel_on = bool(gui.get("right_panel", False))
         self._right_auto_hidden = False
+        self._narrow = False
+        self._wbucket = None
         if not self.hosted:
             geo = gui.get("geometry") or "1100x750"
             try:  # a saved position on a monitor that is gone (or off the edge) is pulled back onto a screen
@@ -1492,6 +1499,30 @@ class KaiYouWindow:
             if dashboard and low == "/center" and self.navigate is None:
                 dashboard.tabs.select(dashboard.center)
             return
+        if low in ("/tree", "/worldtree"):
+            # the World Tree tab of the Command Center, in the workspace and in the dashboard window
+            if self.navigate is not None:
+                dashboard = self.navigate("center")
+                if dashboard is not None and getattr(dashboard, "tree_page", None) is not None:
+                    dashboard.tabs.select(dashboard.tree_page)
+                return
+            dashboard = self.open_dashboard()
+            if dashboard and getattr(dashboard, "tree_page", None) is not None:
+                dashboard.tabs.select(dashboard.tree_page)
+            return
+        if low in ("/studio", "/studio "):
+            # the Studio tab of the Command Center: tools, leased slices, plans and recipes
+            if self.navigate is not None:
+                dashboard = self.navigate("center")
+                if dashboard is not None and getattr(dashboard, "studio_page", None) is not None:
+                    dashboard.tabs.select(dashboard.studio_page)
+                    dashboard.refresh_studio()
+                return
+            dashboard = self.open_dashboard()
+            if dashboard and getattr(dashboard, "studio_page", None) is not None:
+                dashboard.tabs.select(dashboard.studio_page)
+                dashboard.refresh_studio()
+            return
         if low == "/editor" or low.startswith("/editor "):
             self.open_editor(text[7:].strip().strip('"') or None)
             return
@@ -1792,24 +1823,6 @@ class KaiYouWindow:
         else:
             self.right_panel.grid_remove()
             self.right_panel_splitter.grid_remove()
-
-    def _sync_right_panel_visibility(self, window_w=None):
-        if not self.right_panel_on:
-            return
-        if window_w is None:
-            window_w = self.root.winfo_width()
-        visible = self.right_panel.winfo_ismapped()
-        minimum = self._right_panel_min_width()
-        if visible and window_w < minimum:
-            self.right_panel.grid_remove()
-            self.right_panel_splitter.grid_remove()
-            self._right_auto_hidden = True
-        elif self._right_auto_hidden and window_w >= minimum + 40:
-            self.right_panel.grid()
-            self.right_panel_splitter.grid()
-            self._right_auto_hidden = False
-        if self.right_panel.winfo_ismapped():
-            self._apply_right_panel_width()
 
     def _on_root_resize(self, e):
         if e.widget is not self.root:

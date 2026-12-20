@@ -43,6 +43,7 @@ class AgentSupervisor:
         self._busy_cache = (0.0, None)
         self._cv = threading.Condition(threading.RLock())
         self._tasks = {}      # task_id -> resolved AgentTask (live plans)
+        self._slice = None    # the one heavy slot, shared by every running task of this supervisor
         self._live = {}       # task_id -> TaskServices of a running task
         self._waiting = {}    # task_id -> why it is waiting (owner busy)
         self._thread = None
@@ -202,9 +203,17 @@ class AgentSupervisor:
                     for t in self._ready_locked(all_ready=True):
                         self._waiting[t.task_id] = busy
                 else:
-                    for t in self._ready_locked():
-                        self._waiting.pop(t.task_id, None)
-                        self._start_locked(t)
+                    from kaiyou import slices as _slices
+                    ready = self._ready_locked()
+                    if ready and self._slice is None:
+                        self._slice = _slices.acquire(f"agent:{ready[0].task_id}")
+                    if self._slice is None:
+                        for t in self._ready_locked(all_ready=True):
+                            self._waiting[t.task_id] = f"waiting: {_slices.busy()} holds the slice"
+                    else:
+                        for t in ready:
+                            self._waiting.pop(t.task_id, None)
+                            self._start_locked(t)
                 # With nothing queued or running, sleep until submit() or shutdown() wakes this thread.
                 self._cv.wait(self.poll if self._live or self._queued_locked() else None)
 
@@ -298,12 +307,24 @@ class AgentSupervisor:
 
     def _finish_locked(self, task_id, status, reason, result=None):
         svc = self._live.pop(task_id, None)
+        if not self._live and self._slice is not None:
+            from kaiyou import slices as _slices
+            _slices.release(self._slice)
+            self._slice = None
         usage = svc.usage if svc else None
         if result is None:
             result = AgentResult(task_id, _STATUS_OUTCOME[status], reason,
                                  escalation_reason=None if status is TaskStatus.COMPLETED else reason)
         self.store.set_status(task_id, status, result, usage)
         self._waiting.pop(task_id, None)
+        # every task that ends is written to the shared memory the rest of KaiYou reads
+        try:
+            from . import neural
+            task = self._tasks.get(task_id)
+            if task is not None:
+                neural.remember_task(task, status, reason or (result.summary if result else ""), usage)
+        except Exception:
+            pass
         self._cv.notify_all()
 
     def _cancel_tree_locked(self, task_id, reason):

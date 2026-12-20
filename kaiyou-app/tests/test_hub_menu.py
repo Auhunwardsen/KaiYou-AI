@@ -188,7 +188,8 @@ def test_replacing_unsent_text_asks_first(menu_env, answer):
 
 # --------------------------------------------------------------------------- icon rail (hub.py)
 
-RAIL_KEYS = ["center", "project", "chat", "fl", "editor", "skins", "library", "controls", "activity", "settings"]
+RAIL_KEYS = ["center", "project", "chat", "fl", "editor", "skins", "library", "controls", "activity",
+             "studio", "tree", "settings"]   # the STUDIO group: the Studio page and the World Tree
 
 
 def fake_widget(*_, **__):

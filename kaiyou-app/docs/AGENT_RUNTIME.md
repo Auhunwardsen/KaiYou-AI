@@ -23,6 +23,7 @@ The profile service provides the supervisor in addition to these components.
 | `kaiyou/agent_runtime/supervisor.py` | submit/cancel/snapshot protocol (implemented by `engine.py`) |
 
 The eight worker roles are Research, Learning, Developer, Creative, Optimization, Repair, Testing, and Deployment. KaiYou remains the primary intelligence and supervisor role. These are logical roles, not separate resident models.
+Chat and all `/team` roles use the same configured local model client through one pool; roles cannot select or launch another model. The default pool has one lease, so model calls are serialized while the foreground chat takes priority between calls.
 
 `AgentPlan.additional_roles` is the contract for adding logical agents to a task. It is not connected to the UI or executed yet. The future planner should only split work that can proceed independently, then cap actual concurrency by hardware and foreground load; the plan's requested parallelism is a ceiling, not a promise.
 

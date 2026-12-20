@@ -44,7 +44,7 @@ Run from `kaiyou-app/`. Line counts are approximate.
 
 ## Other code
 - `kaiyou/engines/blackhole/`: the user's Blackhole/HexBin engine, unmodified.
-- `kaiyou/agent_runtime/`: structure-only logical roles, task/context contracts, and future executor/model-pool/supervisor interfaces; not an autonomous runtime.
+- `kaiyou/agent_runtime/`: bounded `/team` supervisor and logical roles sharing one configured local model; read-only capabilities, validated task budgets, dependencies, cancellation, and durable status. No automatic planner or write access.
 - `kaiyou/assets/`: icons.bin (45 line icons), kaiyou and flcompanion .ico/.png.
 - `tests/`: one test file per area; `fake_service.py` and `mock_ollama.py` are test doubles.
 - `docs/`: CREATE.md, MODEL3D.md, SKIN_STUDIO.md.

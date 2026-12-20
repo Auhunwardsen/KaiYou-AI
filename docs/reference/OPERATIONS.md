@@ -14,7 +14,7 @@
 | Launch | KaiYou Hub.bat, kaiyou-app/kaiyou/profiles.py, live_center.py | Choose a profile and start the native shell |
 | Shell | hub.py, hub_icons.py, dashboard.py | Navigation, settings, worker reports and learning controls |
 | Chat | gui.py, service.py, commands.py, brain.py | Route commands and prompts, retrieve context and stream replies |
-| Agent runtime | agent_runtime/ | Structure-only role, task, shared-model, capability, and supervisor contracts; no orchestration is wired in |
+| Agent runtime | agent_runtime/ | Bounded `/team` supervisor, shared single-model pool, read-only capability gateway, task budgets, cancellation and durable task state |
 | Storage | store.py, preferences.py, learn.py, guide_index.py | Profile records, named preferences, history and guide indexing |
 | Network | webmind.py, bandwidth.py, polite.py | Approved sources, daily allowance, activity checks and speed control |
 | Creative | editor.py, create.py, skins.py, skinstudio.py, valve_models.py | Media editor, local generation, Workshop geometry and textures |

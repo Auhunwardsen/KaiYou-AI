@@ -12,6 +12,7 @@ Sources of commands, in priority order:
 """
 import ast
 import difflib
+import io
 import importlib
 import logging
 import math
@@ -29,10 +30,11 @@ log = logging.getLogger("kaiyou")
 START_TIME = time.time()
 
 BUILTIN_MODULES = ["kaiyou.pctools", "kaiyou.optimize", "kaiyou.journal", "kaiyou.safemode", "kaiyou.powertools", "kaiyou.music", "kaiyou.daily",
-                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun"]
+                   "kaiyou.labs", "kaiyou.export_presets", "kaiyou.diskcache", "kaiyou.skins", "kaiyou.create", "kaiyou.jobs", "kaiyou.model3d", "kaiyou.videogen", "kaiyou.learn", "kaiyou.craft", "kaiyou.absorb", "kaiyou.webmind", "kaiyou.explorer", "kaiyou.evolve", "kaiyou.selfrepair", "kaiyou.firstrun",
+                   "kaiyou.approvals", "kaiyou.diagnostics", "kaiyou.manifest"]
 RAW_FOLLOWUP = {"research", "web", "price", "learnweb"}  # modules that send a complete, source-grounded prompt
 ALWAYS_ON = {"kaiyou.optimize", "kaiyou.journal", "kaiyou.evolve"}  # safety + maintenance can't be switched off
-_DEFAULT_GROUPS = {"kaiyou.safemode": "Safety", "kaiyou.pctools": "PC", "kaiyou.optimize": "PC", "kaiyou.journal": "PC", "kaiyou.powertools": "Power tools",
+_DEFAULT_GROUPS = {"kaiyou.approvals": "Safety", "kaiyou.diagnostics": "Self", "kaiyou.manifest": "Self", "kaiyou.safemode": "Safety", "kaiyou.pctools": "PC", "kaiyou.optimize": "PC", "kaiyou.journal": "PC", "kaiyou.powertools": "Power tools",
                    "kaiyou.music": "Music", "kaiyou.daily": "Daily", "kaiyou.labs": "Labs",
                    "kaiyou.webmind": "Self", "kaiyou.evolve": "Self", "kaiyou.absorb": "Self", "kaiyou.craft": "Media", "kaiyou.export_presets": "Media", "kaiyou.diskcache": "Tools", "kaiyou.skins": "Media", "kaiyou.create": "Create", "kaiyou.jobs": "Create", "kaiyou.model3d": "Media", "kaiyou.videogen": "Media", "kaiyou.learn": "Self", "kaiyou.selfrepair": "Self"}
 
@@ -40,9 +42,12 @@ _DEFAULT_GROUPS = {"kaiyou.safemode": "Safety", "kaiyou.pctools": "PC", "kaiyou.
 class Ctx(PluginContext):
     """Everything a command needs. `plugins` is the PluginManager (may be None)."""
 
-    def __init__(self, cfg, store, llm, brain, plugins, conv_id=None, cancel=None):
+    tier_gate = True      # False for the local CLI and for tests that run commands directly
+
+    def __init__(self, cfg, store, llm, brain, plugins, conv_id=None, cancel=None, tier_gate=True):
         super().__init__(llm, store, brain, cfg, conv_id, cancel)
         self.plugins = plugins
+        self.tier_gate = tier_gate
 
 
 # ---------------------------------------------------------------- lazy modules
@@ -147,7 +152,7 @@ def run_builtin_idle(ctx, force=False):
         def work(fn=fn, modname=modname):
             polite.background_thread(True)  # low CPU / disk / memory priority for this thread
             try:
-                res = fn(ctx)
+                res = fn(_idle_ctx(ctx))
                 src = modname.rsplit(".", 1)[-1]
                 if isinstance(res, str) and res.strip():
                     ctx.store.add_alert(res.strip(), source=src)
@@ -208,6 +213,44 @@ def _oneline(text):
 
 def _cancelled(ctx):
     return ctx.cancel is not None and ctx.cancel.is_set()
+
+
+# Commands that stop for an owner's approval before they run (permission tier 3). Empty on purpose:
+# most tier-3 commands are ordinary tools the tests and the CLI expect to run at once. Add a name here
+# when that command is one the owner should confirm first (see kaiyou/approvals.py, T-12).
+GATED_TIERS = frozenset()
+
+
+def _usage_of(name, ctx):
+    entry = REGISTRY.get(name)
+    if entry:
+        return entry.get("usage", "")
+    try:
+        from . import capabilities
+        reg = capabilities.get_registry(getattr(ctx, "plugins", None))
+        cap = reg.get(name)
+        return cap.usage if cap else ""
+    except Exception:
+        return ""
+
+
+def _tier_gate(name, ctx):
+    """One question before a gated tier-3 command runs. None means go ahead (or nothing to ask)."""
+    if not name or name not in GATED_TIERS:
+        return None
+    if not getattr(ctx, "tier_gate", True):
+        return None
+    try:
+        from . import approvals, capabilities
+        reg = capabilities.get_registry(getattr(ctx, "plugins", None))
+        if reg.tier_of(name) < 3 or approvals.approved(name):
+            return None
+        if approvals.asks_yes(_usage_of(name, ctx)):
+            return approvals.confirm_prompt(name)
+        return approvals.pending(name)
+    except Exception:      # the gate never stops a command because the gate itself failed
+        log.exception("tier gate failed")
+        return None
 
 
 # ---------------------------------------------------------------- registry
@@ -284,6 +327,10 @@ def _dispatch(text, ctx):
     name, args = parse(text)
     name = ALIASES.get(name, name)
     try:
+        blocked = _tier_gate(name, ctx)
+        if blocked:
+            yield blocked
+            return
         if name in REGISTRY:
             out = REGISTRY[name]["fn"](args, ctx)
         else:
@@ -324,10 +371,39 @@ def _unknown(name, ctx, args=""):
     return f"Unknown command `/{name}`.{hint} Type `/help` to see everything I can do."
 
 
+def _idle_ctx(ctx):
+    """A context of its own for one idle step (its own cancel token, no conversation).
+
+    The idle cycle runs in a thread while the owner may be mid-answer in the same window; sharing the
+    window's cancel token would let a cancel in chat stop a background step, and the reverse."""
+    if threading.current_thread() is threading.main_thread():
+        return ctx
+    try:
+        return Ctx(ctx.cfg, ctx.store, ctx.llm, ctx.brain, ctx.plugins, None, None)
+    except Exception:
+        log.exception("could not copy the context for an idle step")
+        return ctx
+
+
+def _explorer_svc(ctx):
+    """What kaiyou.explorer needs: config, store, brain, llm, plugins and conv_id. None if any is missing.
+
+    explorer may run in a background thread (the idle cycle), and a context that is busy streaming an
+    answer must not be shared with it: that one gets a copy of its own with the same store, config and
+    model, and no conversation or cancel token."""
+    if any(getattr(ctx, a, None) is None for a in ("cfg", "store", "brain", "llm", "plugins")):
+        return None
+    if threading.current_thread() is not threading.main_thread():
+        return _idle_ctx(ctx)
+    return ctx
+
+
 def _run_builtin(mod, name, args, ctx):
     """Run a built-in module command: dict result (pctools contract) or a streaming iterator."""
     if name == "research" and mod.__name__ == "kaiyou.powertools":
         res = mod.run(name, args, store=ctx.store)
+    elif mod.__name__ == "kaiyou.explorer":
+        res = mod.run(name, args, svc=_explorer_svc(ctx))
     else:
         res = mod.run(name, args)
         if name == "learnweb" and args.strip() == "now" and mod.__name__ == "kaiyou.webmind":
@@ -929,6 +1005,526 @@ def cmd_calc(args, ctx):
 def cmd_team(args, ctx):
     team = getattr(ctx, "team", None)
     yield team.command(args) if team else "Open KaiYou chat to use /team."
+
+
+@command("studio", "/studio tools | ops <tool> | run <tool> <op> [out=<path>] | recent",
+         "Detect Blender / Unreal / Godot / GIMP and drive them headless for models, PBR materials, renders",
+         "Create")
+def cmd_studio(args, ctx):
+    """Studio Bridge: the agents' hands on other software (Blender, Unreal, Godot, GIMP, FFmpeg)."""
+    from . import studio_bridge as SB
+    parts = (args or "").strip().split(None, 2)
+    action = parts[0].lower() if parts else "tools"
+    rest = parts[1:] if len(parts) > 1 else []
+    if action == "tools":
+        yield SB.describe_tools()
+        return
+    if action == "ops":
+        tool = rest[0].lower() if rest else ""
+        if tool not in SB.TOOLS:
+            yield f"**/studio**: pick a tool: {', '.join(sorted(SB.TOOLS))}."
+            return
+        lines = [f"**{SB.TOOLS[tool]['title']}** - {SB.TOOLS[tool]['what']}"]
+        lines += [f"- `{op.name}` (tier {op.tier}): {op.what}" for op in SB.ops_for(tool)]
+        yield "\n".join(lines)
+        return
+    if action == "run":
+        if len(rest) < 2:
+            yield "**/studio**: use `run <tool> <op> [out=<path>] [k=v ...]`."
+            return
+        tool, op = rest[0].lower(), rest[1].lower()
+        extra = {}
+        out = None
+        for token in (rest[2].split() if len(rest) > 2 else []):
+            if "=" in token:
+                key, _, value = token.partition("=")
+                if key.lower() == "out":
+                    out = value
+                else:
+                    extra[key] = value
+        problems = SB.preflight(tool, op)
+        if problems:
+            yield "**/studio**: " + "; ".join(problems)
+            return
+        script = SB.script_for(tool, op)
+        if op != "version" and not script and "script" not in extra:
+            yield (f"**/studio**: `{tool} {op}` needs a script. Give one with `script=<path>` "
+                   f"or use an op KaiYou ships: {', '.join(sorted(k[1] for k in SB.SCRIPTS if k[0] == tool))}.")
+            return
+        if "script" in extra:
+            try:
+                with io.open(extra.pop("script"), encoding="utf-8") as f:
+                    script = f.read()
+            except Exception as exc:
+                yield f"**/studio**: could not read the script ({type(exc).__name__})."
+                return
+        result = SB.run(tool, op, script=script, out=out, extra=extra)
+        yield SB.describe_run(result) + ("\n" + result.output[-600:] if result.output and not result.ok else "")
+        return
+    if action == "recent":
+        rows = SB.recent_runs()
+        if not rows:
+            yield "No studio runs recorded yet."
+            return
+        yield "\n".join(f"- {row.get('tool')} {row.get('op')}: {'ok' if row.get('ok') else 'failed'} "
+                         f"({row.get('seconds', 0)}s)" for row in rows)
+        return
+    yield "**/studio**: use `tools`, `ops <tool>`, `run <tool> <op> [out=...]` or `recent`."
+
+
+@command("slices", "/slices status", "One resource policy: who holds the one heavy slice, and what the policy decided", "Self")
+def cmd_slices(args, ctx):
+    """The one resource policy: one heavy job at a time, whoever asks (fabric, video, plan)."""
+    from . import slices as S
+    yield S.describe()
+    snap = S.snapshot()
+    if snap["holder"]:
+        yield f"holding: `{snap['holder']}`"
+    else:
+        yield "nothing is holding the slice right now."
+
+
+def _shared(ctx):
+    """The shared HexStore. ctx.store is the chat database, which cannot hold these records."""
+    from . import hexstore
+    store = getattr(ctx, "store", None)
+    return store if isinstance(store, hexstore.HexStore) else hexstore.shared_store()
+
+
+@command("videoplan", "/videoplan <prompt> [seconds=3] [fps=24] [size=512] [seed=N]",
+         "Plan a clip frame by frame and see its size and load. It makes no video: /makevideo does",
+         "Media")
+def cmd_videoplan(args, ctx):
+    """A video is a job of atoms: ask first, then one frame per leased slice."""
+    from . import video_plan as VP
+    text = (args or "").strip()
+    if not text:
+        yield "**/videoplan**: give a prompt, e.g. `/videoplan a slow pan over a beach seconds=3 fps=24 size=512`."
+        return
+    words = text.split()
+    nums = {}
+    keep = []
+    for token in words:
+        key, _, value = token.partition("=")
+        if key in ("seconds", "fps", "size", "seed", "width", "height") and value:
+            try:
+                nums[key] = int(float(value))
+            except Exception:
+                pass
+        else:
+            keep.append(token)
+    prompt = " ".join(keep) or "a slow pan"
+    size = nums.get("size", VP.DEFAULT_WIDTH)
+    plan = VP.plan_video(prompt, seconds=nums.get("seconds", 3), fps=nums.get("fps", VP.DEFAULT_FPS),
+                         width=nums.get("width", size), height=nums.get("height", size),
+                         seed=nums.get("seed", 0))
+    known = plan.cached(_shared(ctx))
+    if known is not None:
+        yield "**remembered (no compute)** · this exact clip was already made"
+        yield VP.describe(plan)
+        return
+    yield VP.describe(plan)
+    yield "This is only the plan. `/makevideo <prompt>` makes a real clip."
+
+
+@command("work", "/work <op> [param=value ...] [atoms=<n>] | recent",
+         "One entry point: derived or remembered first, otherwise atoms on leased slices, with the chain recorded",
+         "Create")
+def cmd_work(args, ctx):
+    """One entry point for the whole stack: ask the virtual machine, fall to the fabric, record the chain."""
+    from . import dispatch as D, virtual_compute as V
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "recent"
+    if head == "recent":
+        rows = D.recent(store=_shared(ctx), limit=5)
+        if not rows:
+            yield "**/work**: nothing has been asked yet."
+            return
+        for row in rows:
+            yield f"- {row.get('source')} · {row.get('op')}" + (f" · saved {row.get('saved')}s"
+                                                               if row.get("saved") else "")
+        return
+    op = words[0]
+    params = {}
+    atoms = 1
+    for token in words[1:]:
+        key, _, value = token.partition("=")
+        if not key:
+            continue
+        if key == "atoms":
+            try:
+                atoms = max(1, int(float(value)))
+            except Exception:
+                pass
+            continue
+        try:
+            params[key] = float(value)
+        except Exception:
+            params[key] = value
+    chain = D.work(V.Request(op, params), run=None, atoms=atoms, store=_shared(ctx))
+    yield D.describe(chain)
+    if chain.value is not None:
+        yield f"value: {chain.value}"
+
+
+@command("virtual", "/virtual ask <op> [param=value ...] | rule <op> <param>=<source>*<factor> | stats",
+         "Virtual compute: answer from what is derived or remembered before anything is computed",
+         "Create")
+def cmd_virtual(args, ctx):
+    """Virtual compute: the same question asked twice costs nothing the second time."""
+    from . import virtual_compute as V
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "stats"
+    if head == "rule":
+        if len(words) < 3 or "=" not in words[2] or "*" not in words[2]:
+            yield "**/virtual rule**: `/virtual rule render height=width*0.5625`."
+            return
+        op, spec = words[1], words[2]
+        param, _, expr = spec.partition("=")
+        source, _, factor = expr.partition("*")
+        try:
+            ok = V.learn_rule(op, param, (source, float(factor)), store=_shared(ctx))
+        except Exception as exc:
+            yield f"**/virtual**: {type(exc).__name__}: {exc}"
+            return
+        yield (f"**learned**: for `{op}`, `{param}` follows from `{source}` x {factor}" if ok
+               else "**/virtual**: the rule could not be stored")
+        return
+    if head == "ask":
+        if len(words) < 2:
+            yield "**/virtual ask**: name an operation, e.g. `/virtual ask render width=1920`."
+            return
+        params = {}
+        for token in words[2:]:
+            key, _, value = token.partition("=")
+            if key:
+                try:
+                    params[key] = float(value)
+                except Exception:
+                    params[key] = value
+        request = V.Request(words[1], params)
+        vm = V.VirtualMachine(store=_shared(ctx))
+        answer = vm.ask(request)
+        yield V.describe(answer)
+        if answer.value is not None:
+            yield f"value: {answer.value}"
+        return
+    yield ("**/virtual**: `ask <op> [param=value ...]` answers from what is derived or remembered; "
+           "`rule <op> <param>=<source>*<factor>` teaches a derivation; `stats` shows the hit rate.")
+
+
+@command("fabric", "/fabric plan <label> atoms=<n> [ram=<mb>] [vram=<mb>] [seconds=<s>] | status",
+         "The compute fabric: split a job into atoms, price them, place each on the cheapest tier, run one slice at a time",
+         "Create")
+def cmd_fabric(args, ctx):
+    """The compute fabric: the expensive part is never done on the machine the owner is using."""
+    from . import compute_fabric as F
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "status"
+    if head == "status":
+        rows = F.recent(store=_shared(ctx), limit=3)
+        if not rows:
+            yield "**/fabric**: no job has been split yet."
+            return
+        for row in rows:
+            value = row.get("value")
+            try:
+                data = json.loads(value.decode("utf-8") if isinstance(value, (bytes, bytearray)) else value)
+            except Exception:
+                continue
+            peak = data.get("peak") or {}
+            total = data.get("total") or {}
+            yield (f"- {total.get('atoms', '?')} atoms · peak {peak.get('ram_mb', '?')} MB RAM, "
+                   f"{peak.get('vram_mb', '?')} MB VRAM, {peak.get('seconds', '?')}s")
+        return
+    if head == "plan":
+        label = words[1] if len(words) > 1 else "work"
+        nums = {}
+        for token in words[2:]:
+            key, _, value = token.partition("=")
+            try:
+                nums[key] = int(float(value))
+            except Exception:
+                continue
+        atoms = max(1, nums.get("atoms", 1))
+        work = {"label": label, "seconds": nums.get("seconds", 30 * atoms),
+                "ram_mb": nums.get("ram", F.DEFAULT_ATOM_RAM_MB),
+                "vram_mb": nums.get("vram", 0)}
+        try:
+            fab = F.Fabric(store=_shared(ctx))
+            fab.plan(work, atoms=atoms)
+        except Exception as exc:
+            yield f"**/fabric**: {type(exc).__name__}: {exc}"
+            return
+        yield fab.describe()
+        yield F.describe(fab.plan_)
+        return
+    yield "**/fabric**: `/fabric plan <label> atoms=<n> [ram=] [vram=] [seconds=]` splits a job; `/fabric status` shows the last."
+
+
+@command("hw", "/hw status | lease <cores> [ram=<mb>] [vram=<mb>] [seconds=<s>] | routes",
+         "Imaginary hardware: what the real machine can back now, rent a slice, and what the router decided",
+         "Create")
+def cmd_hw(args, ctx):
+    """The imaginary hardware layer: a described slice, leased from the real machine, never faked."""
+    from . import hardware_layer as HL
+    text = (args or "").strip()
+    words = text.split()
+    head = words[0].lower() if words else "status"
+    if head == "routes":
+        rows = HL.recent_routes(store=_shared(ctx), limit=8)
+        if not rows:
+            yield "**/hw routes**: no slice has been leased yet."
+            return
+        for row in rows:
+            dev = row.get("device") or {}
+            yield (f"- {row.get('status')} · {row.get('route')} · {dev.get('cores', '?')} cores, "
+                   f"{dev.get('ram_mb', '?')} MB RAM" + (f" · {row.get('reason')}" if row.get("reason") else ""))
+        return
+    if head == "lease":
+        nums = {}
+        rest = words[1:]
+        cores = None
+        for token in rest:
+            if "=" in token:
+                key, _, value = token.partition("=")
+                try:
+                    nums[key] = int(float(value))
+                except Exception:
+                    continue
+            elif cores is None:
+                try:
+                    cores = int(float(token))
+                except Exception:
+                    continue
+        if cores is None:
+            yield "**/hw lease**: give the cores, e.g. `/hw lease 4 ram=6144 vram=4096 seconds=1800`."
+            return
+        device = HL.Device(cores=cores, ram_mb=nums.get("ram", HL.DEFAULT_RAM_MB),
+                           vram_mb=nums.get("vram", 0), seconds=nums.get("seconds", HL.DEFAULT_SECONDS))
+        lease_ = HL.lease(device, store=_shared(ctx), author="chat")
+        yield HL.describe(lease_)
+        if lease_.held:
+            HL.release(lease_, store=_shared(ctx), author="chat")
+            yield "The PC has room for this slice. Nothing stays reserved: each job rents its own slice when it runs."
+        return
+    info = HL.probe()
+    biggest = info["biggest"]
+    yield ("**imaginary hardware** — biggest slice this machine can back right now: "
+           f"{biggest['cores']} cores, {biggest['ram_mb']} MB RAM, {biggest['vram_mb']} MB VRAM, "
+           f"{biggest['seconds']}s" + (" · the owner is busy" if info["busy"] else "")
+           + (" · on battery" if info["on_battery"] else ""))
+    yield "`/hw lease <cores> [ram=] [vram=] [seconds=]` rents a slice; `/hw routes` shows the last decisions."
+
+
+@command("quantum", "/quantum <param>=<v1>,<v2>,... | show",
+         "Hold every candidate at once, let the evidence interfere, measure one (a superposition of options)",
+         "Create")
+def cmd_quantum(args, ctx):
+    """Quantum choice: many candidates, interference, one measurement. Small, exact, and visible."""
+    from . import quantum as Q
+    text = (args or "").strip()
+    if not text or text.lower() == "show":
+        yield "**/quantum**: give a grid, e.g. `/quantum roughness=0.1,0.4,0.9 metallic=1.0`."
+        return
+    grid = {}
+    for token in text.split():
+        if "=" not in token:
+            continue
+        key, _, values = token.partition("=")
+        grid[key] = [v for v in values.split(",") if v]
+    if not grid:
+        yield "**/quantum**: nothing to measure; give at least one `param=value,value`."
+        return
+    try:
+        candidates = Q.vary({"tool": "blender", "op": "make_material", "extra": {}}, grid)
+        space = Q.Space(candidates).interfere()
+        result = space.collapse()
+    except ValueError as exc:
+        yield f"**/quantum**: {exc}"
+        return
+    rows = [f"**measured**: {result['winner']['label']}"]
+    for row in result["table"]:
+        rows.append(f"- {row['label']}: {row['probability'] * 100:.1f}% · cost {row['cost']:g}")
+    yield "\n".join(rows)
+
+
+@command("recipe", "/recipe list | show <name> | use <name> [out=<path>] | forget <name>",
+         "Proven step sequences that worked once, ready to adapt and run again", "Create")
+def cmd_recipe(args, ctx):
+    """Recipes: what worked becomes a starting point; only what changed is replaced."""
+    from . import recipes as R
+    parts = (args or "").strip().split(None, 1)
+    action = parts[0].lower() if parts else "list"
+    rest = parts[1].strip() if len(parts) > 1 else ""
+    if action == "list":
+        yield R.describe_all()
+        return
+    if action == "show":
+        rec = R.get(rest) if rest else None
+        yield R.describe(rec) if rec else f"No recipe called {rest!r}."
+        return
+    if action == "forget":
+        rec = R.get(rest) if rest else None
+        if not rec:
+            yield f"No recipe called {rest!r}."
+            return
+        yield ("Forgotten: " + rec.name) if R.forget(rec.name) else "Could not forget it."
+        return
+    if action == "use":
+        name, _, overrides = rest.partition(" ")
+        rec = R.get(name) if name else None
+        if rec is None:
+            yield f"No recipe called {name!r}. `/recipe list` shows the ones KaiYou has."
+            return
+        fields = {}
+        for word in overrides.split():
+            if word.startswith("out="):
+                fields["out"] = word[4:]
+        try:
+            plan = R.plan_from(rec, overrides=fields or None)
+        except ValueError as exc:
+            yield f"**/recipe**: {exc}"
+            return
+        from . import workplan as W
+        runner = W.shared(getattr(ctx, "brain", None))
+        runner.submit(plan)
+        yield f"Plan {plan.plan_id} queued from recipe {rec.name} ({len(plan.steps)} step(s)). `/plan status {plan.plan_id}`."
+        return
+    yield "**/recipe**: use `list`, `show <name>`, `use <name> [out=...]` or `forget <name>`."
+
+
+@command("ref", "/ref <topic> | facts <topic> | sources [add <https url>]",
+         "Look a technique up (PBR, Unreal materials, ...) and keep the source in the shared store",
+         "Knowledge")
+def cmd_ref(args, ctx):
+    """References: research before acting. Polite (idle PC only), bounded, and cached in the shared store."""
+    from . import references as R
+    text = (args or "").strip()
+    if not text:
+        yield "**/ref**: give a topic, e.g. `/ref physically based rendering`."
+        return
+    action = text.split()[0].lower()
+    if action == "sources":
+        rest = text.split(None, 1)[1].strip() if len(text.split()) > 1 else ""
+        if rest.lower().startswith("add "):
+            ok, msg = R.remember_source(rest[4:].strip())
+            yield f"**/ref sources**: {msg}."
+            return
+        rows = R.sources()
+        yield ("Reference sources: " + ", ".join(rows)) if rows else "No extra reference sources yet."
+        return
+    if action == "facts":
+        topic = text[5:].strip()
+        rows = R.facts(topic)
+        yield "\n".join(f"- {row}" for row in rows) if rows else f"Nothing stored about {topic!r} yet. Try `/ref {topic}`."
+        return
+    yield R.brief([text])
+
+
+@command("plan", "/plan <title> | <tool>:<op> [out=path] ... | status [id] | pause|resume|stop <id>",
+         "Run heavy creative work step by step, only when the machine has room (governed plan)", "Create")
+def cmd_plan(args, ctx):
+    """A governed work plan: steps run one at a time, each only when RAM/CPU/owner allow it."""
+    from . import workplan as W
+    runner = W.shared(getattr(ctx, "brain", None))
+    text = (args or "").strip()
+    if not text or text.split()[0].lower() == "status":
+        parts = text.split()
+        if len(parts) > 1:
+            row = runner.status(parts[1])
+            yield W.describe_plan(runner._plans[parts[1]]) if row and parts[1] in runner._plans \
+                else f"No plan called {parts[1]}."
+            return
+        yield runner.describe()
+        return
+    action = text.split()[0].lower()
+    if action in ("pause", "resume", "stop"):
+        pid = text.split()[1] if len(text.split()) > 1 else ""
+        ok = getattr(runner, action)(pid)
+        yield (f"Plan {pid} {action}d." if ok else f"No plan {pid} that can be {action}d.")
+        return
+    # "title | tool:op out=path | tool:op ..."
+    title, _, rest = text.partition("|")
+    title = title.strip() or "plan"
+    steps = []
+    for chunk in rest.split("|") if rest else []:
+        chunk = chunk.strip()
+        if not chunk:
+            continue
+        words = chunk.split()
+        tool, _, op = words[0].partition(":")
+        if not op:
+            yield f"**/plan**: each step is `<tool>:<op>`, got {words[0]!r}."
+            return
+        extra, out = {}, ""
+        for word in words[1:]:
+            if "=" in word:
+                key, _, value = word.partition("=")
+                if key == "out":
+                    out = value
+                else:
+                    extra[key] = value
+        steps.append(W.Step(tool=tool, op=op, out=out, extra=extra))
+    if not steps:
+        yield "**/plan**: add steps, e.g. `/plan metal PBR | blender:make_material out=metal.blend`."
+        return
+    try:
+        plan = W.make_plan(title, steps)
+    except ValueError as exc:
+        yield f"**/plan**: {exc}"
+        return
+    runner.submit(plan)
+    yield f"Plan {plan.plan_id} queued ({len(plan.steps)} step(s)). `/plan status {plan.plan_id}` follows it."
+
+
+@command("workers", "/workers index|survey|gaps|digest [topic] | search <topic> | status [id] | cancel <id> | clear",
+         "Run free local sub-agents that read, index and report into the shared store", "Tools")
+def cmd_workers(args, ctx):
+    """Free sub-agents: no model, no cost, read-only. They write what they find into the shared HexStore."""
+    from . import workers as W
+    brain = getattr(ctx, "brain", None)
+    if brain is None:
+        yield "Open KaiYou chat to use /workers."
+        return
+    busy = getattr(ctx, "busy", None)
+    if busy is None:
+        try:
+            from . import polite
+            busy = polite.user_busy
+        except Exception:
+            busy = None
+    sup = W.shared(brain, busy=busy)
+    parts = (args or "").strip().split(None, 1)
+    action = parts[0].lower() if parts else "status"
+    rest = parts[1].strip() if len(parts) > 1 else ""
+    if action in W.KINDS:
+        try:
+            task_id = sup.submit(action, rest)
+        except ValueError as exc:
+            yield f"**/workers**: {exc}"
+            return
+        yield f"Worker {task_id} queued. `/workers status {task_id}` shows what it found."
+        return
+    if action == "status":
+        if rest:
+            row = sup.snapshot(rest)
+            yield f"**{row['kind']}** · {row['status']} · {row['notes']} note(s)\n{row['summary'] or row['error']}" if row \
+                else f"No worker called {rest}."
+            return
+        yield sup.describe()
+        return
+    if action == "cancel":
+        yield "Cancelled." if rest and sup.cancel(rest) else "No queued or running worker with that id."
+        return
+    if action == "clear":
+        yield f"Cleared finished reports ({sup.clear()} still queued or running)."
+        return
+    yield ("**/workers**: use " + " | ".join(f"`{k}`" for k in W.KINDS) +
+           " or `status [id]`, `cancel <id>`, `clear`.")
 
 
 @command("brief", "/brief [note.md]", "Read or list this chat's text references", "Knowledge")

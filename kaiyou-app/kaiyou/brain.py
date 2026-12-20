@@ -13,11 +13,10 @@ import re
 import threading
 import time
 import unicodedata
-import zipfile
 from array import array
 from collections import OrderedDict, deque
 
-from . import agent_tools, preferences
+from . import agent_tools, manifest, preferences, readers
 from .llm import Cancelled, OllamaError, ToolCalls
 from .store import jaccard, tokens, trust_level, trust_rank
 
@@ -36,7 +35,8 @@ KEYWORD_MIN_MATCH = 0.3   # share of a question's informative words a stored fac
 TEXT_EXT = {".txt", ".md", ".markdown", ".py", ".js", ".ts", ".json", ".csv", ".log", ".html", ".htm", ".xml", ".ini",
             ".cfg", ".yaml", ".yml", ".bat", ".ps1", ".c", ".cpp", ".h", ".hpp", ".cs", ".java", ".toml",
             ".rtf", ".lua", ".sh"}
-DOC_EXT = {".pdf", ".docx"}
+DOC_EXT = readers.DOC_EXT
+MAX_DOC_BYTES = 64 * 1024 * 1024
 SKIP_DIRS = {"node_modules", ".git", "__pycache__", "venv", ".venv", "env", ".idea", ".vs", "site-packages",
              ".cache", "dist", "build", "$recycle.bin", "appdata"}
 
@@ -89,25 +89,11 @@ FORGET_CUE = re.compile(
 
 # ---------------------------------------------------------------- file reading
 def read_file_text(path):
-    """Best-effort plain text from a file (txt/code/pdf/docx). Returns '' if unreadable."""
+    """Best-effort plain text from a file (txt/code and documents). Returns '' if unreadable."""
     ext = os.path.splitext(path)[1].lower()
     try:
-        if ext == ".pdf":
-            try:
-                from pypdf import PdfReader
-            except ImportError:
-                return ""
-            reader = PdfReader(path)
-            return "\n\n".join((p.extract_text() or "") for p in reader.pages[:500])
-        if ext == ".docx":
-            try:
-                import docx  # python-docx
-                return "\n".join(p.text for p in docx.Document(path).paragraphs)
-            except ImportError:
-                with zipfile.ZipFile(path) as z:
-                    xml = z.read("word/document.xml").decode("utf-8", "replace")
-                xml = re.sub(r"</w:p>", "\n", xml)
-                return re.sub(r"<[^>]+>", "", xml)
+        if ext in DOC_EXT:
+            return readers.read_document(path)
         with open(path, "rb") as f:
             raw = f.read(MAX_FILE_BYTES)
         if b"\x00" in raw[:4096]:
@@ -262,16 +248,25 @@ class Brain:
         return vec
 
     def check_embed_model(self):
-        """If the embedding model changed, old vectors are useless: clear them (re-made in background)."""
+        """If the embedding model (or its vector size) changed, old vectors are useless: clear them
+        (re-made in the background). The model name and dimension are kept in the store (T-14)."""
         current = self.cfg.get("embed_model")
         used = self.store.kv_get("embed_model_used")
-        if used and used != current:
-            log.info("embed model changed %s -> %s; re-embedding", used, current)
+        ident = self.store.embedding_identity()
+        changed = bool(used and used != current)
+        if not changed and ident.get("model") and ident.get("model") != current:
+            changed = True
+        if not changed and ident and not self.store.embedding_is_current(current):
+            changed = True
+        if changed:
+            log.info("embed model changed %s -> %s; re-embedding", used or ident.get("model"), current)
             self.store.clear_embeddings()
             self._qcache.clear()
         if used != current:
             self.store.kv_set("embed_model_used", current)
             self._wake.set()
+        if ident.get("model") != current or (changed and ident.get("dim") != self.store.embedding_dim()):
+            self.store.set_embedding_identity(current, self.store.embedding_dim() or ident.get("dim"))
 
     # ------------------------------------------------------------ items
     def add_item(self, kind, text, importance=3, meta=None, embed_text=None, dedupe=None):
@@ -429,6 +424,9 @@ class Brain:
         parts.append("Guidelines: be concise and practical, use markdown for steps/code, say so when you are "
                      "unsure instead of guessing, never invent facts about the user. The user can type /help to "
                      "see slash commands (e.g. /remember, /idea, /todo, /learn, /decompile).")
+        catalogue = manifest.text(self.cfg)
+        if catalogue:
+            parts.append(catalogue)
         return "\n\n".join(parts)
 
     def history(self, conv_id, exclude_mid=None):
@@ -489,6 +487,7 @@ class Brain:
         msgs += hist
         msgs.append({"role": "user", "content": text})
         used = [m["id"] for m in ctx["memories"]]
+        self._last_context = (ctx["knowledge"], bool(ctx["memories"] or ctx["knowledge"] or ctx["examples"]))
         if sources is not None:
             sources.extend(self._file_sources(ctx["knowledge"]))
             if used:
@@ -502,6 +501,7 @@ class Brain:
         try:
             sources = []
             msgs, used = self.build_messages(conv_id, text, exclude_mid, sources=sources)
+            passages, known = self._last_context
             streamed = False
             try:
                 for piece in self._stream_answer(msgs, cancel):
@@ -528,6 +528,7 @@ class Brain:
                 self.store.touch_items(used)
                 if not streamed:
                     return
+            self._explorer("after_answer", text, passages, known)
             if conv_id and (cancel is None or not cancel.is_set()):
                 with self._act_lock:
                     self._answer_sources[conv_id] = tuple(sources)
@@ -536,6 +537,14 @@ class Brain:
                         self._answer_sources.popitem(last=False)
         finally:
             self._end()
+
+    def _explorer(self, event, *args):
+        """Tell the web explorer what an answer used or missed. Learning must never break the chat."""
+        try:
+            from . import explorer
+            getattr(explorer, event)(self, *args)
+        except Exception:
+            log.exception("explorer %s failed", event)
 
     def _stream_answer(self, msgs, cancel):
         """Plain streaming, or a bounded tool-calling loop when `agent_tools` is on."""
@@ -673,6 +682,10 @@ class Brain:
         question = self.store.prev_user_message(msg["conv_id"], message_id)
         if not question or question.startswith("/"):
             return
+        if rating < 0:
+            with self._act_lock:
+                sources = self._answer_sources.get(msg["conv_id"])
+            self._explorer("bad_answer", question, sources)
         meta = {"question": _clip(question, 1000), "answer": _clip(msg["content"], 2500), "message_id": message_id}
         if rating > 0:
             self.add_item("example", _clip(question, 300), meta=meta, embed_text=question, dedupe=False)
@@ -1166,7 +1179,8 @@ class Brain:
                     full = os.path.join(dirpath, fn)
                     try:
                         from .markdown_import import EXTENSIONS
-                        if ext not in EXTENSIONS and os.path.getsize(full) > MAX_FILE_BYTES:
+                        limit = MAX_DOC_BYTES if ext in DOC_EXT else MAX_FILE_BYTES
+                        if ext not in EXTENSIONS and os.path.getsize(full) > limit:
                             continue
                     except OSError:
                         continue

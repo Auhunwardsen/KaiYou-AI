@@ -2,6 +2,8 @@
 
 Order, not dates. One stage is finished before the next becomes the focus. Status per feature: [FEATURES.md](FEATURES.md).
 
+Research and performance ideas from the v5 plan, and what is real in them: [MASTER_PLAN_V5_NOTES.md](reference/MASTER_PLAN_V5_NOTES.md).
+
 ## Now: 1.6, organized and trustworthy
 
 1. KaiYou name everywhere, one docs folder, save-first Git rule.
@@ -53,3 +55,27 @@ Unfinished, untested and older than `development`, from before the rename to Kai
 | `work-hub` | Dashboard changes |
 | `work-tools` | Editor changes |
 | `work-fl` | FL Companion layout and shared UI helpers |
+
+## What is next, in order (checkpoint 28)
+
+Finished and in git: T-18 (one slice policy), T-22 (partial - dashboard adopted the craft layer), T-23 (Studio
+Bridge), T-32 (one entry point), T-33 (video as atoms), T-34 (interconnection + white paper), T-35 (the neural
+system wired to the shared memory and the one slice).
+
+Still open, most useful first:
+
+1. **T-19 per-OS pools** - the slice policy must speak to Windows, Linux and macOS. Needs one decision first:
+   where the pool definitions live.
+2. **T-12 the gate** - the approval tiers exist and are wired; `commands.GATED_TIERS` stays empty until the owner
+   names which commands must ask first.
+3. **T-09 fault tests** - Skin Studio / Editor preview isolation: exports, thumbnails and a mid-render hardware
+   fault.
+4. **T-11 branch review** - the remaining `work-*` branches: keep what is better, delete the rest.
+5. **T-22 the rest of the GUI** - `skeletons.py` is used in the dashboard only; the chat window and the other
+   windows still to adopt it.
+6. **Wire `video_plan.render_frame` to the real `videogen` pipeline** so `/makevideo` gains ask-first, per-frame
+   resume and one-frame peak load.
+7. **Feed researched PBR reference values into the generated Blender material script** (`BLENDER_MAKE_MATERIAL`).
+
+Re-measure after any change to the invented layer: `cd kaiyou-app && python ../dev/measure_compute.py`, and
+commit `dev/compute_quality.json` with the change.

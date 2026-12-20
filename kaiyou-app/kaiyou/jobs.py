@@ -173,7 +173,7 @@ class JobQueue:
             self.jobs[job.id] = job
             self._save()
             self.cond.notify_all()
-        told = False
+        told, ticket = False, None
         try:
             # 1. wait for our turn
             while True:
@@ -212,6 +212,16 @@ class JobQueue:
                 waited += self.polite_poll
                 job.seen = self.clock()
             self._checkpoint(job)
+            # 3. the one heavy slot, shared with work plans, the compute fabric and the agents
+            from kaiyou import slices
+            said = None
+            while not job.cancel and (ticket := slices.acquire(f"job:{job.id}")) is None:
+                if said != (said := slices.busy()) and said:
+                    job.progress = f"waiting: {said} is using the PC"
+                    yield f"Job {job.id} is waiting: {said} is using the PC.\n"
+                with self.cond:
+                    self.cond.wait(self.poll)
+                job.seen = self.clock()
             if job.cancel:
                 self._finish(job, "cancelled", "cancelled while waiting")
                 yield f"Job {job.id} cancelled.\n"
@@ -219,7 +229,7 @@ class JobQueue:
             with self.cond:
                 job.state, job.started = "running", self.clock()
                 self._save()
-            # 3. run it
+            # 4. run it
             out = factory()
             if isinstance(out, dict):
                 out = [out.get("text", "")]
@@ -254,6 +264,8 @@ class JobQueue:
             self._finish(job, "failed", f"{type(e).__name__}: {e}"[:200])
             raise
         finally:
+            if ticket is not None:
+                slices.release(ticket)
             with self.cond:
                 if job.state in ACTIVE:   # any other way out: never leave the slot taken
                     job.state = "failed"
