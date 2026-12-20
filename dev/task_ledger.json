@@ -1,7 +1,7 @@
 {
   "project": "KaiYou Suite",
   "source_baseline": "1.5.1",
-  "checkpoint": 2,
+  "checkpoint": 3,
   "resume_task": "T-09",
   "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
   "tasks": [
@@ -75,7 +75,23 @@
       "status": "in_progress",
       "owner": null,
       "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
-      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md."
+      "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Exports, thumbnails and mid-render hardware faults remain to be checked. See docs/ROADMAP.md. Verified against main: dev/task_ledger.json checkpoint 3, 2026-12-20."
+    },
+    {
+      "task_id": "T-10",
+      "priority": "P1",
+      "status": "queued",
+      "owner": null,
+      "objective": "Review and merge the finished work-links branch: web explorer, media-to-text and document readers.",
+      "evidence": ""
+    },
+    {
+      "task_id": "T-11",
+      "priority": "P1",
+      "status": "queued",
+      "owner": null,
+      "objective": "Review the saved work-* branches in docs/ROADMAP.md, keep what is better, delete the rest.",
+      "evidence": ""
     }
   ],
   "roadmap": [
