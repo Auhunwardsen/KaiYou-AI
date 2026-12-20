@@ -259,3 +259,25 @@ def test_window_routes_bypass_streaming_queue():
     gui.KaiYouWindow.send(win, "/studio tools")
     win.open_dashboard.assert_not_called()
     assert win.pending == ["/studio tools"]
+
+
+def test_module_recovers_after_transient_import_failure(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    now = Mock(return_value=10)
+    mod = SimpleNamespace(COMMANDS={"sample": {}}, run=lambda name, args: None)
+    loader = Mock(side_effect=[ImportError("missing dependency"), mod])
+    monkeypatch.setattr(C, "time", SimpleNamespace(monotonic=now))
+    monkeypatch.setattr(C, "importlib", SimpleNamespace(import_module=loader))
+    monkeypatch.setattr(C, "_mod_cache", {})
+    monkeypatch.setattr(C, "_import_retry_at", {})
+    monkeypatch.setattr(C, "BUILTIN_MODULES", ["sample_module"])
+    monkeypatch.setattr(C, "disabled_modules", lambda: set())
+    for _ in range(10):
+        assert "sample" not in C._builtin_commands()
+    assert loader.call_count == 1
+    now.return_value += C._IMPORT_RETRY_SECONDS
+    assert C._builtin_commands()["sample"][0] is mod
+    assert C._load("sample_module") is mod
+    assert loader.call_count == 2 and not C._import_retry_at
