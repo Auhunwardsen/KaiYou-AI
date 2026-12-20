@@ -10,7 +10,8 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 3. Undo gaps: `/clean` and the Chrome cache clear are recorded now. Audit the remaining commands.
 4. Closed means closed: built, also after a crash. Try it with a real Ollama and on macOS.
 5. Check that every cache, log, backup and test copy has a size limit. Record idle processor and memory use.
-6. Review the saved branches below, keep what is better, delete the rest.
+6. First right-panel layout slice: the Hub has a resizable, saved details panel; keep the shared design adaptable as more windows adopt it.
+7. Review the saved branches below, keep what is better, delete the rest.
 
 ## Next: 1.7, a brain you can trust
 
@@ -29,7 +30,7 @@ Order, not dates. One stage is finished before the next becomes the focus. Statu
 2. CS2: seed preview, smoother surfaces, knives and gloves.
 3. Music and sound from a description, through the same worker, queue and memory checks as pictures.
 4. Coding help that reads a project folder and proposes changes as a diff.
-5. Collapsible right-hand panel.
+5. Extend the collapsible right-hand panel consistently across the creative studios.
 
 ## Later: 2.0, Game Studio
 

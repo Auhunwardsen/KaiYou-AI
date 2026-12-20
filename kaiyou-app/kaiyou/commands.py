@@ -242,7 +242,8 @@ def all_names(plugins=None):
 
 def reserved_names():
     """Names plugins may not take over."""
-    return set(REGISTRY) | set(ALIASES) | {"timer"} | set(_builtin_commands())
+    from .capabilities import WINDOW_NAMES
+    return set(REGISTRY) | set(ALIASES) | set(WINDOW_NAMES) | set(_builtin_commands())
 
 
 def parse(text):

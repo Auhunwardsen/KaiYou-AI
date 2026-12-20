@@ -2,6 +2,13 @@
 
 Set by the owner. They apply to the app, to KaiYou's own AI and to anyone working on the code.
 
+## Evolving the rules
+
+These rules guide current work; they are not a reason to block the product from evolving. When the owner asks for a
+change that outgrows a design or architecture rule, update that rule deliberately and record the reason, scope and
+verification. Do not silently bypass requirements. Preserve safety, privacy and reversibility safeguards unless the
+owner explicitly changes them.
+
 ## The rules that come first
 
 1. **Nothing is lost.** Every change to the PC is recorded and `/revert` undoes it. Anything destructive needs a
@@ -67,7 +74,9 @@ Set by the owner. They apply to the app, to KaiYou's own AI and to anyone workin
 
 1. Smallest correct change. Keep behavior and public names. Standard library first; a new dependency needs a reason,
    a switch and a fallback.
-2. New behavior needs a test. Speed claims need a before and after measurement on the same input.
+2. New behavior needs a test. Keep CI workflows, dependencies, test selectors and supported-platform coverage aligned
+   with the project as it evolves; verify the exact commit's Actions run. Speed claims need a before and after
+   measurement on the same input.
 3. Say what was tested and what was not. Use **built**, **built (simulated)**, **partial** or **planned**. Reports
    from agents are claims until the tests and the diff have been checked.
 4. Never open windows or steal focus while the owner is using the PC. Run tests headless in a temporary profile.
@@ -75,7 +84,10 @@ Set by the owner. They apply to the app, to KaiYou's own AI and to anyone workin
 
 ## Git
 
-- Work lands on `development`. `main` moves only when the owner says so, by fast-forward. Never force-push.
+- Work lands on the development branch for its target app version. The current `development` branch is the active
+  1.6 line; start each later version from updated `main`.
+- Promote a finished version to `main` through a PR with owner approval. GitHub Auto-Merge waits for required CI; no
+  manual merge is needed. Local checkouts still need to pull remote updates. Never force-push.
 - One branch per piece of work, merged and deleted when done. Unfinished work is committed and pushed, marked WIP.
 - **Save first:** commit and push after every finished step, even unfinished work on a `work-*` branch. The full rule
   for every AI and helper is in [AGENTS.md](../AGENTS.md).

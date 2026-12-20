@@ -18,6 +18,8 @@ read by Claude Code (through `CLAUDE.md`) and OpenCode. Keep it short; details a
 10. No tokens, passwords, emails or personal paths in the repo.
 11. Skin Studio is strictly for CS2. Do not make it work for other games or general 3D work; a universal tool is a
     separate idea for later (see `TODO.md`).
+12. Project rules guide current work but can evolve when the owner directs a change. Update the relevant rule
+    deliberately; do not silently bypass it or weaken safety, privacy or reversibility.
 
 ## Where things are
 
@@ -39,6 +41,9 @@ Run from `kaiyou-app/`, headless so no windows open. Use targeted tests while wo
     KAIYOU_HEADLESS_TESTS=1 PYTHONUTF8=1 python -m pytest -q -p no:cacheprovider tests ../project-board ../dev
 
 On the owner's PC `python` is `../../test-runtime/python/python.exe`. New behaviour needs a test.
+Keep CI aligned with the whole project: update workflow test selectors, dependencies and supported-platform coverage
+alongside feature changes. Check the Actions result for the exact pushed commit; CI maintenance is ongoing, not only
+a release task.
 
 ## Git: save first, always
 
@@ -50,7 +55,9 @@ For every AI model, helper and person. Work that is not on GitHub does not count
    run low: a session can end without warning.
 3. **Unfinished work is fine.** Push it to your own `work-*` branch. Start the message with `WIP:` and say what is
    done, what is broken and what is next. It does not need to pass tests.
-4. `development` only gets work that passes its tests. `main` only moves when the owner asks.
+4. Use one development branch per planned main app version. The current `development` branch is the active 1.6 line;
+   start each later version from updated `main`. Promote a finished version through a PR to `main` with the owner's
+   approval; GitHub Auto-Merge waits for required CI. Local checkouts still need `git pull --ff-only` to receive updates.
 5. Never force-push. Never commit passwords, tokens, personal data or model files: the repository is public.
 6. **Stop:** commit, push, and confirm with `git status -sb` that nothing is ahead or uncommitted.
 

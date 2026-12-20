@@ -34,7 +34,9 @@ WINDOW_COMMANDS = (
     ("skinstudio", "/skinstudio [image]", "CS2 Skin Studio window: design original weapon finishes and export Workshop-ready TGAs", "Media"),
     ("center", "/center", "Live Command Center", "Self"),
     ("dashboard", "/dashboard", "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time", "Self"),
+    ("panel", "/panel", "Show or hide the details panel", "Tools"),
 )
+WINDOW_NAMES = frozenset(command[0] for command in WINDOW_COMMANDS)
 LISTED_WINDOW = frozenset({"timer"})  # window commands that list_commands() has always included
 
 _GROUP_HUB = {"Chat": "ask", "Daily": "ask", "Research": "ask", "Memory": "learn", "Ideas & Notes": "learn",
@@ -111,7 +113,6 @@ def collect(core, builtins, plugins, aliases, window=True):
         add(n, c["usage"], c["desc"], c["group"], "core", getattr(c.get("fn"), "__module__", "") or "")
     for n, (mod, spec) in builtins.items():
         add(n, spec.get("usage") or "/" + n, spec.get("desc", ""), spec["group"], "builtin", getattr(mod, "__name__", ""))
-    before_window = set(names)  # list_commands() has always checked plugins against the names without the window ones
     for n, usage, desc, group in WINDOW_COMMANDS:
         if n not in names and (window or n in LISTED_WINDOW):
             add(n, usage, desc, group, "window", "kaiyou.gui")
@@ -119,7 +120,7 @@ def collect(core, builtins, plugins, aliases, window=True):
         try:
             if not isinstance(c, dict) or not _NAME_RE.match(str(n)):
                 raise ValueError("not a command entry or a bad name")
-            if n in before_window:
+            if n in names or n in WINDOW_NAMES:
                 continue  # a plugin never replaces a command that exists (same as before)
             out.append(_cap(n, str(c.get("usage") or "/" + n), str(c.get("desc") or ""), "Plugins", "plugin",
                             "plugin:" + str(c.get("plugin", "?"))))

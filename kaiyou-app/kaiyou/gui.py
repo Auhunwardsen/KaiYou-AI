@@ -84,7 +84,8 @@ LOCAL_COMMANDS = [{"cmd": "/timer", "usage": "/timer 10m [label] | list | cancel
                   {"cmd": "/center", "usage": "/center", "desc": "Live Command Center", "group": "Self"},
                   {"cmd": "/dashboard", "usage": "/dashboard",
                    "desc": "Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time",
-                   "group": "Self"}]
+                   "group": "Self"},
+                  {"cmd": "/panel", "usage": "/panel", "desc": "Show or hide the details panel", "group": "Tools"}]
 # Order of command groups in the "/" palette (matches what the command modules actually produce).
 GROUP_ORDER = ["Chat", "Daily", "Memory", "Ideas & Notes", "Knowledge", "Research", "Music", "Media", "Files",
                "PC", "Safety", "Power tools", "Labs", "Games", "Study", "Self", "Tools", "AI Model", "Plugins"]
@@ -810,6 +811,12 @@ class KaiYouWindow:
         self.sidebar_w = None  # None = never resized (default width); else the width the owner dragged it to
         if gui.get("sidebar_w") is not None:
             self.sidebar_w = winplace.clamp_pane_width(gui.get("sidebar_w"), None, UI_SCALE, int(56 * UI_SCALE))
+        self.right_panel_w = None
+        if gui.get("right_panel_w") is not None:
+            self.right_panel_w = winplace.clamp_pane_width(
+                gui.get("right_panel_w"), None, UI_SCALE, int(56 * UI_SCALE), lo=180, hi=420)
+        self.right_panel_on = bool(gui.get("right_panel", False))
+        self._right_auto_hidden = False
         if not self.hosted:
             geo = gui.get("geometry") or "1100x750"
             try:  # a saved position on a monitor that is gone (or off the edge) is pulled back onto a screen
@@ -907,6 +914,7 @@ class KaiYouWindow:
     def _build(self):
         r, f = self.root, self.fonts
         r.grid_columnconfigure(2, weight=1)
+        r.grid_columnconfigure(3, minsize=5)
         r.grid_rowconfigure(0, weight=1)
 
         # ---- icon rail: one click opens each part of KaiYou (commands still work for typists)
@@ -954,6 +962,7 @@ class KaiYouWindow:
         il.bind("<Delete>", lambda e: self.delete_item())
         il.bind("<space>", lambda e: (self.toggle_item(), "break")[1])
         il.bind("<Button-1>", self._item_click, add="+")
+        il.bind("<<ListboxSelect>>", self._item_selected, add="+")
         il.bind("<Button-3>", self._item_menu)
         self.add_entry = PEntry(ip, "+ Add…", font=f["ui"], bg=PANEL2)
         self.add_entry.pack(fill="x", padx=(14, 8), pady=(6, 2), ipady=3)
@@ -995,6 +1004,10 @@ class KaiYouWindow:
             button = FlatButton(header_content, label, action, "bare", font=f["small_b"], padx=8, pady=5, icon=icon)
             button.pack(side="right")
             self.header_actions.append(button)
+        self.details_button = FlatButton(header_content, "Details", self.toggle_right_panel, "bare",
+                                         font=f["small_b"], padx=8, pady=5)
+        self.details_button.pack(side="right")
+        self._button_tip(self.details_button, "Details panel", key="i", shift=True)
         self.title_lbl.pack(side="left", fill="x", expand=True, padx=7)
         tk.Frame(head, bg=BORDER, height=1).pack(fill="x", padx=16)
 
@@ -1049,9 +1062,11 @@ class KaiYouWindow:
         self.pal_list.pack(fill="both", expand=True)
         self.pal_list.bind("<ButtonRelease-1>", lambda e: self._pal_accept(send_if_complete=False))
 
+        self._build_right_panel(r)
+
         # ---- status bar
         bar = self.bar = tk.Frame(r, bg=PANEL2)
-        bar.grid(row=1, column=0, columnspan=3, sticky="ew")
+        bar.grid(row=1, column=0, columnspan=5, sticky="ew")
         self.st_dot = tk.Label(bar, text="●", bg=PANEL2, fg=MUTED, font=f["small"])
         self.st_dot.pack(side="left", padx=(10, 3), pady=3)
         self.st_model = tk.Label(bar, text="Connecting to Ollama…", bg=PANEL2, fg=SOFT, font=f["small"])
@@ -1133,6 +1148,155 @@ class KaiYouWindow:
         grip.bind("<Home>", reset)
         sb.bind("<Configure>", lambda e: self.item_hint.configure(wraplength=max(120, e.width - 12)), add="+")
 
+    def _build_right_panel(self, root):
+        panel = self.right_panel = tk.Frame(root, bg=PANEL, width=self._right_panel_width())
+        panel.grid(row=0, column=4, sticky="nse")
+        panel.grid_propagate(False)
+        panel.pack_propagate(False)
+
+        top = tk.Frame(panel, bg=PANEL)
+        top.pack(fill="x", padx=SP["lg"], pady=(SP["lg"], SP["md"]))
+        tk.Label(top, text="Details", bg=PANEL, fg=TEXT, font=self.fonts["ui_b"]).pack(anchor="w")
+        self.detail_title = tk.Label(panel, text="", bg=PANEL, fg=SOFT, font=self.fonts["small_b"],
+                                     justify="left", anchor="nw", wraplength=max(120, self._right_panel_width() - 32))
+        self.detail_title.pack(fill="x", padx=SP["lg"], pady=(0, SP["sm"]))
+        body = tk.Frame(panel, bg=PANEL)
+        body.pack(fill="both", expand=True, padx=(SP["lg"], SP["sm"]), pady=(0, SP["lg"]))
+        self.detail_body = tk.Text(body, bg=PANEL, fg=SOFT, bd=0, highlightthickness=0, wrap="word",
+                                   font=self.fonts["small"], padx=0, pady=2, cursor="arrow", takefocus=0,
+                                   spacing1=2, spacing3=4)
+        scrollbar = ttk.Scrollbar(body, orient="vertical", command=self.detail_body.yview,
+                                  style="Side.Vertical.TScrollbar")
+        self.detail_body.configure(yscrollcommand=scrollbar.set, state="disabled")
+        self.detail_body.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        grip = self.right_panel_splitter = tk.Frame(root, width=5, bg=BG, cursor="sb_h_double_arrow",
+                                                   takefocus=1, highlightthickness=0)
+        grip.grid(row=0, column=3, sticky="ns")
+        self._right_grip_on = False
+
+        def paint(color=None):
+            grip.configure(bg=color or (ACCENT if grip.focus_get() is grip else BG))
+
+        def drag(e):
+            self._set_right_panel_width(self._right_drag_w + self._right_drag_x - e.x_root)
+
+        def press(e):
+            self._right_grip_on = True
+            self._right_drag_x = e.x_root
+            self._right_drag_w = self.right_panel.winfo_width()
+            paint(ACCENT)
+            grip.focus_set()
+
+        def release(_e):
+            self._right_grip_on = False
+            paint(BORDER)
+
+        def step(delta):
+            self._set_right_panel_width(self.right_panel.winfo_width() + delta)
+            return "break"
+
+        def reset(_e=None):
+            self.right_panel_w = None
+            self._apply_right_panel_width()
+            return "break"
+
+        grip.bind("<Enter>", lambda e: paint(BORDER))
+        grip.bind("<Leave>", lambda e: None if self._right_grip_on else paint())
+        grip.bind("<FocusIn>", lambda e: paint(ACCENT))
+        grip.bind("<FocusOut>", lambda e: paint(BG))
+        grip.bind("<ButtonPress-1>", press)
+        grip.bind("<B1-Motion>", drag)
+        grip.bind("<ButtonRelease-1>", release)
+        grip.bind("<Double-Button-1>", reset)
+        grip.bind("<Left>", lambda e: step(16))
+        grip.bind("<Right>", lambda e: step(-16))
+        grip.bind("<Home>", reset)
+        if not self.right_panel_on:
+            panel.grid_remove()
+            grip.grid_remove()
+
+    def _right_panel_width(self, window_w=None):
+        if window_w is None:
+            width = self.root.winfo_width()
+            window_w = width if width > 1 else None
+        sidebar_w = self._sidebar_width(window_w) if self.sidebar.winfo_ismapped() else 0
+        rail_w = int(self.rail.cget("width")) + sidebar_w
+        want = self.right_panel_w if self.right_panel_w is not None else round(260 * UI_SCALE)
+        return winplace.clamp_pane_width(want, window_w, UI_SCALE, rail_w, lo=180, hi=420, main_min=360)
+
+    def _right_panel_min_width(self):
+        rail_w = int(self.rail.cget("width"))
+        if self.sidebar.winfo_ismapped():
+            rail_w += self._sidebar_width()
+        return rail_w + round((180 + 360) * UI_SCALE)
+
+    def _set_right_panel_width(self, width):
+        ww = self.root.winfo_width()
+        self.right_panel_w = winplace.clamp_pane_width(
+            width, ww if ww > 1 else None, UI_SCALE,
+            int(self.rail.cget("width")) +
+            (self._sidebar_width() if self.sidebar.winfo_ismapped() else 0),
+            lo=180, hi=420, main_min=360)
+        self._apply_right_panel_width()
+
+    def _apply_right_panel_width(self):
+        want = self._right_panel_width()
+        if int(self.right_panel.cget("width")) != want:
+            self.right_panel.configure(width=want)
+        self.detail_title.configure(wraplength=max(120, want - 32))
+
+    def _sync_right_panel_visibility(self, window_w=None):
+        if not self.right_panel_on:
+            return
+        if window_w is None:
+            window_w = self.root.winfo_width()
+        visible = self.right_panel.winfo_ismapped()
+        minimum = self._right_panel_min_width()
+        if visible and window_w < minimum:
+            self.right_panel.grid_remove()
+            self.right_panel_splitter.grid_remove()
+            self._right_auto_hidden = True
+        elif self._right_auto_hidden and window_w >= minimum + 40:
+            self.right_panel.grid()
+            self.right_panel_splitter.grid()
+            self._right_auto_hidden = False
+        if self.right_panel.winfo_ismapped():
+            self._apply_right_panel_width()
+
+    def _set_details(self, title, body):
+        self.detail_title.configure(text=title)
+        self.detail_body.configure(state="normal")
+        self.detail_body.delete("1.0", "end")
+        self.detail_body.insert("1.0", body)
+        self.detail_body.configure(state="disabled")
+
+    def _show_conversation_details(self, conversation):
+        if not conversation:
+            self._set_details("Details", "Select a conversation or saved item to inspect it.")
+            return
+        title = (conversation.get("title") or "Untitled").strip()
+        body = "Conversation"
+        if conversation.get("updated"):
+            body += "\nUpdated: " + str(conversation["updated"])
+        self._set_details(title, body)
+
+    def _show_item_details(self, item):
+        if not item:
+            self._set_details("Details", "Select a saved item to inspect it.")
+            return
+        kind = dict(KINDS).get(self.kind, "Saved item")
+        body = []
+        if self.kind == "todo":
+            body.append("Status: " + ("Complete" if item.get("done") else "Open"))
+        if item.get("created"):
+            body.append("Created: " + str(item["created"]))
+        body.extend(("", str(item.get("text") or "")))
+        self._set_details(kind, "\n".join(body).lstrip())
+
+    def _item_selected(self, _event=None):
+        self._show_item_details(self._cur_item())
+
     def _set_sidebar_width(self, width):
         ww = self.root.winfo_width()
         self.sidebar_w = winplace.clamp_pane_width(width, ww if ww > 1 else None, UI_SCALE,
@@ -1184,6 +1348,7 @@ class KaiYouWindow:
             uikit.accel(w, "k", lambda e: self._focus_input())
             uikit.accel(w, "n", lambda e: (self.new_chat(), "break")[1])
             uikit.accel(w, "b", lambda e: (self.toggle_sidebar(), "break")[1])
+            uikit.accel(w, "i", lambda e: (self.toggle_right_panel(), "break")[1], shift=True)
             uikit.accel(w, "comma", lambda e: (self.open_settings(), "break")[1])
             uikit.accel(w, "p", lambda e: (self.open_palette_button(), "break")[1], shift=True)
         for widget in ((self.root, self.inp) if self.hosted else (self.root,)):
@@ -1336,6 +1501,9 @@ class KaiYouWindow:
         if low == "/new":
             self.new_chat()
             return
+        if low == "/panel":
+            self.toggle_right_panel()
+            return
         if self.streaming:
             self.pending.append(text)
             self.toast("Queued: runs after this reply")
@@ -1413,6 +1581,7 @@ class KaiYouWindow:
         self.show_welcome()
         self.conv_list.selection_clear(0, "end")
         self.title_lbl.configure(text="New chat")
+        self._set_details("New chat", "This conversation has not started yet.")
         self._focus_input()
 
     def show_welcome(self):
@@ -1429,6 +1598,7 @@ class KaiYouWindow:
             return
         self.conv_id = conv.get("id")
         self.title_lbl.configure(text=conv.get("title") or "Chat")
+        self._show_conversation_details(conv)
         self.tr.clear()
         self._welcome = False
         self.msgs.clear()
@@ -1569,6 +1739,11 @@ class KaiYouWindow:
             return
         sel = self.pal_list.curselection()
         c = self._pal_items[sel[0] if sel else 0]
+        if c["cmd"] == "/panel":
+            self.toggle_right_panel()
+            self._set_input("")
+            self._hide_palette()
+            return "break"
         usage = c.get("usage") or c["cmd"]
         takes_args = len(usage.split()) > 1
         if send_if_complete and not takes_args:
@@ -1603,6 +1778,38 @@ class KaiYouWindow:
             self.sidebar.grid()
         else:
             self.sidebar.grid_remove()
+        self._sync_right_panel_visibility()
+
+    def toggle_right_panel(self, show: bool | None = None):
+        show = (not self.right_panel_on) if show is None else bool(show)
+        self.right_panel_on = show
+        self._right_auto_hidden = False
+        if show:
+            self.right_panel.grid()
+            self.right_panel_splitter.grid()
+            self._apply_right_panel_width()
+            self._sync_right_panel_visibility()
+        else:
+            self.right_panel.grid_remove()
+            self.right_panel_splitter.grid_remove()
+
+    def _sync_right_panel_visibility(self, window_w=None):
+        if not self.right_panel_on:
+            return
+        if window_w is None:
+            window_w = self.root.winfo_width()
+        visible = self.right_panel.winfo_ismapped()
+        minimum = self._right_panel_min_width()
+        if visible and window_w < minimum:
+            self.right_panel.grid_remove()
+            self.right_panel_splitter.grid_remove()
+            self._right_auto_hidden = True
+        elif self._right_auto_hidden and window_w >= minimum + 40:
+            self.right_panel.grid()
+            self.right_panel_splitter.grid()
+            self._right_auto_hidden = False
+        if self.right_panel.winfo_ismapped():
+            self._apply_right_panel_width()
 
     def _on_root_resize(self, e):
         if e.widget is not self.root:
@@ -1627,9 +1834,16 @@ class KaiYouWindow:
             self.sidebar.grid()
             self.sidebar_on = True
             self._auto_hidden = False
+        self._sync_right_panel_visibility(e.width)
 
     def show_tab(self, kind):
         self.kind = kind
+        if kind is None:
+            self._set_details("Details", "Select a conversation to inspect it.")
+        elif kind == "activity":
+            self._set_details("Details", "Activity details are available for chats and saved items.")
+        else:
+            self._set_details("Details", f"Select a {dict(KINDS)[kind].lower()} item to inspect it.")
         self.sidebar_title.configure(text={None: "Recent chats", "activity": "Recent activity", **dict(KINDS)}[kind])
         for k, b in self.tab_btns.items():
             b.set_kind("tabon" if k == kind else "tab")
@@ -1678,6 +1892,7 @@ class KaiYouWindow:
         if sel is not None:
             lb.selection_set(sel)
             lb.see(sel)
+            self._show_conversation_details(self.convs[sel])
         if not self.convs:
             self._list_note(lb, "No chats yet. Type below to start one.")
 
@@ -1690,6 +1905,7 @@ class KaiYouWindow:
         if i is None or i >= len(self.convs):
             return
         cid = self.convs[i].get("id")
+        self._show_conversation_details(self.convs[i])
         if cid != self.conv_id or self._welcome:
             self.load_conversation(cid)
         if self.root.winfo_width() < 640:
@@ -1762,6 +1978,7 @@ class KaiYouWindow:
                 self._list_note(lb, "Nothing here yet")
                 hint = "Nothing here yet. Type in the box below and press Enter to add one."
         self.item_hint.configure(text=hint)
+        self._show_item_details(None)
         lb.yview_moveto(y)
 
     @staticmethod
@@ -2489,10 +2706,15 @@ class KaiYouWindow:
         if self.hosted:
             state = dict(self.settings.get("gui") or {})
             state["sidebar"] = bool(self.sidebar_on or self._auto_hidden)
+            state["right_panel"] = bool(self.right_panel_on or self._right_auto_hidden)
             if self.sidebar_w is not None:
                 state["sidebar_w"] = int(self.sidebar_w)
             else:
                 state.pop("sidebar_w", None)
+            if self.right_panel_w is not None:
+                state["right_panel_w"] = int(self.right_panel_w)
+            else:
+                state.pop("right_panel_w", None)
             return state
         try:
             zoomed = self.root.state() == "zoomed"
@@ -2500,9 +2722,12 @@ class KaiYouWindow:
             zoomed = False
         geo = self._normal_geo if zoomed and self._normal_geo else self.root.geometry()
         state = {k: v for k, v in (self.settings.get("gui") or {}).items() if k in ("accent", "ui_scale", "theme")}
-        state.update(geometry=geo, zoomed=zoomed, sidebar=bool(self.sidebar_on or self._auto_hidden))
+        state.update(geometry=geo, zoomed=zoomed, sidebar=bool(self.sidebar_on or self._auto_hidden),
+                     right_panel=bool(self.right_panel_on or self._right_auto_hidden))
         if self.sidebar_w is not None:
             state["sidebar_w"] = int(self.sidebar_w)
+        if self.right_panel_w is not None:
+            state["right_panel_w"] = int(self.right_panel_w)
         return state
 
     def close(self):
