@@ -55,6 +55,8 @@ jobs:
           cache-dependency-path: .github/requirements-ci.txt
       - name: Install runtime dependencies
         run: python -m pip install -r .github/requirements-ci.txt
+      - name: Dashboard refresh and retry
+        run: node dev/test_board_refresh.js
       - name: Verify every file in the integrity manifest
         run: python verify.py
       - name: Check installation and command registry
