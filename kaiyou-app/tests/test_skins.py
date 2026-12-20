@@ -962,3 +962,36 @@ def test_export_retry_after_startup_and_render_failure(tmp_path, monkeypatch):
     assert app.q.get_nowait() == ("export", {"version": 2})
     assert previous.read_bytes() == b"prior export" and app.doc["name"] == "edited"
     assert render.call_args.args[0] is not app.doc
+
+
+def test_seed_images_recover_and_deduplicate(monkeypatch):
+    from unittest.mock import Mock
+    from kaiyou import skinstudio as studio
+
+    state = dict.fromkeys("base accent roughness metal pearl pearl_scale flake scale kind".split(), 1)
+    generate = Mock(side_effect=[MemoryError(), OSError(), {"color": Mock()}])
+    monkeypatch.setattr(studio.finish_library, "generate_material", generate)
+    monkeypatch.setattr(studio.ImageTk, "PhotoImage", lambda img: "image")
+    assert studio._seed_images(state, [1, 1]) == {}
+    assert studio._seed_images(state, [2, 3]) == {3: "image"}
+    assert generate.call_count == 3
+
+
+def test_preview_crash_resends_scene_without_local_replay():
+    from unittest.mock import Mock
+    import pytest
+    from kaiyou import skinstudio as studio
+
+    client = studio._PreviewClient(Mock())
+    client.client = Mock()
+    client.local = Mock()
+    scene = (object(), object(), {})
+    req = {"scene": scene, "yaw": 0.5}
+    client.client.request.side_effect = ["prior", RuntimeError("worker lost"), None, "recovered"]
+    assert client.request(req) == "prior"
+    with pytest.raises(RuntimeError, match="worker lost"):
+        client.request(req)
+    assert client.request(req) == "recovered"
+    assert client.client.request.call_args.args[1]["scene"] is scene
+    assert req["yaw"] == 0.5
+    client.local.render.assert_not_called()
