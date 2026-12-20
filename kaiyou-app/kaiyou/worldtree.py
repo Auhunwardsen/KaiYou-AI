@@ -145,9 +145,29 @@ def build(activity=None, seed="kaiyou", width=900.0, height=600.0):
     budget = [SEED_LEAVES + min(MAX_EVENTS, total) * 2]
     depth = min(MAX_DEPTH, 2 + (1 if total > 4 else 0) + (1 if total > 20 else 0) + (1 if total > 60 else 0))
     _grow(seg, depth, rng, budget)
+    _colour_leaves(seg, info["counts"], rng)
     leaves = sum(1 for _ in _leaves(seg))  # twigs carry the leaves
     return {"trunk": seg, "leaves": leaves, "counts": info["counts"], "events": info["events"],
             "total": total, "seed": seed, "width": width, "height": height}
+
+
+def _colour_leaves(trunk, counts, rng):
+    """Give each leaf the source of one real event, in proportion to what happened, so the colours are true.
+
+    Sources that add no growth (weight 0, like "polite" waiting) never get a leaf. With no activity every leaf
+    stays the neutral colour.
+    """
+    pool = []
+    for key, n in sorted(counts.items()):
+        if SOURCES.get(key, DEFAULT_SOURCE)["weight"] > 0:
+            pool.extend([key] * n)
+    if not pool:
+        return
+    rng.shuffle(pool)
+    for i, leaf in enumerate(_leaves(trunk)):
+        key = pool[i % len(pool)]
+        leaf["source"] = key
+        leaf["role"] = SOURCES.get(key, DEFAULT_SOURCE)["role"]
 
 
 def _leaves(seg):
@@ -186,6 +206,7 @@ def role_colour(role, colors):
 def leaf_positions(tree):
     """Where the leaves are, so a caller can find what a click landed near."""
     return [{"x": seg["x1"], "y": seg["y1"], "role": seg.get("role", "MUTED"),
+             "source": seg.get("source", "activity"),
              "depth": seg.get("depth", 0)} for seg in _leaves(tree.get("trunk") or {})]
 
 
@@ -209,11 +230,14 @@ class WorldTreeView:
         self._after_id = None
         self._phase = 0.0
         self._activity_mark = None
+        self._activity = []
+        self._note = ""
         self._status = self.canvas.create_text(
             16, 16, anchor="nw", fill=colors.get("MUTED", colors["TEXT"]), font=(font_family, 10), text="")
         self.canvas.bind("<Configure>", self._on_resize)
         self.canvas.bind("<Button-1>", self._on_click)
         self.canvas.bind("<Visibility>", lambda e: self.start())
+        self.canvas.bind("<Map>", lambda e: self.start())
         self.canvas.bind("<Unmap>", lambda e: self.stop())
         self.redraw()
 
@@ -225,6 +249,8 @@ class WorldTreeView:
         if mark == self._activity_mark:
             return False
         self._activity_mark = mark
+        self._activity = list(activity or [])
+        self._note = ""
         self.tree = build(activity, seed=self.seed, width=self.width, height=self.height)
         self.redraw()
         return True
@@ -243,7 +269,10 @@ class WorldTreeView:
         """Resume the gentle sway while the tab is visible."""
         self._visible = True
         if self._after_id is None:
-            self._after_id = self.canvas.after(self.TICK_MS, self._tick)
+            try:
+                self._after_id = self.canvas.after(self.TICK_MS, self._tick)
+            except self.tk.TclError:          # the canvas is already gone (window closing)
+                self._visible = False
 
     def destroy(self):
         self.stop()
@@ -257,8 +286,7 @@ class WorldTreeView:
         if abs(event.width - self.width) < 24 and abs(event.height - self.height) < 24:
             return
         self.width, self.height = max(320, event.width), max(240, event.height)
-        self.tree = build([], seed=self.seed, width=self.width, height=self.height) if not self._activity_mark \
-            else self.tree
+        self.tree = build(self._activity, seed=self.seed, width=self.width, height=self.height)
         self.redraw()
 
     def redraw(self):
@@ -267,7 +295,8 @@ class WorldTreeView:
         tree = self.tree
         sway = math.sin(self._phase) * self.SWAY
         self._draw_segment(tree["trunk"], sway, 0)
-        c.itemconfigure(self._status, text=branch_summary(tree))
+        line = branch_summary(tree)
+        c.itemconfigure(self._status, text=f"{self._note}  ·  {line}" if self._note else line)
         c.tag_lower("tree")
 
     def _draw_segment(self, seg, sway, depth):
@@ -293,8 +322,10 @@ class WorldTreeView:
         self._after_id = None
         if not self._visible:
             return
-        self._phase += 0.09
         try:
+            if not self.canvas.winfo_viewable():      # tab hidden or window minimized: no sway until mapped again
+                return
+            self._phase += 0.09
             self.redraw()
             self._after_id = self.canvas.after(self.TICK_MS, self._tick)
         except Exception:
@@ -310,5 +341,5 @@ class WorldTreeView:
                 best, best_d = leaf, d
         if best is None or best_d > 40 * 40:
             return
-        label = SOURCES.get(best["role"], DEFAULT_SOURCE)["label"]
-        self.canvas.itemconfigure(self._status, text=f"{label}  ·  {branch_summary(self.tree)}")
+        self._note = SOURCES.get(best.get("source"), DEFAULT_SOURCE)["label"]
+        self.redraw()
