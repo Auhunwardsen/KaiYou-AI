@@ -110,6 +110,21 @@ def _migrate(db: sqlite3.Connection) -> None:
             db.execute(f"PRAGMA user_version = {version}")
 
 
+def _backup_before_migration(db: sqlite3.Connection, path: Path, version: int) -> None:
+    """Copy the learning database before a migration changes its layout (kept: the newest one)."""
+    if not path.exists() or path.stat().st_size == 0:
+        return  # nothing to lose on a brand-new file
+    target = path.with_name(f"{path.name}.pre-migration-v{version}.bak")
+    try:
+        dest = sqlite3.connect(target)
+        try:
+            db.backup(dest)
+        finally:
+            dest.close()
+    except (sqlite3.Error, OSError) as exc:
+        log.warning("could not back up the learning database before migration: %s", exc)
+
+
 def _open_checked(path: Path) -> sqlite3.Connection:
     """Open the database; if it is damaged keep the bad file next to it and start a fresh one.
     These are only usage counts, so a fresh start costs little - but it must never crash the app."""
@@ -150,7 +165,10 @@ def _db() -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     db = _open_checked(path)
     try:
+        db.execute("PRAGMA busy_timeout=10000")
+        db.execute("PRAGMA foreign_keys=ON")
         if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            _backup_before_migration(db, path, 1)
             with db:
                 db.execute("BEGIN IMMEDIATE")
                 if db.execute("PRAGMA user_version").fetchone()[0] == 0:
