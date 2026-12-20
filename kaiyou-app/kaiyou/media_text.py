@@ -48,10 +48,10 @@ def ready():
 
 def setup_text():
     return ("KaiYou can learn from videos and audio as text. For that it would install two optional tools:\n"
-            "- yt-dlp (about 3 MB): reads the captions of online videos, or their audio when there are none.\n"
-            "- faster-whisper (about 100 MB with its libraries) and the speech model 'base' (about 150 MB): turns "
+            "- yt-dlp (about 25 MB): reads the captions of online videos, or their audio when there are none.\n"
+            "- faster-whisper (about 300 MB with its libraries) and the speech model 'base' (about 150 MB): turns "
             "speech into text on your processor, so graphics memory stays free for games.\n"
-            f"Download: roughly 300 MB in total, into {tools_dir()}. Nothing goes into your own Python. "
+            f"Download: about 470 MB in total, into {tools_dir()}. Nothing goes into your own Python. "
             "To remove everything, delete that folder.")
 
 
@@ -140,9 +140,9 @@ def install():
         shutil.rmtree(d, ignore_errors=True)
     os.makedirs(new)
     try:
-        yield "Installing the video and speech tools (about 100 MB)...\n"
+        yield "Installing the video and speech tools (about 300 MB)...\n"
         rc, _ = _run(["-m", "pip", "install", "--disable-pip-version-check", "--no-input", "--only-binary=:all:",
-                      "--target", new, "yt-dlp", "faster-whisper"], None, new)
+                      "--target", new, "yt-dlp", "faster-whisper", "av<17"], None, new)
         if rc:
             raise MediaError("the tools could not be downloaded")
         yield "Downloading the speech model (about 150 MB)...\n"
