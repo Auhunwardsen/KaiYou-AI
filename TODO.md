@@ -11,7 +11,9 @@ Last checked against the code: 2026-12-19.
 - [x] Show each checkout against its own upstream in the live handoff.
 - [x] Automate pushing committed work and reusing one GitHub draft PR per batch.
 - [x] Check draft identity and commit after publishing, and skip identical main trees.
-- [ ] Fix stale reads between open HexStore handles. See [T-11 evidence](docs/ROADMAP.md).
+- [x] Refresh open HexStore readers after another handle replaces the shared file.
+- [ ] Review restore metadata and lock recovery separately from the read fix.
+- [ ] Remove tool version probes and background the Studio dashboard reads.
 - [ ] Finish reviewing unmerged branch patches and dirty worktrees before any cleanup (T-11).
 
 - [x] Separate chat queue scheduling from widget construction and test bounded turns.

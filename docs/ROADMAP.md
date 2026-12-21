@@ -59,9 +59,10 @@ work-ui-layout and work/layout-cleanup as well as the branches below. Preserve u
 
 ### T-11 branch comparison after PR #27
 
-- **Reproduced** on the current code in a temporary profile. Open two HexStore handles on a missing
+- **Reproduced** at c52bb77 in a temporary profile. Open two HexStore handles on a missing
   file. After the first writes one record, the second returns no value at revision zero. A fresh handle
-  reads the record. Review the read refresh in `1193ff3` separately from lock and restore changes.
+  reads the record. The read fix on work-shared-memory checks file identity before using cached records.
+  Lock and restore changes from `1193ff3` need separate review.
 - **Overlapping** — 27 of 31 changed GUI functions on work-ui-layout have identical syntax trees
   in the current GUI. The details panel and capability tests already exist. Review the other four
   before retiring the branch. Work-fix-ui changes WorldTree in `9ed152c`.

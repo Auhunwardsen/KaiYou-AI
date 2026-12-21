@@ -4,8 +4,8 @@
 
 [PR #27](https://github.com/Auhunwardsen/KaiYou-AI/pull/27) merged at b758e07.
 [PR #28](https://github.com/Auhunwardsen/KaiYou-AI/pull/28) tracks `work-git-automation`.
-Check its live state before publishing more work. The next independent change is the two-handle
-HexStore read issue in [T-11](../docs/ROADMAP.md).
+Check its live state before publishing more work. The `work-shared-memory` branch addresses the two-handle
+HexStore read issue from [T-11](../docs/ROADMAP.md).
 
 ## One pull request per batch
 

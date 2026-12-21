@@ -73,7 +73,7 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 | Where | Purpose |
 | --- | --- |
 | `KaiYou-AI` on `main` | Stable checkout used by the updater |
-| `KaiYou-stability-work` | Check `git status -sb` for the active branch. Git tools moved to `work-git-automation` after PR #27 |
+| `KaiYou-stability-work` | Check `git status -sb` for the active branch. PR #28 tracks Git tools. Shared reader work continues on `work-shared-memory` |
 | `origin/...` | Last fetched state of a GitHub branch |
 | `development` and older work branches | Version and task history. Review T-11 before retiring anything |
 
