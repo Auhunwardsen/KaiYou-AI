@@ -14,6 +14,7 @@ import threading
 
 from . import commands, config, firstrun, model_setup, preferences
 from .brain import Brain
+from .inference import InferenceProvider
 from .config import Config
 from .llm import LLM, NOT_INSTALLED, Cancelled, OllamaError, _is_yes
 from .plugins import PluginManager
@@ -48,14 +49,14 @@ def _title(msg):
 
 
 class KaiYouService:
-    def __init__(self, home=None, start_workers=True):
+    def __init__(self, home=None, start_workers=True, *, provider: InferenceProvider | None = None):
         if home:
             os.environ["KAIYOU_HOME"] = home
         config.ensure_dirs()
         setup_logging()
         self.cfg = Config()
         self.store = Store(config.path("data", "nova.db"))
-        self.llm = LLM(self.cfg)
+        self.llm = provider if provider is not None else LLM(self.cfg)
         self.brain = Brain(self.cfg, self.store, self.llm)
         self.setup = firstrun.Setup(self.cfg, self.llm)
         self._pending_pull = ""   # model KaiYou offered to download; the next "yes" starts it
@@ -378,16 +379,11 @@ class KaiYouService:
         self.brain.shutdown()
         if self.brain._worker is not None:
             self.brain._worker.join(timeout=2)
-        try:
-            if self.llm.is_up(max_age=0):
-                loaded = self.llm.loaded_models()
-                for name in (self.cfg.active_model(), self.cfg.get("embed_model")):
-                    if name in loaded or f"{name}:latest" in loaded:
-                        self.llm.unload(name)  # give the VRAM back (FL Studio etc.)
-        except Exception:
-            pass
         from . import owned
-        owned.stop_ollama(self.llm.loaded_models)
+        try:
+            self.llm.close()
+        except Exception:
+            log.exception("Inference provider cleanup failed")
         owned.stop_all()
         try:
             self.store.close()

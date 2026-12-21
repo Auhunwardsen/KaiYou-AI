@@ -16,17 +16,17 @@ Type /center or press Ctrl+D. The dashboard shows current work, worker reports a
 
 ---
 
-## Install (about 10 minutes, mostly model downloads)
+## Install
 1. Double-click **`setup_kaiyou.bat`**. No admin needed — Windows only asks when winget installs a program.
    It sets up:
    - **Python 3.10+** (offers to install it; works with the `py` launcher alone)
    - **psutil** — **required**: the Blackhole engine uses it to check CPU/RAM/battery before it works
    - optional: `numpy` (faster search), `Pillow` (photos, covers), `pypdf` + `python-docx` (read PDF/Word)
    - optional (Y/N): **ffmpeg** (video/audio, Quick Editor, `/beat` previews), **Tesseract OCR**
-     (reads text in images), **Ollama** (the AI engine)
-   - the models `llama3.1:8b` + `nomic-embed-text` (~5 GB), optional `llama3.2:3b` "lite"
+     (reads text in images)
    - optional desktop shortcut and start-at-login
-   On **macOS or Linux**: install Python 3.10+ with Tk, install [Ollama](https://ollama.com), then run
+   - For generative chat, install and start [Ollama](https://ollama.com) separately. Existing models and settings remain available.
+   On **macOS or Linux**: install Python 3.10+ with Tk, then run
    `python3 -m kaiyou.app` from this folder (`pip install psutil` is recommended).
 2. Open **KaiYou** (shortcut, `start_kaiyou.bat`, or `python3 -m kaiyou.app`).
    **First run:** KaiYou offers a short chat setup (`/setup`). It asks for an optional name, interests and tone,
@@ -35,7 +35,7 @@ Type /center or press Ctrl+D. The dashboard shows current work, worker reports a
    `/setup` again or change one item with `/setup name <x>`, `/setup interests <x>`, `/setup tone <x>`.
 3. Talk to it, click the icons on the left, or type **`/`** to see every command.
 
-`stop_kaiyou.bat` closes KaiYou and frees the GPU. Manual start: `pyw -m kaiyou.app`.
+`stop_kaiyou.bat` requests shutdown of the classic app. It leaves external model servers running. Manual start: `pyw -m kaiyou.app`.
 Headless (no window): `python -m kaiyou.server`.
 
 ---
@@ -182,8 +182,8 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
   (`~/KaiYou/quarantine`). Only `/quarantine empty yes` deletes for good.
 - Plugins: `/plugin install owner/repo` shows the files and a **safety scan** first; removal goes to `.trash`.
   Note: plugins run code with your permissions. Only install from sources you trust.
-- **`uninstall_kaiyou.bat`**: undoes every journaled change, stops KaiYou, removes shortcuts and the Ollama
-  settings it added, and — only if you say yes — deletes your KaiYou data and the models.
+- **`uninstall_kaiyou.bat`**: requests shutdown of KaiYou and removes its shortcuts. It asks before undoing journaled PC changes
+  or deleting KaiYou data. Your Ollama installation, settings and shared models stay available.
 
 ## Privacy
 - Everything lives in **`%USERPROFILE%\KaiYou`** (set `KAIYOU_HOME` to move it).
@@ -196,7 +196,6 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
 - Starts in about **1.3 s**; about **53 MB RAM** idle (without the AI model loaded); **~0 % CPU** when idle.
 - The Ollama model's VRAM is separate: ~6 GB for `llama3.1:8b`, ~2–3 GB with `/lite`.
   **`/unload`** frees it instantly; models also unload after 10 min idle (`keep_alive`).
-- Setup turns on `OLLAMA_FLASH_ATTENTION` + `OLLAMA_KV_CACHE_TYPE=q8_0` (much less context memory).
 
 ---
 

@@ -179,3 +179,30 @@ def test_adoption_refuses_reused_pid(ours):
 
 def test_adoption_refuses_when_nothing_was_recorded(ours):
     assert not owned.adopt_ollama()
+
+
+def test_service_exit_never_queries_an_external_model_server(monkeypatch):
+    from kaiyou.service import KaiYouService
+    svc = KaiYouService(start_workers=False)
+    monkeypatch.setattr(svc.llm, "_open", lambda *a, **kw: pytest.fail("foreign server"))
+    svc.shutdown()
+
+
+def test_service_shares_one_injected_provider_and_closes_it_once():
+    from unittest.mock import create_autospec
+    from kaiyou.inference import InferenceProvider
+    from kaiyou.service import KaiYouService
+
+    provider = create_autospec(InferenceProvider, instance=True, spec_set=True)
+    svc = KaiYouService(start_workers=False, provider=provider)
+    try:
+        assert svc.brain.llm is svc.team.pool.model is svc.setup.llm is provider
+        assert list(svc.chat(None, "/new"))[-1]["type"] == "done"
+        provider.chat.assert_not_called()
+        provider.chat_stream.assert_not_called()
+    finally:
+        svc.shutdown()
+        svc.shutdown()
+    provider.cancel_all.assert_called_once_with()
+    provider.close.assert_called_once_with()
+    provider.unload.assert_not_called()

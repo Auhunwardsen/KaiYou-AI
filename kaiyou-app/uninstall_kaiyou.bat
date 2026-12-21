@@ -3,7 +3,7 @@ setlocal EnableExtensions
 title Uninstall KaiYou
 cd /d "%~dp0"
 echo.
-echo  Uninstall KaiYou / undo everything
+echo  Uninstall KaiYou
 echo  --------------------------------
 echo.
 set "PY=python"
@@ -20,26 +20,15 @@ curl -s -m 5 -X POST -H "Content-Type: application/json" -d "{}" http://127.0.0.
 echo 3) Removing shortcuts...
 powershell -NoProfile -Command "foreach($f in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Startup'))){ $p=Join-Path $f 'KaiYou.lnk'; if(Test-Path $p){Remove-Item $p; Write-Host ('   removed ' + $p)} }"
 
-echo 4) Removing the Ollama settings setup added...
-reg delete HKCU\Environment /v OLLAMA_FLASH_ATTENTION /f >nul 2>nul
-reg delete HKCU\Environment /v OLLAMA_KV_CACHE_TYPE /f >nul 2>nul
-
 echo.
-choice /C YN /N /M "5) Delete ALL KaiYou data (memories, chats, notes in %USERPROFILE%\KaiYou)? [y/N] " /D N /T 30
+choice /C YN /N /M "4) Delete ALL KaiYou data (memories, chats, notes in %USERPROFILE%\KaiYou)? [y/N] " /D N /T 30
 if errorlevel 2 (
   echo    Kept your data in %USERPROFILE%\KaiYou
 ) else (
   rmdir /s /q "%USERPROFILE%\KaiYou" && echo    Deleted %USERPROFILE%\KaiYou
 )
 
-choice /C YN /N /M "6) Remove the AI models KaiYou downloaded (frees ~7 GB)? [y/N] " /D N /T 30
-if not errorlevel 2 (
-  ollama rm llama3.1:8b
-  ollama rm llama3.2:3b
-  for %%M in (qwen3.5-9b-agent qwen3.5:9b qwen3.5:4b) do ollama rm %%M
-  ollama rm nomic-embed-text
-)
-
 echo.
-echo Done. You can now delete this folder. (Ollama and Python stay installed - remove them in Windows Settings ^> Apps if you like.)
+echo Done. You can now delete this folder.
+echo Python and Ollama remain installed. Keep using your existing Ollama settings and models.
 pause

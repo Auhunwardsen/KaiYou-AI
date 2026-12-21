@@ -4,7 +4,7 @@ FOR ANYONE: KaiYou works on any hardware (NVIDIA, AMD, Intel, Apple, or CPU only
 On first start it offers a short, skippable setup (type /setup any time): an
 optional name and interests, a hardware check and a model that fits your PC. It
 shows what would be downloaded and its size, and downloads nothing until you say
-yes. macOS or Linux: install Python 3.10+ with Tk and Ollama, then in kaiyou-app run
+yes. macOS or Linux: install Python 3.10+ with Tk, then in kaiyou-app run
 python3 -m kaiyou.app. Windows-only tools say so instead of failing.
 
 1. Right-click the Windows Portable ZIP and select Extract All.

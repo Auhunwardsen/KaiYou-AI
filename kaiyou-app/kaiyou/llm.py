@@ -453,3 +453,23 @@ class LLM:
             self._json("/api/embed", {"model": name, "input": [], "keep_alive": 0}, timeout=30)
         else:
             self._json("/api/generate", {"model": name, "keep_alive": 0}, timeout=30)
+
+    def close(self) -> None:
+        """Only inspect and unload models when this process owns the server."""
+        from . import owned
+
+        first_check = True
+
+        def remaining():
+            nonlocal first_check
+            loaded = self.loaded_models()
+            if first_check:
+                first_check = False
+                for name in dict.fromkeys((self.cfg.active_model(), self.cfg.get("embed_model"))):
+                    if name in loaded or f"{name}:latest" in loaded:
+                        self.unload(name)
+                if loaded:
+                    return self.loaded_models()
+            return loaded
+
+        owned.stop_ollama(remaining)
