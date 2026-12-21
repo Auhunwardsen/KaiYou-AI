@@ -21,6 +21,7 @@ Windows-only extras (each guarded and optional; failure just turns them off):
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import deque
 import os
 import queue
@@ -853,8 +854,11 @@ class KaiYouWindow(ActivityPanelMixin):
         self.sidebar_button = FlatButton(header_content, "Sidebar", self.toggle_sidebar, "bare",
                                          font=f["small_b"], padx=8, pady=5, icon="workspace-sidebar")
         self.sidebar_button.grid(row=0, column=0)
-        self.title_lbl = tk.Label(header_content, text="New chat", bg=BG, fg=TEXT, font=f["h2"], anchor="w")
+        self._chat_title = "New chat"
+        self.title_lbl = tk.Label(header_content, text=self._chat_title, bg=BG, fg=TEXT,
+                                  font=f["h2"], anchor="w", width=1, padx=0)
         self.title_lbl.grid(row=0, column=1, sticky="ew", padx=(SP["sm"], SP["xs"]))
+        self.title_lbl.bind("<Configure>", lambda e: self._fit_chat_title(e.width))
         self.details_button = FlatButton(header_content, "Details", self.toggle_right_panel, "bare",
                                          font=f["small_b"], padx=8, pady=5)
         self.details_button.grid(row=0, column=2)
@@ -1167,6 +1171,19 @@ class KaiYouWindow(ActivityPanelMixin):
         if int(self.sidebar.cget("width")) != want:
             self.sidebar.configure(width=want)
 
+    def _set_chat_title(self, title):
+        self._chat_title = title
+        self._fit_chat_title(self.title_lbl.winfo_width())
+
+    def _fit_chat_title(self, width):
+        title = self._chat_title
+        measure = self.fonts["h2"].measure
+        if measure(title) > width:
+            available = width - measure("…")
+            length = bisect_right(range(len(title)), available, key=lambda size: measure(title[:size])) - 1
+            title = title[:max(0, length)].rstrip() + "…"
+        self.title_lbl.configure(text=title)
+
     def _layout_composer(self, event):
         compact = event.width < 570 * UI_SCALE
         if compact != getattr(self, "_compact_controls", None):
@@ -1443,7 +1460,7 @@ class KaiYouWindow(ActivityPanelMixin):
         self.msgs.clear()
         self.show_welcome()
         self.conv_list.selection_clear(0, "end")
-        self.title_lbl.configure(text="New chat")
+        self._set_chat_title("New chat")
         self._set_details("New chat", "This conversation has not started yet.")
         self._focus_input()
 
@@ -1460,7 +1477,7 @@ class KaiYouWindow(ActivityPanelMixin):
         if not conv:
             return
         self.conv_id = conv.get("id")
-        self.title_lbl.configure(text=conv.get("title") or "Chat")
+        self._set_chat_title(conv.get("title") or "Chat")
         self._show_conversation_details(conv)
         self.tr.clear()
         self._welcome = False
@@ -1752,7 +1769,7 @@ class KaiYouWindow(ActivityPanelMixin):
             lb.insert("end", "  " + (c.get("title") or "Untitled").replace("\n", " ")[:60])
             if c.get("id") == self.conv_id:
                 sel = i
-                self.title_lbl.configure(text=c.get("title") or "Chat")
+                self._set_chat_title(c.get("title") or "Chat")
         if sel is not None:
             lb.selection_set(sel)
             lb.see(sel)
