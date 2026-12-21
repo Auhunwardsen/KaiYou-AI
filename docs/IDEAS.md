@@ -8,6 +8,17 @@ Keep Tk callbacks in Python and limit each batch before changing the rendering b
 Measure long replies separately from the Skin Studio rasterizer. Consider Rust or C++ for the
 rasterizer only after profiling, with pixel parity, cancellation and a portable fallback.
 
+## Language choices by subsystem
+
+Use the language that fits each subsystem while keeping shared contracts explicit.
+Keep Python for orchestration, AI workflows and the existing native desktop UI.
+TypeScript can support non-GUI tooling where it provides a clear benefit.
+Evaluate Rust or C++ for measured CPU, rendering, media and native integration bottlenecks.
+Consider C#/.NET for native desktop tools where platform support and maintenance justify it.
+Treat external tools such as llama.cpp and NOCA as optional integrations with bounded resources.
+Benchmark representative workloads, verify platform fallbacks and retain rollback paths.
+The native UI rule still excludes Electron and Tauri. See `docs/RULES.md`.
+
 ## Concepts that guide KaiYou
 
 - **One place for everything.** A personal command center instead of twenty separate tools.

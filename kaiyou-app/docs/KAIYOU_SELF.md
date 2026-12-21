@@ -6,8 +6,9 @@ commit. Say clearly what is built and tested, what is built but untested, and wh
 
 ## Developer workflow
 
-The developer tool `dev/work_pr.py` previews a work branch and can publish a draft PR on request.
+The developer tool `dev/git_workflow/work_pr.py` previews a work branch and can publish a draft PR on request.
 A draft does not change the installed version.
+Release packaging checks for nested workspaces and duplicate archive paths.
 
 ## Worker priorities
 

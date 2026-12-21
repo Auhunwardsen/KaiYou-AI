@@ -324,7 +324,7 @@
    "status": "done",
    "owner": null,
    "objective": "Automate one draft pull request per working branch.",
-   "evidence": "26 mocked tests in dev/test_work_pr.py including identical trees, missing main history and post-push draft checks. Live publishing remains untested."
+   "evidence": "26 mocked tests in dev/git_workflow/test_work_pr.py including identical trees, missing main history and post-push draft checks. Live publishing remains untested."
   },
   {
    "task_id": "T-40",
