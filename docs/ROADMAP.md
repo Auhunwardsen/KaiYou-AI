@@ -24,7 +24,7 @@ Research and performance ideas from the v5 plan, and what is real in them: [MAST
 5. Larger answer evaluation, run before each release. It comes first, because item 6 is judged by it.
 6. Links between related items, built on what Blackhole and HexBin store, so memory works as one connected network
    ([AI.md](AI.md)).
-7. The switch for learning after the window closes: built, try the real tray icon.
+7. Keep learning inside the open Hub. Verify exit on older profiles with the former tray option enabled.
 
 ## Then: 1.8, studios
 

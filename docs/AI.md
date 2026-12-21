@@ -74,7 +74,7 @@ The owner's engine is the network's long-term memory, not an extra. New parts bu
 
 | Part | Job | State |
 | --- | --- | --- |
-| Blackhole (`absorb.py`) | Takes in inbox files, stores each once, compressed and checked, and keeps tested recipes for this PC | Runs by itself when idle, in the Hub and after closing |
+| Blackhole (`absorb.py`) | Takes in inbox files, stores each once, compressed and checked, and keeps tested recipes for this PC | Runs by itself when idle, while the Hub is open |
 | HexBin (`webmind.py`) | Fetches approved pages within the daily limit and keeps verified monthly files | Runs when web learning is on |
 | Links table | Connects items by their Blackhole or HexBin source, so a link always leads back to stored, checked content | Planned |
 
@@ -88,8 +88,7 @@ to them from `absorb.py` and `webmind.py`.
 | Open and in use | Chat first. Background work waits |
 | Open and idle | One learning step at a time, if the PC is free |
 | Game, audio work, battery or busy PC | Learning pauses and the model leaves graphics memory |
-| Closed | Nothing, unless the user switched on **View > Keep learning after closing** (Windows) |
-| Closed, switch on | One small process (`learner.py`, about 36 MB) with a tray icon: Open, Pause, Quit. Same idle steps and the same waiting for games. It never starts Ollama, so steps that need a model wait until one runs. It does not start with Windows |
+| Closed | The Hub stops its workers and starts no learner, including for older profiles. |
 
 ## Who decides what
 

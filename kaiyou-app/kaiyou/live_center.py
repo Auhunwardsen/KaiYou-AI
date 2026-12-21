@@ -2,53 +2,14 @@
 import json
 import os
 from pathlib import Path
-import shutil
-import threading
 import tkinter as tk
 from tkinter import ttk
-from urllib.parse import urlsplit
-from urllib.request import ProxyHandler, build_opener
 
-from kaiyou import config, learner, owned, winplace
+from kaiyou import config, learner, winplace
 from kaiyou.hub import Hub
 from kaiyou.guide_index import GuideWorkers
 from kaiyou.dashboard import LearningDashboard
 from kaiyou.service import KaiYouService
-
-
-def _ensure_ollama_server():
-    """Best-effort start of the local Ollama server without delaying the Hub UI."""
-    try:
-        endpoint = urlsplit(config.Config().get("ollama_url"))
-        if endpoint.hostname not in {"127.0.0.1", "localhost", "::1"} or endpoint.port != 11434:
-            return
-    except (TypeError, ValueError):
-        return
-    try:
-        opener = build_opener(ProxyHandler({}))
-        with opener.open(f"{endpoint.scheme}://{endpoint.netloc}/api/version", timeout=0.8):
-            owned.adopt_ollama()  # one that an earlier KaiYou run started is still ours to stop
-            return
-    except Exception:
-        pass
-
-    executable = shutil.which("ollama")
-    local_app = os.environ.get("LOCALAPPDATA")
-    if not executable and local_app:
-        installed = Path(local_app) / "Programs" / "Ollama" / "ollama.exe"
-        if installed.is_file():
-            executable = str(installed)
-    if not executable:
-        return
-
-    env = os.environ.copy()
-    env.setdefault("OLLAMA_FLASH_ATTENTION", "1")
-    env.setdefault("OLLAMA_KV_CACHE_TYPE", "q8_0")
-    try:
-        owned.start_ollama(executable, env)  # stopped again when KaiYou closes
-    except OSError:
-        # The GUI remains usable and reports the normal Ollama-unavailable message.
-        return
 
 
 def _load_placement(store, default, monitors, minimum):
@@ -184,13 +145,11 @@ def main():
             board.hub.monitor()
         root.after(500, open_monitor)
     jobs.thread.start()
-    threading.Thread(target=_ensure_ollama_server, name="kaiyou-ollama-start", daemon=True).start()
     try:
         root.mainloop()
     finally:
         jobs.close()
         svc.shutdown()
-    learner.launch()  # only after a normal close, and only if the user switched it on
 
 
 if __name__ == "__main__":

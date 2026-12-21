@@ -64,7 +64,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Undo for learned memory | Partial | Export and import only |
 | Says when it is not sure | Simulated | For questions about the user's own information, English only. Try with a real model |
 | Connected memory: related items linked and strengthened with use | Missing | See [AI.md](AI.md) |
-| Keep learning after the window closes, as a switch | Simulated | Off by default, Windows only. Tested with a stand-in icon; try the real tray icon and menu |
+| Stop learning at Hub exit | Built | Test a legacy profile on a second OS. The old tray setting is ignored. |
 | Blackhole / HexBin integration | Built | Learns by itself in the idle Hub since 1.6 (before, only on request). Check that returning to an older ZIP version restores its content |
 
 ## Studios

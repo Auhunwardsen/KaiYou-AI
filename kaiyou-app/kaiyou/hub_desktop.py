@@ -27,9 +27,6 @@ class Windows:
         self.enabled = tk.BooleanVar(self.root, hub.svc.store.kv_get("tray_enabled", "0") == "1")
         menu.add_checkbutton(label="Tray icon and minimized reply alerts",
                              variable=self.enabled, command=self.toggle)
-        self.after_close = tk.BooleanVar(self.root, bool(hub.svc.cfg.get("learn_after_close")))
-        menu.add_checkbutton(label="Keep learning after closing (stays in the tray)", variable=self.after_close,
-                             command=lambda: hub.svc.cfg.set("learn_after_close", bool(self.after_close.get())))
         KaiYouWindow._enable_dnd(self)
         if self.enabled.get():
             self.toggle()
