@@ -27,11 +27,20 @@ A callback or transcript redraw can still exceed the budget.
 
 ## Architecture and next changes
 
-1. Keep Tk and Python responsible for UI, policy, job scheduling and model ownership. The generated source map flags files over 300 lines. The original flat app directory had 45 of 107 Python files above that threshold. Activity scheduling moved out of gui.py with its public methods intact. dev/test_module_map.py checks import cycles. Next isolate transcript formatting from widget state, then isolate argument parsing from dispatch in commands.py. Preserve command names and test each boundary separately.
+1. Keep Tk and Python responsible for UI, policy, job scheduling and model ownership. The generated source map flags files over 300 lines. The original flat app directory had 45 of 107 Python files above that threshold. Activity scheduling moved out of gui.py with its public methods intact. dev/test_module_map.py checks import cycles. Transcript formatting now lives in ui/transcript.py. The window still owns widget updates and click handling. Next isolate argument parsing from dispatch in commands.py. Preserve command names and test each boundary separately.
 2. Keep the clip worker contract in genclient.py and genworker.py. videogen.run submits through jobs.submit_run and the worker emits progress, result or error messages. The fake worker tests check frame files and fallback. video_plan.render is a separate per-frame API. The clip backend needs temporal context and returns a sequence. Connecting it once per frame would duplicate whole clips. A future frame backend must support frame identity, cancellation, resume and cache validation before connecting that API.
 3. Benchmark skins.render_3d and _span_pixels on fixed meshes and compare frame latency and peak memory before considering Rust or C++ extensions. Require matching pixel coverage, alpha and color, cancellation and a Python fallback. Keep existing native NumPy, Pillow and FFmpeg processing. No measured case supports a second .NET UI, a TypeScript runtime for the native app or a new FFI dependency. The existing project board remains a separate development tool.
 4. In Skin Studio, stage each version before publishing the export set. Inject disk-full and worker termination between file writes in a disposable profile. Require the prior version, journal edits and a successful retry. Keep thumbnail bitmap creation on Tk and measure material generation before moving it off-thread.
 5. Keep the owner's engine modules unchanged. The audit did not exercise live games, audio applications, physical GPU failure, real model downloads or cross-vendor performance.
+
+## Duplicate code review
+
+At 56961bd the module scan reported six matching function pairs. Four are icon helpers
+(`_load`, `size`, `_rgb`, `app_icon`) and one is `_colorref` in KaiYou and FL Companion.
+Each icon module resolves its own asset directory. Check independent launching and packaged
+asset paths before sharing implementations. The sixth pair is `short` in dev/claude_monitor.py
+and dev/handoff.py. No tracked Python, Python windowed, JS or batch files larger than 100 bytes
+were byte-identical at 5d013b3. Keep the Nova compatibility package for existing plugins.
 
 ## Build and CI
 

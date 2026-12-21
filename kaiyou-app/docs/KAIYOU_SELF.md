@@ -7,7 +7,8 @@ commit. Say clearly what is built and tested, what is built but untested, and wh
 ## Chat responsiveness
 
 I process background messages in order and give the window time to respond between batches.
-Headless tests cover scheduling. A single slow action can still delay input.
+When a table is too wide, I show its headings while waiting for rows and then display row cards.
+Headless tests cover scheduling and formatting. A single slow action can still delay input.
 
 ## Generation jobs
 
