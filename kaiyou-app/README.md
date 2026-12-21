@@ -182,8 +182,8 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
   (`~/KaiYou/quarantine`). Only `/quarantine empty yes` deletes for good.
 - Plugins: `/plugin install owner/repo` shows the files and a **safety scan** first; removal goes to `.trash`.
   Note: plugins run code with your permissions. Only install from sources you trust.
-- **`uninstall_kaiyou.bat`**: undoes every journaled change, stops KaiYou, removes shortcuts and the Ollama
-  settings it added, and — only if you say yes — deletes your KaiYou data and the models.
+- **`uninstall_kaiyou.bat`**: requests shutdown of KaiYou and removes its shortcuts. It asks before undoing journaled PC changes
+  or deleting KaiYou data. Your Ollama installation, settings and shared models stay available.
 
 ## Privacy
 - Everything lives in **`%USERPROFILE%\KaiYou`** (set `KAIYOU_HOME` to move it).
@@ -196,7 +196,6 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
 - Starts in about **1.3 s**; about **53 MB RAM** idle (without the AI model loaded); **~0 % CPU** when idle.
 - The Ollama model's VRAM is separate: ~6 GB for `llama3.1:8b`, ~2–3 GB with `/lite`.
   **`/unload`** frees it instantly; models also unload after 10 min idle (`keep_alive`).
-- Setup turns on `OLLAMA_FLASH_ATTENTION` + `OLLAMA_KV_CACHE_TYPE=q8_0` (much less context memory).
 
 ---
 
