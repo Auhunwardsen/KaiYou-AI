@@ -464,8 +464,16 @@ class Brain:
             return "No recent answer recorded in this chat this session."
         if not lines:
             return "No file passages or memory IDs recorded for the last answer."
-        return ("Files and memories supplied for the last answer in this chat. "
+        return ("Sources recorded for the last answer in this chat. "
                 "Individual claims may come from elsewhere.\n\n- " + "\n- ".join(lines))
+
+    def _record_answer_sources(self, conv_id, sources, cancel):
+        if conv_id and (cancel is None or not cancel.is_set()):
+            with self._act_lock:
+                self._answer_sources[conv_id] = tuple(sources)
+                self._answer_sources.move_to_end(conv_id)
+                if len(self._answer_sources) > 64:
+                    self._answer_sources.popitem(last=False)
 
     def build_messages(self, conv_id, text, exclude_mid=None, extra_context="", source="", *, sources=None):
         query = text
@@ -499,6 +507,19 @@ class Brain:
         """Stream an answer (generator of text pieces)."""
         self._begin()
         try:
+            from . import brief
+
+            key = preferences.recall_key(text)
+            if key is not None and not brief.sources(self.store, conv_id):
+                saved = self.store.preference(key)
+                if saved is not None:
+                    if cancel is not None and cancel.is_set():
+                        raise Cancelled()
+                    label, value = saved
+                    yield f"{preferences.RECALL_PREFIX}{label} = {value}"
+                    self._record_answer_sources(conv_id, [f"Saved preference: {label}"], cancel)
+                    return
+
             sources = []
             msgs, used = self.build_messages(conv_id, text, exclude_mid, sources=sources)
             passages, known = self._last_context
@@ -510,9 +531,10 @@ class Brain:
             except OllamaError as error:
                 if cancel is not None and cancel.is_set():
                     raise Cancelled() from None
-                if streamed:
+                # A recognized exact preference question is answered locally only when
+                # model generation never started; never replace or preempt model output.
+                if streamed or key is not None:
                     raise
-                from . import brief
                 pinned = brief.sources(self.store, conv_id)
                 sources.clear()
                 if pinned:
@@ -529,12 +551,7 @@ class Brain:
                 if not streamed:
                     return
             self._explorer("after_answer", text, passages, known)
-            if conv_id and (cancel is None or not cancel.is_set()):
-                with self._act_lock:
-                    self._answer_sources[conv_id] = tuple(sources)
-                    self._answer_sources.move_to_end(conv_id)
-                    if len(self._answer_sources) > 64:
-                        self._answer_sources.popitem(last=False)
+            self._record_answer_sources(conv_id, sources, cancel)
         finally:
             self._end()
 
@@ -701,6 +718,8 @@ class Brain:
             return len(self._queue)
 
     def queue_exchange(self, conv_id, user_text, assistant_text):
+        if preferences.is_recall_reply(user_text, assistant_text):
+            return
         entry = {"conv_id": conv_id, "user": _clip(user_text, 1500), "assistant": _clip(assistant_text, 800)}
         try:
             if self.forget_request(user_text):

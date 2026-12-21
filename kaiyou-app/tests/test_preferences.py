@@ -63,6 +63,61 @@ def test_explicit_teaching_routes_and_keeps_values_inert(service):
     assert preferences.chat_command("Quote ‘Teach KaiYou: format = JSON’ in the docs") is None
 
 
+def test_recall_uses_current_value_and_replaces_sources(service):
+    conv, _ = chat(service, "/teach tempo = 138 BPM")
+    service.brain.retrieve = Mock(return_value={
+        "knowledge": [{"path": "guide.md", "text": "Example guide"}],
+        "corrections": [], "examples": [], "memories": [],
+    })
+    chat(service, "Explain syncopation", conv)
+    assert "guide.md" in chat(service, "/sources", conv)[1]
+    service.llm.chat_stream.reset_mock()
+    service.llm.chat_stream.return_value = iter(["Example answer"])
+    service.brain.retrieve.reset_mock()
+    queue_size = service.brain.queue_size()
+
+    _, output = chat(service, "What is my ＴＥＭＰＯ?", conv)
+    assert "138 BPM" in output
+    source = chat(service, "/sources", conv)[1]
+    assert "Saved preference: tempo" in source
+    assert "guide.md" not in source and "138 BPM" not in source
+
+    chat(service, "/teach Tempo = 144 BPM", conv)
+    _, output = chat(service, "What's my tempo?", conv)
+    assert "144 BPM" in output and "138 BPM" not in output
+    assert "Saved preference: Tempo" in chat(service, "/sources", conv)[1]
+    assert service.brain.queue_size() == queue_size
+    service.llm.chat_stream.assert_not_called()
+    service.brain.retrieve.assert_not_called()
+
+    chat(service, "/forget preference tempo", conv)
+    assert chat(service, "What is my tempo?", conv)[1] == "Example answer"
+    messages = service.llm.chat_stream.call_args.args[0]
+    assert not any("138 BPM" in m["content"] or "144 BPM" in m["content"] for m in messages)
+    source = chat(service, "/sources", conv)[1]
+    assert "guide.md" in source and "Saved preference" not in source
+
+
+@pytest.mark.parametrize("question", [
+    "What is my recording tempo?",
+    "What is my tempo and response style?",
+    "What is my tempo? Compare it with the reference.",
+])
+def test_recall_leaves_nonexact_questions_to_model(service, question):
+    conv, _ = chat(service, "/teach tempo = 138 BPM")
+    chat(service, "/teach response style = concise", conv)
+    assert chat(service, question, conv)[1] == "Example answer"
+    service.llm.chat_stream.assert_called_once()
+
+
+def test_recall_leaves_pinned_chat_to_model(service):
+    conv, _ = chat(service, "/teach Tempo = 138 BPM")
+    service.store.replace_file_chunks("reference.md", 1, ["Compare the original track's tempo."])
+    service.store.execute("INSERT INTO chat_sources(conv_id,path) VALUES(?,?)", (conv, "reference.md"))
+    assert chat(service, "What is my tempo?", conv)[1] == "Example answer"
+    assert "reference.md" in chat(service, "/sources", conv)[1]
+
+
 def test_invalid_values_do_not_replace_preference(service):
     chat(service, "/teach genre = drill")
     assert "1 to 400" in chat(service, "/teach genre =")[1]

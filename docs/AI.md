@@ -65,7 +65,7 @@ far larger computer than most users have. Small, optional fine-tuning is a later
 
 The missing piece is the links. Plan: one small `links` table in the existing database (from, to, weight, last used).
 A link grows when two items help the same accepted answer or task, fades when unused, is removed when weak, and has a
-size limit. Search follows strong links one step. It ships only if `dev/answer_eval.py` scores better with links than
+size limit. Search follows strong links one step. It ships only if `dev/evaluations/answer_eval.py` scores better with links than
 without, at no noticeable cost in speed. Web items may not strengthen links by themselves, so a bad page cannot spread.
 
 ## Blackhole and HexBin in the network
@@ -125,7 +125,7 @@ Learning adds reference material and preferences. It does not retrain the model,
 2. **Why.** `/sources` lists references for an answer. It does not yet say which fact supports which claim.
 3. **Undo for learning.** Take a snapshot before a large import or learning run.
 4. **Not sure.** Say so when nothing relevant was found.
-5. **Measured quality.** `dev/answer_eval.py` has six cases. It needs more before it can gate a release.
+5. **Measured quality.** `dev/evaluations/answer_eval.py` has six cases. It needs more before it can gate a release.
 6. **Roles that plan.** The user picks roles now. Automatic planning waits until reviews prove useful.
 
 ## Development workflow roles

@@ -94,5 +94,5 @@ Still open, most useful first:
    resume and one-frame peak load.
 7. **Feed researched PBR reference values into the generated Blender material script** (`BLENDER_MAKE_MATERIAL`).
 
-Re-measure after any change to the invented layer: `cd kaiyou-app && python ../dev/measure_compute.py`, and
-commit `dev/compute_quality.json` with the change.
+Re-measure after any change to the invented layer: `python dev/evaluations/measure_compute.py`, and
+commit `dev/evaluations/compute_quality.json` with the change.

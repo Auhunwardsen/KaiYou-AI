@@ -322,12 +322,19 @@ def test_main_shell_layout_at_narrow_and_wide_sizes(monkeypatch, tmp_path):
         root.deiconify()
         chat = gui.KaiYouWindow(service, root)
         chat.fill_input("Sample draft")
+        title = "A conversation about a studio project"
+        chat._set_chat_title(title)
         quick_columns = []
         for width, height, compact in ((1150, 780, False), (420, 480, True), (1150, 780, False)):
             root.geometry(f"{width}x{height}")
             root.update()
             assert chat._compact_controls is compact
             assert chat._input_text() == "Sample draft"
+            shown_title = chat.title_lbl.cget("text")
+            if compact:
+                assert shown_title.endswith("…"), shown_title
+            else:
+                assert shown_title == title
             for button in (*chat.header_actions, chat.details_button, chat.attach_button,
                            chat.send_btn, *chat.quick_buttons):
                 assert button.winfo_ismapped()

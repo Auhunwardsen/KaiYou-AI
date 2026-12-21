@@ -78,7 +78,7 @@ def source_files(folder):
 for folder in folders if portable else folders + ("Screenshots",):
     for path in source_files(folder):
         rel = path.relative_to(root).as_posix()
-        if rel.startswith(GENERATED) or (portable and rel in PORTABLE_SKIP):
+        if rel.startswith(GENERATED) or (portable and (rel in PORTABLE_SKIP or rel.startswith("dev/evaluations/"))):
             continue
         if included(path) and path.is_file() and path.suffix.lower() not in {".pyc", ".log", ".sqlite", ".db", ".jsonl", ".lock"}:
             files[rel] = path

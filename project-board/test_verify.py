@@ -46,6 +46,8 @@ def test_packaged_tools_and_streamed_content(tmp_path):
                  "kaiyou-app/kaiyou/brain.py", "kaiyou-app/kaiyou/profiles.py", "kaiyou-app/kaiyou/live_center.py"):
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source / name, root / name)
+    (root / "dev/evaluations").mkdir(parents=True)
+    (root / "dev/evaluations/bench.rs").touch()
     runtime = tmp_path / "test-runtime/python"
     runtime.mkdir(parents=True)
     (runtime / "pythonw.exe").touch()
@@ -56,6 +58,7 @@ def test_packaged_tools_and_streamed_content(tmp_path):
         name = "*Portable.zip" if flags else "*Handoff.zip"
         with ZipFile(next(tmp_path.glob(name))) as archive:
             assert archive.read(prefix + "kaiyou-app/sample.bin") == data
+            assert (prefix + "dev/evaluations/bench.rs" in archive.namelist()) == (not flags)
             assert (prefix + ".audit/build_map.py" in archive.namelist()) == (not flags)
             assert (prefix + "runtime/pythonw.exe" in archive.namelist()) == bool(flags)
     if shutil.which("git"):
