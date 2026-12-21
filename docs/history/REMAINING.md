@@ -10,7 +10,7 @@ T-06 through T-08 have recorded evidence in dev/task_ledger.json. Skin Studio pr
 
 ## Next priorities
 
-1. **AI quality and reliability.** Reproduce the paired Ollama evaluation in dev/answer_eval.py against the same model and prompts. Inspect remaining failures and demonstrate a real self-build retry in a disposable profile. Keep development models separate from the app.
+1. **AI quality and reliability.** Reproduce the paired Ollama evaluation in dev/evaluations/answer_eval.py against the same model and prompts. Inspect remaining failures and demonstrate a real self-build retry in a disposable profile. Keep development models separate from the app.
 2. **Finish Phase A.** Add video proxies and Create caching with invalidation checks. Migrate remaining powertools video commands to exact frame timing and test long fractional-rate clips. Verify Blender cancellation leaves no child processes or partial final output.
 3. **Desktop and shared formats.** Build the top menu from capabilities.py, then a collapsible right panel and tray support. Test keyboard access and layout restoration. T-07 covers shared_contracts.py fixtures. Prove live adoption with an asset round trip between apps including provenance and rejection of malformed input.
 4. **CS2 Skin Studio.** Match seed placement across 2D, 3D and four random thumbnails. Add crease-aware normals and height/normal shading beyond the existing material preview. Test knife/glove OBJ import, recent files and missing UV feedback. Keep the universal tool parked.

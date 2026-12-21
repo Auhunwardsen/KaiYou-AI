@@ -1,6 +1,6 @@
 """Run the fixed KaiYou answer evaluation against an installed loopback Ollama.
 
-From the repository root: python -B dev/answer_eval.py
+From the repository root: python -B dev/evaluations/answer_eval.py
 Each JSON line records one case or the final paired score. Timing is observational.
 """
 
@@ -150,7 +150,7 @@ def evaluate(service, home):
 
 
 def main():
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "kaiyou-app"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "kaiyou-app"))
     from kaiyou.service import KaiYouService
 
     previous_home = os.environ.get("KAIYOU_HOME")

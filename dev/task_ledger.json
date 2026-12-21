@@ -1,9 +1,10 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 36,
+ "checkpoint": 37,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
+ "evaluation_tools": "dev/evaluations/README.md",
  "tasks": [
   {
    "task_id": "T-01",

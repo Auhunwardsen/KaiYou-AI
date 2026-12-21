@@ -1,9 +1,9 @@
 """Measure the invented layer's own promises: memo, derivation, peak load, resume.
 
 Small and honest: it runs the real modules, prints a table, and writes the same numbers to
-dev/compute_quality.json so another agent can diff two runs instead of re-measuring.
+dev/evaluations/compute_quality.json so another agent can diff two runs instead of re-measuring.
 
-Run from kaiyou-app/:  python ../dev/measure_compute.py
+From the repository root: python dev/evaluations/measure_compute.py
 """
 import json
 import os
@@ -12,7 +12,7 @@ import tempfile
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-APP = os.path.join(os.path.dirname(HERE), "kaiyou-app")
+APP = os.path.join(os.path.dirname(os.path.dirname(HERE)), "kaiyou-app")
 if APP not in sys.path:
     sys.path.insert(0, APP)
 
@@ -20,12 +20,7 @@ from kaiyou import hexstore, slices, video_plan, virtual_compute   # noqa: E402
 from kaiyou.compute_fabric import Atom, Fabric                     # noqa: E402
 
 
-def _store():
-    return hexstore.HexStore(os.path.join(tempfile.mkdtemp(), "measure.hex"))
-
-
-def measure_memo():
-    store = _store()
+def measure_memo(store):
     vm = virtual_compute.VirtualMachine(store=store)
     req = virtual_compute.Request("render_still", {"width": 1920, "height": 1080}, quality="standard")
 
@@ -44,8 +39,7 @@ def measure_memo():
             "memo_hit": second.source == "memo" and second.saved > 0}
 
 
-def measure_derived():
-    store = _store()
+def measure_derived(store):
     vm = virtual_compute.VirtualMachine(store=store)
     # one real answer is remembered, then a rule says a later question is implied by it
     known = virtual_compute.Request("roughness", {"finish": "brushed_steel"})
@@ -58,8 +52,8 @@ def measure_derived():
             "ask_source": answer.source, "saved_seconds": round(answer.saved, 4)}
 
 
-def measure_peak_load():
-    fabric = Fabric(store=_store())
+def measure_peak_load(store):
+    fabric = Fabric(store=store)
     fabric.plan({"label": "tiles", "seconds": 400, "ram_mb": 4096}, atoms=4)
     peak = fabric.peak()
     return {"atoms": len(fabric.atoms), "total_seconds": fabric.total()["seconds"],
@@ -67,9 +61,8 @@ def measure_peak_load():
             "peak_is_one_atom": peak["seconds"] * 4 == fabric.total()["seconds"]}
 
 
-def measure_resume():
+def measure_resume(store):
     slices.reset()
-    store = _store()
     rendered = []
 
     def render_frame(frame):
@@ -98,7 +91,9 @@ def main():
     for name, fn in (("memo", measure_memo), ("derived", measure_derived),
                      ("peak_load", measure_peak_load), ("resume", measure_resume)):
         try:
-            rows[name] = fn()
+            with tempfile.TemporaryDirectory(prefix="kaiyou-measure-") as scratch:
+                store = hexstore.HexStore(os.path.join(scratch, "measure.hex"))
+                rows[name] = fn(store)
         except Exception as exc:                     # a measurement that cannot run is reported, never faked
             rows[name] = {"error": f"{type(exc).__name__}: {exc}"}
     print(json.dumps(rows, indent=2, default=str))

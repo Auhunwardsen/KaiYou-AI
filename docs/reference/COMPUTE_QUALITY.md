@@ -23,16 +23,15 @@ The invention has four parts, and each has its own speed claim:
 ## How to run it (one command)
 
 ```bash
-cd kaiyou-app
-python dev/measure_compute.py
+python dev/evaluations/measure_compute.py
 ```
 
-It prints a table and writes `dev/compute_quality.json` — the same numbers, machine-readable, so another agent
+It prints a table and writes `dev/evaluations/compute_quality.json` — the same numbers, machine-readable, so another agent
 can diff two runs instead of re-measuring.
 
 ## What the run actually printed
 
-Run on this machine (Windows, i7-13700K, 31.7 GB RAM) on 2026-02-17, with `python dev/measure_compute.py`:
+Run on this machine (Windows, i7-13700K, 31.7 GB RAM) on 2026-02-17, with `python dev/evaluations/measure_compute.py`:
 
 | Measurement | Result |
 |---|---|
@@ -66,7 +65,7 @@ The `derived` row is the honest one: a rule that does not match is not applied, 
 ## What another agent should take from this
 
 1. If you change `virtual_compute.py`, `compute_fabric.py` or `video_plan.py`, run the command above and commit
-   the new `dev/compute_quality.json` with the change.
+   the new `dev/evaluations/compute_quality.json` with the change.
 2. A claim in `FEATURES.md` or `IDEAS.md` that is not backed by a row in that file is a claim to fix, not to
    repeat.
 3. Speed without the safety rule is not a win: the one-slice policy (`slices.py`) and the lease
