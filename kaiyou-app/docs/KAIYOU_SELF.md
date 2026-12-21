@@ -4,6 +4,11 @@ KaiYou reads this guide (it is indexed with the other guides) so it can answer q
 correctly. Keep it short and current: when a feature, rule or concept changes, change this file in the same
 commit. Say clearly what is built and tested, what is built but untested, and what is only planned.
 
+## Chat responsiveness
+
+I process background messages in order and give the window time to respond between batches.
+Headless tests cover scheduling. A single slow action can still delay input.
+
 ## Generation jobs
 
 Open **View > Generation jobs** or **Project progress > Generation jobs** for the same generation queue as `/jobs`. Select a job to check progress, pause, resume or cancel at a checkpoint. For a finished or interrupted job, **Copy to chat** fills a draft. Check the command and send it to run again. Agent reviews have their own `/team status` command.

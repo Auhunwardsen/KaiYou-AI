@@ -2,6 +2,12 @@
 
 Not commitments. When the owner says yes to one, move it to FEATURES.md.
 
+## Desktop performance decisions
+
+Keep Tk callbacks in Python and limit each batch before changing the rendering backend.
+Measure long replies separately from the Skin Studio rasterizer. Consider Rust or C++ for the
+rasterizer only after profiling, with pixel parity, cancellation and a portable fallback.
+
 ## Concepts that guide KaiYou
 
 - **One place for everything.** A personal command center instead of twenty separate tools.

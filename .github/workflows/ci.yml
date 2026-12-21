@@ -94,6 +94,9 @@ jobs:
           tests/test_virtual_compute.py tests/test_dispatch.py tests/test_video_plan.py tests/test_slices.py tests/test_neural.py
           tests/test_skeletons.py tests/test_ui_window.py::test_activity_single_flight_and_hidden_window
           tests/test_ui_window.py::test_poll_recovers_after_callback_error_and_stops_on_close
+          tests/test_ui_window.py::test_poll_batches_backlog_in_fifo_order
+          tests/test_ui_window.py::test_poll_yields_when_time_budget_expires
+          tests/test_ui_window.py::test_poll_preserves_streaming_render_cadence
           tests/test_skins.py::test_export_retry_after_startup_and_render_failure
           ../dev/test_module_map.py tests/test_capabilities.py::test_window_routes_bypass_streaming_queue
           ../project-board/test_verify.py

@@ -1,5 +1,14 @@
 # Structure
 
+## Workspace and release copies
+
+`KaiYou-AI` is the main checkout. `KaiYou-stability-work` is a linked Git worktree for
+`work-stability-audit`. At checkpoint 5d013b3 it included all of 3f29d04 plus 18 commits.
+Use `git worktree list` and compare branch history and uncommitted edits before retiring any copy.
+Keep profile data, archives, runtimes and release outputs outside source reconciliation.
+Both local 1.5.1 candidate ZIPs (Live Handoff and Windows Portable) contain `nova-ai/nova/`.
+Treat them as historical. Check replacement ZIPs with `python verify.py --layout <zip>` before use.
+
 ## Hierarchy
 
 KaiYou is the main component. Everything else is a part of it or a helper it talks to.
@@ -23,7 +32,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 
 | Area | What it owns | Main files |
 | --- | --- | --- |
-| Core: window | Hub, chat window, menus, theme, icons | `hub.py`, `hub_menu.py`, `hub_desktop.py`, `live_center.py`, `gui.py`, `activity_panel.py`, `theme.py`, `uikit.py`, `icons.py`, `winplace.py`, `winstyle.py`, `profiles.py` |
+| Core: window | Hub, chat window, menus, theme, icons | `hub.py`, `hub_menu.py`, `hub_desktop.py`, `live_center.py`, `gui.py`, `ui/event_pump.py`, `activity_panel.py`, `theme.py`, `uikit.py`, `icons.py`, `winplace.py`, `winstyle.py`, `profiles.py` |
 | Core: commands | Every feature is a command; one registry feeds help, menus and routing | `commands.py`, `capabilities.py`, `intent.py`, `service.py`, `server.py`, `cli.py`, `plugins.py` |
 | Core: safety | Undo, crash recovery, game and audio checks, safe downloads | `journal.py`, `safemode.py`, `polite.py`, `owned.py`, `safe_archive.py`, `updater.py` |
 | Core: storage | Settings, database, caches, shared formats | `config.py`, `store.py`, `memory_io.py`, `diskcache.py`, `shared_contracts.py` |

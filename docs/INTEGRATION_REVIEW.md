@@ -15,6 +15,16 @@ All test paths below are relative to kaiyou-app/tests unless indicated.
 | Medium | A dashboard render failure could make the next identical snapshot appear live without drawing it. board.js restores the previous snapshot and retries. | dev/test_board_refresh.js runs the script against a fake DOM. project-board/test_board.py checks server contracts. |
 | Medium | The source ZIP omitted audit tools. package.py now includes both scripts in source handoffs and hashes and verifies archive members in 1 MiB chunks. | project-board/test_verify.py exercises both archive modes with a stub portable runtime. A single 16 MiB repeated-byte fixture measured 46.52 to 3.23 MiB peak Python allocations and 0.197 to 0.145 s elapsed via tracemalloc and perf_counter. These are local fixture results. |
 
+## Chat scheduling checkpoint
+
+The previous poll allowed 2,000 events per turn. The UI now yields after 64 events or
+when a 5 ms budget expires between callbacks. Pending work requests a 1 ms timer.
+On Windows, 21 headless trials queued 2,000 list-append callbacks each. Median first-turn
+time went from 1.20 ms (2,000 callbacks at 5d013b3) to 0.043 ms (64 callbacks).
+Both delivered every item in order. The test manually advanced the remaining turns.
+It measures time before yielding, not total throughput, timer resolution or visible frame rate.
+A callback or transcript redraw can still exceed the budget.
+
 ## Architecture and next changes
 
 1. Keep Tk and Python responsible for UI, policy, job scheduling and model ownership. The generated source map flags files over 300 lines. The original flat app directory had 45 of 107 Python files above that threshold. Activity scheduling moved out of gui.py with its public methods intact. dev/test_module_map.py checks import cycles. Next isolate transcript formatting from widget state, then isolate argument parsing from dispatch in commands.py. Preserve command names and test each boundary separately.

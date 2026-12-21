@@ -8,6 +8,12 @@ Last checked against the code: 2026-12-19.
 
 ## Integration checkpoint
 
+- [x] Separate chat queue scheduling from widget construction and test bounded turns.
+- [ ] Measure input and redraw latency during long replies. Split transcript formatting next.
+- [ ] Rebuild both legacy 1.5.1 candidates from an approved revision and verify layout and profile isolation.
+- [ ] Separate child-process priority from in-process worker priority and check macOS restoration.
+- [ ] Compare [Nemotron 3 Nano 4B](docs/AI.md) with the configured local model before changing defaults.
+
 - [x] Add on-demand /team review plans, a generation jobs panel and /sources for chat context.
 - [x] Keep timer and cover tests quiet. Check command inputs, package integrity, Windows behavior and Linux GUI tests in CI.
 - [ ] Complete T-09 preview isolation and fault testing. See [remaining work](docs/ROADMAP.md).

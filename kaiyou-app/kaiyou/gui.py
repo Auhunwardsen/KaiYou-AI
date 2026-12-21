@@ -11,7 +11,7 @@ attribute we set.
 
 Threading rules: Tk is only touched on the main thread. Chat streams on its own
 thread; other service calls run on one worker thread. Both post into self.q,
-which the main thread drains with root.after() (30 ms while busy, 250 ms idle).
+which the main thread drains in bounded batches with root.after().
 
 Windows-only extras (each guarded and optional; failure just turns them off):
 * Ctrl+Alt+N global hotkey (RegisterHotKey + its own GetMessageW loop thread).
@@ -37,6 +37,7 @@ from tkinter import filedialog, ttk
 
 from kaiyou import theme, uikit, winplace
 from kaiyou.activity_panel import ActivityPanelMixin
+from kaiyou.ui.event_pump import poll_window
 
 IS_WIN = sys.platform == "win32"
 
@@ -1412,30 +1413,7 @@ class KaiYouWindow(ActivityPanelMixin):
             self.q.put(("end", gen))
 
     def _poll(self):
-        if self._closed:
-            return
-        n = 0
-        try:
-            while n < 2000 and not self._closed:
-                try:
-                    item = self.q.get_nowait()
-                except queue.Empty:
-                    break
-                n += 1
-                self._handle(item)
-            if self._closed:
-                return
-            cur = self.cur
-            if cur is not None and cur.dirty and self.streaming:
-                gap = 0.06 if len(cur.raw) < 15000 else 0.25
-                if time.monotonic() - self._last_render >= gap:
-                    self.tr.render_body(cur, streaming=True)
-                    self._last_render = time.monotonic()
-        finally:
-            # Tk reports callback failures. Keep later worker completions flowing.
-            if not self._closed:
-                delay = 30 if (self.streaming or self._busy > 0 or n) else 250
-                self._poll_id = self.root.after(delay, self._poll)
+        poll_window(self)
 
     def _handle(self, item):
         kind = item[0]
