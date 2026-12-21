@@ -8,6 +8,9 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 
 | Feature | Status | What is left |
 | --- | --- | --- |
+| Wide table headings remain visible while rows arrive | Built (simulated) | Check wrapping with real fonts and display scaling |
+| Separate thread and generation child priorities | Built (simulated) | Profile under concurrent desktop load |
+| Chat yields between batches of worker messages | Built (simulated) | Measure real input and redraw latency during long replies |
 | One app for everything, with icons that open each tool | Built | |
 | Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
 | Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |

@@ -285,14 +285,108 @@ def test_activity_single_flight_and_hidden_window():
     assert not win._act_pending
 
 
-def test_poll_recovers_after_callback_error_and_stops_on_close():
-    import queue
-    import pytest
+def _mock_poll_window():
+    from queue import Queue
+    from unittest.mock import Mock
+    from kaiyou.gui import KaiYouWindow
 
-    win = _mock_activity_window()
-    win.q = queue.Queue()
+    win = object.__new__(KaiYouWindow)
+    win.root = Mock()
+    win.q = Queue()
+    win.tr = Mock()
+    win._closed = False
     win.cur = None
     win.streaming = False
+    win._busy = 0
+    win._last_render = 0
+    return win
+
+
+def test_poll_batches_backlog_in_fifo_order(monkeypatch):
+    from kaiyou.ui import event_pump
+
+    monkeypatch.setattr(event_pump, "monotonic", lambda: 0)
+    win = _mock_poll_window()
+    handled = []
+    for item in range(70):
+        win.q.put(("call", handled.append, item))
+
+    win._poll()
+    assert handled == list(range(64))
+    delay, continuation = win.root.after.call_args.args
+    assert 0 < delay < 30
+    assert win._poll_id == win.root.after.return_value
+
+    continuation()
+    assert handled == list(range(70))
+    win.root.after.assert_called_with(30, win._poll)
+    win._poll()
+    win.root.after.assert_called_with(250, win._poll)
+
+
+def test_poll_yields_when_time_budget_expires(monkeypatch):
+    from kaiyou.ui import event_pump
+
+    now = 0.0
+    monkeypatch.setattr(event_pump, "monotonic", lambda: now)
+    win = _mock_poll_window()
+    handled = []
+
+    def handle(item):
+        nonlocal now
+        handled.append(item)
+        now += 0.003
+
+    for item in range(3):
+        win.q.put(("call", handle, item))
+
+    win._poll()
+    assert handled == [0, 1]
+    delay, continuation = win.root.after.call_args.args
+    assert 0 < delay < 30
+
+    continuation()
+    assert handled == [0, 1, 2]
+    win.root.after.assert_called_with(30, win._poll)
+
+
+def test_poll_preserves_streaming_render_cadence(monkeypatch):
+    from types import SimpleNamespace
+    from kaiyou.ui import event_pump
+
+    now = 0.05
+    monkeypatch.setattr(event_pump, "monotonic", lambda: now)
+    win = _mock_poll_window()
+    win.streaming = True
+    win.cur = SimpleNamespace(dirty=True, raw="text")
+
+    win._poll()
+    win.tr.render_body.assert_not_called()
+    win.root.after.assert_called_with(30, win._poll)
+
+    now = 0.07
+    for _ in range(65):
+        win.q.put(("call", None, None))
+    win._poll()
+    assert win.q.qsize() == 1
+    win.tr.render_body.assert_called_once_with(win.cur, streaming=True)
+    assert win._last_render == now
+
+    win.cur.raw = "x" * 15000
+    now = 0.18
+    win._poll()
+    assert win.tr.render_body.call_count == 1
+
+    now = 0.33
+    win._poll()
+    assert win.tr.render_body.call_count == 2
+    assert win._last_render == now
+
+
+def test_poll_recovers_after_callback_error_and_stops_on_close():
+    import pytest
+
+    win = _mock_poll_window()
     win._busy = 2
 
     def fail(_):

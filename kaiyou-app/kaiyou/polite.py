@@ -3,7 +3,8 @@
 
   * background_thread(): puts the *current thread* into Windows background mode
     (SetThreadPriority THREAD_MODE_BACKGROUND_BEGIN) - Microsoft documents this as lowering the thread's
-    CPU scheduling, disk I/O and memory priority. Only worker threads use it; the window stays snappy.
+    CPU scheduling, disk I/O and memory priority. On Linux it lowers just the worker's CPU priority.
+  * background_child(): lowers priority at dedicated child startup.
   * ok_to_work(): False while a game/video is fullscreen or Windows is in "busy"/presentation mode
     (SHQueryUserNotificationState, plus a borderless-fullscreen window check), while FL Studio or another audio app is open (no risk of audio crackles),
     while the CPU is busy (> 40% over a short sample), while another program keeps the GPU busy (> 70%, any vendor:
@@ -46,12 +47,19 @@ _audio_cache = {"t": 0.0, "val": None}
 
 
 def background_thread(on=True):
-    """Lower (or restore) the calling thread's CPU + I/O + memory priority. Safe no-op off Windows."""
+    """Set Windows thread background mode, or lower Linux worker CPU priority.
+
+    The return value reports Windows background mode changes. Linux priority
+    is lowered for the lifetime of the worker thread.
+    """
     if not IS_WIN:
-        try:
-            os.nice(5 if on else 0)  # Linux/mac: whole-process nice; fine for headless mode
-        except Exception:
-            pass
+        if on and sys.platform.startswith("linux"):
+            try:
+                # On Linux, PRIO_PROCESS with 0 addresses the calling thread.
+                if os.getpriority(os.PRIO_PROCESS, 0) < 5:
+                    os.setpriority(os.PRIO_PROCESS, 0, 5)
+            except (AttributeError, OSError):
+                pass
         return False
     try:
         k32 = ctypes.windll.kernel32
@@ -60,6 +68,17 @@ def background_thread(on=True):
                                           THREAD_MODE_BACKGROUND_BEGIN if on else THREAD_MODE_BACKGROUND_END))
     except Exception:
         return False
+
+
+def background_child():
+    """Lower priority once at startup in a dedicated child process."""
+    if IS_WIN:
+        background_thread()
+    elif os.name == "posix":
+        try:
+            os.nice(5)
+        except (AttributeError, OSError):
+            pass
 
 
 def _notification_state():

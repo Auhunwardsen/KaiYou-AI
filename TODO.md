@@ -8,6 +8,16 @@ Last checked against the code: 2026-12-19.
 
 ## Integration checkpoint
 
+- [x] Separate chat queue scheduling from widget construction and test bounded turns.
+- [x] Extract transcript formatting and keep wide table headings visible before the first row.
+- [ ] Measure input and redraw latency during long replies at 125% and 150% scaling.
+- [ ] Check standalone FL Companion icons and theme parity before consolidating the five matching UI helpers.
+- [ ] Rebuild both legacy 1.5.1 candidates from an approved revision and verify layout and profile isolation.
+- [x] Separate generation child and thread priority. Verify desktop isolation with simulated OS calls.
+- [ ] Measure responsiveness during guide indexing and generation on real hardware.
+- [ ] Evaluate [NOCA](docs/AI.md) with fake chat data in an isolated test VM.
+- [ ] Compare [Nemotron 3 Nano 4B](docs/AI.md) with the configured local model before changing defaults.
+
 - [x] Add on-demand /team review plans, a generation jobs panel and /sources for chat context.
 - [x] Keep timer and cover tests quiet. Check command inputs, package integrity, Windows behavior and Linux GUI tests in CI.
 - [ ] Complete T-09 preview isolation and fault testing. See [remaining work](docs/ROADMAP.md).

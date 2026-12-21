@@ -20,6 +20,31 @@ flowchart TD
   W --> L
 ```
 
+## NVIDIA NOCA evaluation
+
+[NVIDIA Labs Open Computer Agent](https://github.com/NVIDIA/NOCA) runs computer-use experiments.
+Its Go CLI manages a Python agent in OpenShell and a separate desktop target. It needs a model
+endpoint. Keep the existing Ollama pool and use NOCA only as an optional external test harness.
+No agent services are installed by KaiYou.
+
+A first trial could use a disposable VM with a fake service, synthetic chat data and no personal
+credentials. Ask the agent to inspect a streaming table at two window widths. Compare the visible
+headings and row cards against test_transcript.py. Review approvals and recorded actions before
+discarding the VM. Keep terminal access and live desktop control out of this trial.
+
+## Local model evaluation
+
+[NVIDIA Nemotron 3 Nano 4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16)
+is an open-weight text model under the NVIDIA Nemotron Open Model License.
+[Ollama lists the local 4B tag](https://ollama.com/library/nemotron-3-nano:4b).
+In a disposable profile, record the original model and lite setting. With download approval,
+use `/model pull nemotron-3-nano:4b` and then `/model nemotron-3-nano:4b`.
+Switching writes the chat setting and clears lite mode. Keep embeddings and graphics backends unchanged.
+
+Compare first-token delay, peak memory and tool-call accuracy with the current model on the same
+prompts. Check cancellation during load, shared access from /team, offline use, permission prompts
+and fallback under memory pressure. Restore the original profile after testing. Live evaluation is pending.
+
 ## The idea: one connected network
 
 The owner's goal is for KaiYou to work like a neural network: every part is connected, what one part learns helps the

@@ -299,10 +299,78 @@ def test_worker_lowers_priority_before_accepting_work(monkeypatch):
     worker = Mock()
     events = []
     monkeypatch.setattr(genworker, "connect_from_env", lambda argv: conn)
-    monkeypatch.setattr(polite, "background_thread", lambda: events.append("priority"))
+    monkeypatch.setattr(polite, "background_child", lambda: events.append("priority"))
     monkeypatch.setattr(genworker, "GenWorker", lambda send: worker)
     monkeypatch.setattr(genworker, "serve", lambda *args: events.append("serve"))
     genworker.main([])
     assert events == ["priority", "serve"]
     assert conn.send.call_args.args[0]["type"] == "ready"
     worker.op_unload.assert_called_once_with({})
+
+
+def test_linux_worker_priority_is_thread_local_and_idempotent(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from kaiyou import polite
+
+    priority = Mock(PRIO_PROCESS=0)
+    priority.getpriority.side_effect = [0, 5, 12]
+    monkeypatch.setattr(polite, "IS_WIN", False)
+    monkeypatch.setattr(polite, "sys", SimpleNamespace(platform="linux"))
+    monkeypatch.setattr(polite, "os", priority)
+
+    for _ in range(3):
+        assert polite.background_thread() is False
+    assert polite.background_thread(False) is False
+    priority.setpriority.assert_called_once_with(priority.PRIO_PROCESS, 0, 5)
+    assert priority.getpriority.call_count == 3
+    priority.getpriority.assert_called_with(priority.PRIO_PROCESS, 0)
+    priority.nice.assert_not_called()
+
+    priority.getpriority.side_effect = PermissionError()
+    assert polite.background_thread() is False
+
+
+def test_macos_worker_priority_only_changes_for_a_dedicated_child(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from kaiyou import polite
+
+    priority = Mock(name="os")
+    priority.name = "posix"
+    monkeypatch.setattr(polite, "IS_WIN", False)
+    monkeypatch.setattr(polite, "sys", SimpleNamespace(platform="darwin"))
+    monkeypatch.setattr(polite, "os", priority)
+
+    assert polite.background_thread() is False
+    assert polite.background_thread(False) is False
+    assert priority.mock_calls == []
+    polite.background_child()
+    priority.nice.assert_called_once_with(5)
+
+    priority.nice.side_effect = PermissionError()
+    polite.background_child()
+
+
+def test_windows_worker_priority_keeps_background_mode(monkeypatch):
+    import ctypes
+    from types import SimpleNamespace
+    from unittest.mock import Mock, call
+    from kaiyou import polite
+
+    kernel = Mock()
+    kernel.GetCurrentThread.return_value = 42
+    kernel.SetThreadPriority.side_effect = [1, 1, 1, OSError()]
+    monkeypatch.setattr(polite, "IS_WIN", True)
+    monkeypatch.setattr(ctypes, "windll", SimpleNamespace(kernel32=kernel), raising=False)
+
+    assert polite.background_thread() is True
+    assert polite.background_thread(False) is True
+    polite.background_child()
+    assert polite.background_thread() is False
+    assert [call(args[0].value, args[1]) for args, _ in kernel.SetThreadPriority.call_args_list] == [
+        call(42, polite.THREAD_MODE_BACKGROUND_BEGIN),
+        call(42, polite.THREAD_MODE_BACKGROUND_END),
+        call(42, polite.THREAD_MODE_BACKGROUND_BEGIN),
+        call(42, polite.THREAD_MODE_BACKGROUND_BEGIN),
+    ]
