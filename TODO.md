@@ -15,7 +15,8 @@ Last checked against the code: 2026-12-19.
 - [x] Separate chat queue scheduling from widget construction and test bounded turns.
 - [x] Extract transcript formatting and keep wide table headings visible before the first row.
 - [ ] Measure input and redraw latency during long replies at 125% and 150% scaling.
-- [ ] Check standalone FL Companion icons and theme parity before consolidating the five matching UI helpers.
+- [x] Bound icon retention in both apps and preserve FL normal and hover images.
+- [ ] Check live theme and DPI parity before consolidating standalone UI helpers.
 - [ ] Rebuild both legacy 1.5.1 candidates from an approved revision and verify layout and profile isolation.
 - [x] Separate generation child and thread priority. Verify desktop isolation with simulated OS calls.
 - [ ] Measure responsiveness during guide indexing and generation on real hardware.

@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 32,
+ "checkpoint": 33,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -325,6 +325,14 @@
    "owner": null,
    "objective": "Automate one draft pull request per working branch.",
    "evidence": "dev/test_work_pr.py covers simulated Git and GitHub operations. See dev/NEXT_SESSION.md."
+  },
+  {
+   "task_id": "T-40",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Bound desktop icon caches while keeping displayed images alive.",
+   "evidence": "tests/test_fl_companion.py checks both icon modules and hover retention. See docs/INTEGRATION_REVIEW.md for the simulated 512-color comparison."
   }
  ],
  "roadmap": [

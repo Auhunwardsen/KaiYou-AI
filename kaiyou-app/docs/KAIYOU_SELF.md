@@ -14,6 +14,11 @@ A draft does not change the installed version.
 I lower priority in the generation child where supported. Desktop workers use Windows thread
 background mode or Linux thread priority. On macOS they leave the app priority alone.
 
+## Desktop icons
+
+KaiYou and FL Companion each cache up to 128 recently used icon variants per Tk root.
+Buttons keep the images they display even when the cache rotates.
+
 ## Chat responsiveness
 
 I process background messages in order and give the window time to respond between batches.

@@ -1,8 +1,8 @@
 """Line icons shared with KaiYou (no emoji fonts needed).
 
 icons.bin holds antialiased alpha masks drawn on a 24-unit grid at several pixel sizes. A mask is tinted at
-runtime: each pixel = fg blended over bg, so any accent color or theme works without Pillow. Images are cached
-per (name, px, fg, bg). Use icon(root, "chat", 20, fg, bg); size() picks the pixel size for the current UI scale.
+runtime: each pixel = fg blended over bg, so any accent color or theme works without Pillow. Each Tk root caches
+its 128 most recently used tinted images. Use icon(root, "chat", 20, fg, bg); size() follows the current UI scale.
 """
 from __future__ import annotations
 
@@ -10,10 +10,13 @@ import json
 import os
 import struct
 import zlib
+from collections import OrderedDict
+from weakref import WeakSet
 
 _DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 _DATA = None
-_CACHE: dict = {}
+_CACHE_LIMIT = 128
+_CACHE_ROOTS = WeakSet()
 SCALE = 1.0  # set by the GUI from Settings -> UI scale (and Windows DPI)
 
 
@@ -69,9 +72,15 @@ def mask(name: str, px: int) -> bytes | None:
 def icon(root, name: str, px: int | None = None, fg: str = "#ececf1", bg: str = "#101114"):
     """A tk.PhotoImage of the icon tinted fg on bg, or None if the icon is unknown."""
     px = px or size()
-    key = (id(root.tk), name, px, fg, bg)
-    img = _CACHE.get(key)
+    owner = root._root()
+    cache = getattr(owner, "_fl_companion_photo_cache", None)
+    if cache is None:
+        cache = owner._fl_companion_photo_cache = OrderedDict()
+        _CACHE_ROOTS.add(owner)
+    key = (root.tk, name, px, fg, bg)
+    img = cache.get(key)
     if img is not None:
+        cache.move_to_end(key)
         return img
     m = mask(name, px)
     if m is None:
@@ -84,7 +93,9 @@ def icon(root, name: str, px: int | None = None, fg: str = "#ececf1", bg: str = 
     rows = ["{" + " ".join(lut[a] for a in m[y * px:(y + 1) * px]) + "}" for y in range(px)]
     img = tk.PhotoImage(master=root, width=px, height=px)
     img.put(" ".join(rows))
-    _CACHE[key] = img
+    cache[key] = img
+    if len(cache) > _CACHE_LIMIT:
+        cache.popitem(last=False)
     return img
 
 
@@ -108,4 +119,5 @@ def app_icon(root, which: str = "kaiyou"):
 
 
 def clear_cache():
-    _CACHE.clear()
+    for owner in _CACHE_ROOTS:
+        owner._fl_companion_photo_cache.clear()
