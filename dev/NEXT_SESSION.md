@@ -2,10 +2,10 @@
 
 ## Current handoff
 
-[PR #27](https://github.com/Auhunwardsen/KaiYou-AI/pull/27) merged at b758e07.
-[PR #28](https://github.com/Auhunwardsen/KaiYou-AI/pull/28) tracks `work-git-automation`.
-Check its live state before publishing more work. The `work-shared-memory` branch addresses the two-handle
-HexStore read issue from [T-11](../docs/ROADMAP.md).
+Main at b26e51f includes PRs #27 through #30. The stable checkout is `KaiYou-AI`.
+Development resumed in `KaiYou-stability-work` on `work/resume-development`.
+This batch restores exported HexStore record metadata and counts added and removed keys.
+Lock recovery remains open for separate review under [T-11](../docs/ROADMAP.md).
 
 ## One pull request per batch
 

@@ -67,3 +67,59 @@ def test_dashboard_refresh_recovers_after_report_failure(tmp_path, monkeypatch):
     finally:
         board.close()
         root.destroy()
+
+
+def test_studio_refresh_uses_one_worker_and_retries_after_error(monkeypatch):
+    from queue import Queue
+    from threading import Event, get_ident
+
+    from kaiyou import hardware_layer, hexstore, recipes, studio_bridge
+
+    started, release = Event(), Event()
+    main_thread = get_ident()
+    calls = []
+
+    def detect_all(*, probe):
+        calls.append((probe, get_ident()))
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(5)
+            raise OSError("test Studio read failure")
+        return []
+
+    monkeypatch.setattr(studio_bridge, "detect_all", detect_all)
+    store = SimpleNamespace(records_with_meta=lambda: [])
+    monkeypatch.setattr(hexstore, "shared_store", lambda: store)
+    monkeypatch.setattr(hardware_layer, "recent_routes", lambda **kwargs: [])
+    monkeypatch.setattr(recipes, "all_recipes", lambda store: [])
+
+    board = dashboard.LearningDashboard.__new__(dashboard.LearningDashboard)
+    board._closed = board._studio_refreshing = False
+    board.q = Queue()
+    board.refresh_ms = 0
+    board.win = SimpleNamespace(winfo_exists=lambda: True, after=lambda *args: None)
+    messages, rendered = [], []
+    board.studio_tools_message = SimpleNamespace(configure=lambda *, text: messages.append(text))
+    board._fill_studio = lambda *snapshot: rendered.append(snapshot)
+
+    board.refresh_studio()
+    try:
+        assert started.wait(5)
+        board.refresh_studio()
+        assert calls == [(False, calls[0][1])]
+        assert calls[0][1] != main_thread
+    finally:
+        release.set()
+
+    board.q.put(board.q.get(timeout=5))
+    board._poll()
+    assert messages[-1] == "Studio could not be read (OSError)."
+    assert not board._studio_refreshing
+    assert not rendered
+
+    board.refresh_studio()
+    board.q.put(board.q.get(timeout=5))
+    board._poll()
+    assert rendered == [([], [], [], [], 0)]
+    assert len(calls) == 2
+    assert not board._studio_refreshing

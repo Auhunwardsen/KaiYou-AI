@@ -212,13 +212,33 @@ def test_remove_and_restore_from_an_exported_copy(tmp_path):
     assert os.path.exists(copy)
     s.put("a", "changed", author="agent-1")
     s.remove("b", author="agent-2")
-    assert s.keys() == ["a"] and s.get("a") == b"changed"
-    assert s.restore(copy, author="owner") == 5
+    s.put("c", "temporary")
+    assert s.keys() == ["a", "c"] and s.get("a") == b"changed"
+    assert s.restore(copy, author="owner") == 6
     assert s.keys() == ["a", "b"] and s.get("a") == b"one"
-    assert s.restore(copy) == 5                               # already that: no new revision
+    assert s.search("t")[0]["tags"] == ["t"]
+    last = s.log()[-1]
+    assert (last["added"], last["removed"]) == (1, 1)
+    assert s.restore(copy) == 6                               # already that: no new revision
     assert s.verify()[0] is True
     with pytest.raises(hexstore.StoreError):
         s.restore(os.path.join(str(tmp_path), "missing.khs"))
+
+
+def test_restore_reapplies_metadata_to_unchanged_values(tmp_path):
+    s = _store(tmp_path)
+    s.put("a", "one", tags=["original"], author="agent", note="source")
+    copy = s.export(tmp_path / "backup.khs")
+    original = s.records_with_meta()
+    s.put("a", "different")
+    s.put("a", "one", tags=["updated"])
+
+    assert s.restore(copy, author="owner") == 4
+    assert s.records_with_meta() == original
+    assert [entry["rev"] for entry in s.log()] == [1, 2, 3, 4]
+    last = s.log()[-1]
+    assert (last["author"], last["added"], last["removed"]) == ("owner", 0, 0)
+    assert s.restore(copy) == 4
 
 
 def test_shared_store_is_one_per_profile(home):

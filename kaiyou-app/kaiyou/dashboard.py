@@ -93,6 +93,8 @@ class LearningDashboard:
         self.root, self.svc = root, svc
         self.q = queue.Queue()
         self.busy = False
+        self._studio_refreshing = False
+        self._closed = False
         w = self.win = tk.Toplevel(root)
         self.colors = theme.active()
         self.font_family = theme.pick_font(font.families(w), theme.UI_FONTS)
@@ -610,6 +612,16 @@ class LearningDashboard:
                         self._toast(f"Refresh failed ({type(exc).__name__}). Retrying...", "bad")
                         import logging
                         logging.getLogger("kaiyou").exception("Dashboard refresh failed")
+                elif msg[0] == "studio":
+                    self._studio_refreshing = False
+                    try:
+                        if msg[2] is not None:
+                            raise msg[2]
+                        self._fill_studio(*msg[1])
+                    except Exception as exc:
+                        self.studio_tools_message.configure(
+                            text=f"Studio could not be read ({type(exc).__name__})."
+                        )
                 elif msg[0] == "markdown":
                     self._markdown_importing = False
                     self._markdown_status = msg[1]
@@ -723,22 +735,58 @@ class LearningDashboard:
         self.studio_recipes_message.pack(fill="x", pady=(8, 0))
 
     def refresh_studio(self):
-        """Read the tool probe and the shared store into the Studio tables. Never raises, never starts anything."""
-        try:
-            self._fill_studio()
-        except Exception as exc:      # a store that cannot be read shows a message, not a broken tab
-            try:
-                self.studio_tools_message.configure(text=f"Studio could not be read ({type(exc).__name__}).")
-            except Exception:
-                pass
+        """Start one Studio refresh and return immediately to Tk."""
+        if self._closed or self._studio_refreshing:
+            return
+        self._studio_refreshing = True
+        self.studio_tools_message.configure(text="Checking tools...")
 
-    def _fill_studio(self):
-        from kaiyou import hexstore, studio_bridge, hardware_layer, recipes
+        def work():
+            try:
+                result = ("studio", self._read_studio(), None)
+            except Exception as exc:
+                result = ("studio", None, exc)
+            if not self._closed:
+                self.q.put(result)
+
+        try:
+            threading.Thread(target=work, daemon=True).start()
+        except RuntimeError as exc:
+            self._studio_refreshing = False
+            self.studio_tools_message.configure(
+                text=f"Studio could not be read ({type(exc).__name__})."
+            )
+
+    @staticmethod
+    def _read_studio():
+        from kaiyou import hardware_layer, hexstore, recipes, studio_bridge
 
         store = hexstore.shared_store()
+        infos = studio_bridge.detect_all(probe=False)
+        routes = hardware_layer.recent_routes(store=store, limit=8)
+        plan_rows, memo = [], 0
+        try:
+            records = store.records_with_meta()
+        except Exception:
+            records = []
+        for key, value, info in records:
+            if key.startswith("vc:"):
+                memo += 1
+            elif key.startswith("plan:"):
+                try:
+                    data = json.loads(value)
+                except (ValueError, TypeError):
+                    continue
+                if isinstance(data, dict):
+                    plan_rows.append((data, info))
+        plan_rows.sort(key=lambda pair: (pair[1] or {}).get("at") or 0, reverse=True)
+        try:
+            rows = recipes.all_recipes(store)
+        except Exception:
+            rows = []
+        return infos, routes, plan_rows, rows, memo
 
-        # --- tools: probed, never assumed
-        infos = studio_bridge.detect_all()
+    def _fill_studio(self, infos, routes, plan_rows, rows, memo):
         table = self.studio_tools
         table.delete(*table.get_children())
         found = 0
@@ -753,7 +801,6 @@ class LearningDashboard:
         # --- leases and plans
         leases = self.studio_leases
         leases.delete(*leases.get_children())
-        routes = hardware_layer.recent_routes(store=store, limit=8)
         for route in routes:
             state = str(route.get("status") or route.get("state") or "?")
             device = route.get("device") or {}
@@ -761,15 +808,6 @@ class LearningDashboard:
             if isinstance(device, dict):
                 what = f"{what} · {device.get('cores', '?')}c/{device.get('ram_mb', '?')}MB"
             leases.insert("", "end", values=(state, what, _ago(route.get("at") or 0)), tags=(state,))
-        plan_rows = []
-        try:
-            for key, value, info in store.records_with_meta():
-                if str(key).startswith("plan:"):
-                    plan_rows.append((json.loads(value.decode("utf-8") if isinstance(value, (bytes, bytearray))
-                                                 else value), info))
-        except Exception:
-            plan_rows = []
-        plan_rows.sort(key=lambda pair: (pair[1] or {}).get("at") or 0, reverse=True)
         for data, info in plan_rows[:6]:
             steps = data.get("steps") or []
             leases.insert("", "end", values=(data.get("status") or "?",
@@ -784,18 +822,8 @@ class LearningDashboard:
         # --- recipes and remembered answers
         rec_table = self.studio_recipes
         rec_table.delete(*rec_table.get_children())
-        rows = []
-        try:
-            rows = recipes.all_recipes(store)
-        except Exception:
-            rows = []
         for recipe in rows[:8]:
             rec_table.insert("", "end", values=(recipe.name, f"{recipe.uses}x", f"{len(recipe.steps)} step(s)"))
-        memo = 0
-        try:
-            memo = sum(1 for key, _v, _i in store.records_with_meta() if str(key).startswith("vc:"))
-        except Exception:
-            memo = 0
         self.studio_recipes_message.configure(
             text=("No recipes yet: finish a plan and KaiYou saves the sequence that worked." if not rows
                   else f"{len(rows)} recipe(s) · {memo} remembered answer(s)."))
@@ -955,6 +983,7 @@ class LearningDashboard:
         self.act.configure(state="disabled")
 
     def close(self):
+        self._closed = True
         view = getattr(self, "tree_view", None)
         if view is not None:
             try:
