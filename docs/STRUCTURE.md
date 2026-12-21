@@ -2,17 +2,15 @@
 
 ## Workspace and release copies
 
-`KaiYou-AI` is the main checkout. `KaiYou-stability-work` is a linked Git worktree for
-the current work branch. These folders share Git history and keep separate working files.
-PR #26 merged the initial stability work. PR #27 added chat scheduling, transcript formatting and worker priority at b758e07.
-PR #28 tracks Git automation and desktop icon retention.
-`origin/main` records the last fetched GitHub main. `development` is the older integration line
-and was already contained in main at this checkpoint. Keep related changes on one work branch.
-A push updates the existing open PR for that branch. A merged PR is closed, so later work needs a new one.
-Use `git worktree list` and compare branch history and uncommitted edits before retiring any copy.
-Keep profile data, archives, runtimes and release outputs outside source reconciliation.
-Both local 1.5.1 candidate ZIPs (Live Handoff and Windows Portable) contain `nova-ai/nova/`.
-Treat them as historical. Check replacement ZIPs with `python verify.py --layout <zip>` before use.
+`KaiYou-AI/` is the source checkout. Other folders can be linked Git worktrees with separate
+working files and shared Git history. Run `git worktree list` to see their actual locations.
+Keep one checkout for routine development and use branches for separate changes.
+Compare history and uncommitted edits before retiring any worktree.
+Keep profiles, runtimes, archives and release outputs outside the source checkout.
+Build releases from a clean checkout. Check ZIPs with `python verify.py --layout <zip>`.
+Packaging rejects embedded workspaces and nested suite components. In a Git checkout it selects
+tracked files only. Stage new source files before checking or building a release.
+Run `python package.py --check-layout` to check source layout without creating a ZIP.
 
 ## Hierarchy
 
@@ -59,6 +57,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | `fl-companion/` | FL Studio helper. Also runs alone |
 | `docs/` | Rules, structure, plans (this folder). `reference/guides/` holds the Word reference documents |
 | `dev/` | Development tools. Not part of the app |
+| `dev/git_workflow/` | Git branch previews and draft PR publishing, with focused tests |
 | `project-board/` | Live progress board and its data |
 | `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
 | `archive/legacy/nova-ai/` | Old Nova placeholder menu module and test, kept for reference. Not part of the app; `kaiyou-app/nova/` remains the compatibility shim |
@@ -73,11 +72,12 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 | Where | Purpose |
 | --- | --- |
 | `KaiYou-AI` on `main` | Stable checkout used by the updater |
-| `KaiYou-stability-work` | Check `git status -sb` for the active branch. PR #28 tracks Git tools. Shared reader work continues on `work-shared-memory` |
+| Other worktrees | Check `git worktree list` and each worktree's status before retiring it |
 | `origin/...` | Last fetched state of a GitHub branch |
 | `development` and older work branches | Version and task history. Review T-11 before retiring anything |
 
 See [the Git workflow](../dev/NEXT_SESSION.md) for publishing a batch and checking other worktrees.
+Never place a checkout inside another checkout's source folders. Preserve unique work before retiring copies.
 
 ## Adding a feature
 

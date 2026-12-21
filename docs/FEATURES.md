@@ -10,6 +10,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | --- | --- | --- |
 | Wide table headings remain visible while rows arrive | Built (simulated) | Check wrapping with real fonts and display scaling |
 | Developer Git preview and draft publishing | Built (simulated) | Verify GitHub draft creation on an authorized publish |
+| Release layout checks | Built (simulated) | `package.py --check-layout` checks source folders; `verify.py --layout <zip>` rejects nested workspaces and duplicate archive paths |
 | Separate thread and generation child priorities | Built (simulated) | Profile under concurrent desktop load |
 | KaiYou and FL Companion tinted icons | Built (simulated) | Check hover and theme changes on live high-DPI displays |
 | Chat yields between batches of worker messages | Built (simulated) | Measure real input and redraw latency during long replies |

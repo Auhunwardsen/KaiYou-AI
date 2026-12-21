@@ -2,11 +2,23 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import hashlib
-from verify import check_archive_layout
+from verify import check_archive_layout, check_suite_path
+import os
+import subprocess
 import re
 import sys
 
 root = Path(__file__).resolve().parent
+tracked = None
+if (root / ".git").exists():
+    listing = subprocess.check_output(["git", "ls-files", "-z", "--cached"], cwd=root)
+    tracked = {os.fsdecode(name) for name in listing.split(b"\0") if name}
+
+
+def included(path):
+    return tracked is None or path.relative_to(root).as_posix() in tracked
+
+
 version_match = re.search(r'(?m)^__version__ = "([0-9]+(?:\.[0-9]+)+)"$', (root / "kaiyou-app/kaiyou/__init__.py").read_text(encoding="utf-8"))
 if not version_match:
     raise RuntimeError("Could not determine KaiYou version")
@@ -21,9 +33,10 @@ out = out_dir / (f"KaiYou Suite {version} - Windows Portable{suffix}.zip" if por
 files = {}
 if not portable:
     for tool in (".audit/build_map.py", ".audit/update_manifest.py"):
-        files[tool] = root / tool
+        if included(root / tool):
+            files[tool] = root / tool
 for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
-    if not path.name.startswith("~"):
+    if not path.name.startswith("~") and included(path):
         files[path.name] = path
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
 GENERATED = ("dev/LIVE_HANDOFF.md", "dev/LOCAL_WORK.md", "kaiyou-app/tests/screens/", "kaiyou-app/tests/fixtures/")
@@ -35,21 +48,49 @@ PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_statu
                  "Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
 # Screenshots are documentation only: in the source handoff, not in the portable app download.
 folders = ("docs", "kaiyou-app", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")
+
+
+def source_files(folder):
+    """Walk only source directories, refusing embedded checkouts and links."""
+    start = root / folder
+    if start.is_symlink() or getattr(start, "is_junction", lambda: False)():
+        raise ValueError(f"Linked source directory: {start}")
+    for base, dirs, names in os.walk(start, followlinks=False):
+        if ".git" in dirs or ".git" in names:
+            raise ValueError(f"Nested Git checkout: {base}")
+        dirs[:] = [d for d in dirs if not d.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp"))
+                   and d not in {"__pycache__", "venv", "node_modules"}]
+        for name in dirs + names:
+            path = Path(base) / name
+            rel = path.relative_to(root)
+            if any(p.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp")) for p in rel.parts):
+                continue
+            check_suite_path(rel.parts)
+            if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
+                raise ValueError(f"Linked source path: {rel}")
+        for name in names:
+            path = Path(base) / name
+            if not any(p.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp"))
+                       for p in path.relative_to(root).parts):
+                yield path
+
+
 for folder in folders if portable else folders + ("Screenshots",):
-    for path in (root / folder).rglob("*"):
-        if any(p.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp")) or p in {"__pycache__", "venv", "node_modules"} for p in path.relative_to(root).parts):
-            continue
+    for path in source_files(folder):
         rel = path.relative_to(root).as_posix()
         if rel.startswith(GENERATED) or (portable and rel in PORTABLE_SKIP):
             continue
-        if path.is_file() and path.suffix.lower() not in {".pyc", ".log", ".sqlite", ".db", ".jsonl", ".lock"}:
+        if included(path) and path.is_file() and path.suffix.lower() not in {".pyc", ".log", ".sqlite", ".db", ".jsonl", ".lock"}:
             files[rel] = path
+if "--check-layout" in sys.argv:
+    print("Source layout checked.", len(files), "files selected.")
+    sys.exit(0)
 if portable:  # only the screenshots the bundled README / START HERE actually show
     from urllib.parse import unquote
     shown = {unquote(m) for doc in ("README.md", "START HERE.md")
              for m in re.findall(r"\]\((Screenshots/[^)]+)\)", (root / doc).read_text(encoding="utf-8"))}
     for rel in sorted(shown):
-        if (root / rel).is_file():
+        if included(root / rel) and (root / rel).is_file():
             files[rel] = root / rel
 # Standard-library parts KaiYou never uses (IDE, installers, demos, C test modules, Tix): smaller download.
 STDLIB_SKIP = {"ensurepip", "idlelib", "venv", "pydoc_data", "lib2to3", "turtledemo", "msilib", "test",

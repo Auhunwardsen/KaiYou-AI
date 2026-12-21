@@ -58,6 +58,13 @@ def test_packaged_tools_and_streamed_content(tmp_path):
             assert archive.read(prefix + "kaiyou-app/sample.bin") == data
             assert (prefix + ".audit/build_map.py" in archive.namelist()) == (not flags)
             assert (prefix + "runtime/pythonw.exe" in archive.namelist()) == bool(flags)
+    if shutil.which("git"):
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        subprocess.run(["git", "-C", str(root), "add", "-A"], check=True)
+        (root / "kaiyou-app/old-local-copy.py").write_text("old", encoding="utf-8")
+        subprocess.run([sys.executable, str(root / "package.py")], cwd=root, check=True)
+        with ZipFile(next(tmp_path.glob("*Handoff.zip"))) as archive:
+            assert "KaiYou_Suite_Full/kaiyou-app/old-local-copy.py" not in archive.namelist()
 
 
 def test_reject_mixed_or_legacy_candidates(tmp_path):
@@ -74,3 +81,46 @@ def test_reject_mixed_or_legacy_candidates(tmp_path):
                 archive.writestr("KaiYou/" + extra, "")
             with pytest.raises(ValueError):
                 verify.check_archive_layout(archive)
+
+
+def test_reject_nested_workspaces_and_invalid_members(tmp_path):
+    import pytest
+    from zipfile import ZipFile
+
+    for extra in ("dev/KaiYou-AI/file.py", "kaiyou-app/kaiyou-app/file.py",
+                  "dev/test-runtime/python.exe", "docs/../outside.txt",
+                  "docs/.git/config", "DOCS/guide.md", "docs/other.md"):
+        path = tmp_path / "suite.zip"
+        with ZipFile(path, "w") as archive:
+            archive.writestr("KaiYou/KaiYou Hub.bat", "kaiyou-app kaiyou.profiles kaiyou.live_center")
+            for module in ("__init__", "brain", "profiles", "live_center"):
+                archive.writestr(f"KaiYou/kaiyou-app/kaiyou/{module}.py", "")
+            archive.writestr("KaiYou/docs/guide.md", "")
+            archive.writestr("KaiYou/" + extra, "")
+        if extra == "docs/other.md":
+            # ZipFile normalizes backslashes when writing on Windows.
+            path.write_bytes(path.read_bytes().replace(b"docs/other.md", b"docs" + bytes([92]) + b"other.md"))
+        with ZipFile(path) as archive, pytest.raises(ValueError):
+            verify.check_archive_layout(archive)
+
+
+def test_packaging_refuses_embedded_git_checkout(tmp_path):
+    import shutil
+    import subprocess
+    import sys
+
+    source = Path(__file__).resolve().parents[1]
+    root = tmp_path / "stage"
+    root.mkdir()
+    for name in ("package.py", "verify.py"):
+        shutil.copyfile(source / name, root / name)
+    init = root / "kaiyou-app/kaiyou/__init__.py"
+    init.parent.mkdir(parents=True)
+    init.write_text('__version__ = "1.0.0"\n', encoding="utf-8")
+    nested = root / "dev/old-copy/.git"
+    nested.mkdir(parents=True)
+    result = subprocess.run([sys.executable, str(root / "package.py")], cwd=root,
+                            capture_output=True, text=True)
+    assert result.returncode != 0
+    assert "Nested Git checkout" in result.stderr
+    assert not list(tmp_path.glob("*.zip"))

@@ -8,6 +8,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 REQUIRED = ("tkinter", "sqlite3", "numpy", "PIL.Image", "psutil", "mido", "requests")
+SUITE_COMPONENTS = {"kaiyou-app", "fl-companion", "project-board"}
+WORKSPACE_COPIES = {".git", "nova-ai", "kaiyou-ai", "kaiyou-stability-work",
+                    "release-candidates", "test-runtime"}
 
 
 def verify_manifest(root):
@@ -44,6 +47,15 @@ def verify_manifest(root):
     return len(lines), errors
 
 
+def check_suite_path(parts):
+    """Reject workspace copies embedded in a suite, using case-insensitive names."""
+    parts = [part.casefold() for part in parts]
+    if any(part in WORKSPACE_COPIES for part in parts):
+        raise ValueError(f"Workspace copy in suite: {'/'.join(parts)}")
+    if any(part in SUITE_COMPONENTS for part in parts[1:]):
+        raise ValueError(f"Nested suite component: {'/'.join(parts)}")
+
+
 def check_archive_layout(archive):
     """Check the application layout only, without extracting or launching any file."""
     names = [item.filename.replace(chr(92), "/").casefold() for item in archive.infolist()]
@@ -52,8 +64,17 @@ def check_archive_layout(archive):
     if len(hubs) != 1 or hubs[0].removesuffix("kaiyou hub.bat") not in roots:
         raise ValueError("Expected one KaiYou Hub launcher at the suite root")
     prefix = hubs[0].removesuffix("kaiyou hub.bat")
-    if any("nova-ai" in name.split("/") for name in names):
-        raise ValueError("Legacy nova-ai folder in candidate")
+    seen = set()
+    for item, name in zip(archive.infolist(), names):
+        if chr(92) in item.orig_filename:
+            raise ValueError(f"Invalid archive path: {item.filename}")
+        parts = name.rstrip("/").split("/")
+        if (not parts or parts[0] != prefix.rstrip("/") or
+                any(part in {"", ".", ".."} for part in parts) or
+                "/".join(parts) in seen):
+            raise ValueError(f"Invalid or duplicate archive path: {item.filename}")
+        seen.add("/".join(parts))
+        check_suite_path(parts[1:])
     for module in ("__init__", "brain", "profiles", "live_center"):
         suffix = f"kaiyou-app/kaiyou/{module}.py"
         if [name for name in names if name.endswith("/" + suffix) or name == suffix] != [prefix + suffix]:

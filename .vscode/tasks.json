@@ -6,7 +6,7 @@
       "type": "process",
       "command": "python3",
       "windows": { "command": "python" },
-      "args": ["dev/work_pr.py"],
+      "args": ["dev/git_workflow/work_pr.py"],
       "problemMatcher": []
     },
     {
@@ -14,7 +14,7 @@
       "type": "process",
       "command": "python3",
       "windows": { "command": "python" },
-      "args": ["dev/work_pr.py", "--publish"],
+      "args": ["dev/git_workflow/work_pr.py", "--publish"],
       "problemMatcher": []
     },
     {

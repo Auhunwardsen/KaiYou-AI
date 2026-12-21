@@ -14,8 +14,8 @@ Use `KaiYou-stability-work` for current changes. `KaiYou-AI` holds the stable ve
 GitHub's **Compare & pull request** banner is optional. Repeated pushes update an open PR.
 
 1. Check `git status -sb` and `git worktree list`. Commit the tested changes on the work branch.
-2. Run `python dev/work_pr.py` for a preview, or choose **KaiYou Git - Preview** in VS Code.
-3. Run `python dev/work_pr.py --publish` or choose **KaiYou Git - Publish draft** once.
+2. Run `python dev/git_workflow/work_pr.py` for a preview, or choose **KaiYou Git - Preview** in VS Code.
+3. Run `python dev/git_workflow/work_pr.py --publish` or choose **KaiYou Git - Publish draft** once.
    This pushes committed work and opens or finds the draft targeting main. GitHub CLI needs a signed-in account.
 4. Keep pushing checkpoints to the same branch. Use the existing draft for the entire batch.
 5. After owner approval and release checks, mark the PR ready. GitHub auto-merge can wait for
