@@ -2,6 +2,8 @@
 
 This folder is the durable replacement for the supplied handoff ZIP. The repository is based on the verified KaiYou 1.5.1 source archive; the supplied plan's claims about a 1.5.2 candidate have not been independently verified.
 
+See [development evaluations](evaluations/README.md) for the synthetic transcript and native rendering checks.
+
 ## Start here
 
 1. Read [AGENTS.md](../AGENTS.md) and [the docs index](../docs/README.md). Commit and push after every finished step.
