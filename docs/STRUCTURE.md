@@ -3,7 +3,11 @@
 ## Workspace and release copies
 
 `KaiYou-AI` is the main checkout. `KaiYou-stability-work` is a linked Git worktree for
-`work-stability-audit`. At checkpoint 5d013b3 it included all of 3f29d04 plus 18 commits.
+`work-stability-audit`. These folders share Git history and keep separate working files.
+PR #26 merged through 5d013b3 into main at b2b1034. The next two UI commits start the next batch.
+`origin/main` records the last fetched GitHub main. `development` is the older integration line
+and was already contained in main at this checkpoint. Keep related changes on one work branch.
+A push updates the existing open PR for that branch. A merged PR is closed, so later work needs a new one.
 Use `git worktree list` and compare branch history and uncommitted edits before retiring any copy.
 Keep profile data, archives, runtimes and release outputs outside source reconciliation.
 Both local 1.5.1 candidate ZIPs (Live Handoff and Windows Portable) contain `nova-ai/nova/`.

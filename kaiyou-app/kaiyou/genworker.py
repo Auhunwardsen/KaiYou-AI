@@ -214,8 +214,7 @@ def main(argv=None):
     from . import polite
 
     conn = connect_from_env(argv)
-    # Only the dedicated child may lower process priority on POSIX.
-    polite.background_thread()
+    polite.background_child()
     lock = threading.Lock()
 
     def send(m):

@@ -20,6 +20,18 @@ flowchart TD
   W --> L
 ```
 
+## NVIDIA NOCA evaluation
+
+[NVIDIA Labs Open Computer Agent](https://github.com/NVIDIA/NOCA) runs computer-use experiments.
+Its Go CLI manages a Python agent in OpenShell and a separate desktop target. It needs a model
+endpoint. Keep the existing Ollama pool and use NOCA only as an optional external test harness.
+No agent services are installed by KaiYou.
+
+A first trial could use a disposable VM with a fake service, synthetic chat data and no personal
+credentials. Ask the agent to inspect a streaming table at two window widths. Compare the visible
+headings and row cards against test_transcript.py. Review approvals and recorded actions before
+discarding the VM. Keep terminal access and live desktop control out of this trial.
+
 ## Local model evaluation
 
 [NVIDIA Nemotron 3 Nano 4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16)

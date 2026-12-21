@@ -102,6 +102,9 @@ jobs:
           ../project-board/test_verify.py
           tests/test_fl_companion.py::test_console_reclaims_old_links_and_yields_between_batches
           tests/test_genworker.py::test_worker_lowers_priority_before_accepting_work
+          tests/test_genworker.py::test_linux_worker_priority_is_thread_local_and_idempotent
+          tests/test_genworker.py::test_macos_worker_priority_only_changes_for_a_dedicated_child
+          tests/test_genworker.py::test_windows_worker_priority_keeps_background_mode
           tests/test_skins.py::test_seed_images_recover_and_deduplicate tests/test_skins.py::test_preview_crash_resends_scene_without_local_replay
           tests/test_fl_companion.py::test_companion_rail_dispatch_is_distinct_from_studio
           tests/test_capabilities.py::test_module_recovers_after_transient_import_failure

@@ -10,10 +10,18 @@ All test paths below are relative to kaiyou-app/tests unless indicated.
 | High | One failed callback could stop chat and worker delivery. gui.py now reschedules polling while open. activity_panel.py coalesces requests and skips hidden windows. | test_ui_window.py exercises callback failure, shutdown, hidden windows and retry. Ten rapid refreshes with one blocked response submitted 10 calls before and 1 after. |
 | High | Skin Studio could stay stuck exporting after a save or thread launch exception. It now resets and reports the failure. Failed seed generation keeps the last usable strip. | test_skins.py injects startup, export, thumbnail and preview worker faults, verifies retry and scene resend, and checks minimized rendering. T-09 remains open for real device loss and interruption during multi-file writes. |
 | High | Video planning did not carry settings into a usable render request. commands.py now formats a separate /makevideo request for compatible square plans. Ambiguous prompts and rectangular plans get generic guidance. | test_video_plan.py checks parameters, zero automatic submissions and no implicit confirmation. The registry classifies /videoplan as read-only. agent_tools.check_command refuses it with or without arguments. |
-| Medium | Generation could compete with foreground work. genworker.main calls polite.background_thread once in the child before serving requests. | test_genworker.py checks startup order, worker errors, timeout, cancellation and subsequent requests. Windows lowers the serving thread priority. POSIX raises the child’s nice value. GPU scheduling and frame times were not measured. |
+| Medium | Generation could compete with foreground work. genworker.main calls polite.background_child once in the child before serving requests. | test_genworker.py checks startup order, worker errors, timeout, cancellation and subsequent requests. Windows lowers the serving thread priority. POSIX raises the child’s nice value. GPU scheduling and frame times were not measured. |
 | Medium | FL Companion accumulated console rows and links and could drain callbacks indefinitely. companion.pyw trims at 2,201 lines to 2,000, retires obsolete tags and yields after 64 callbacks. | test_fl_companion.py verifies link identity, ordering, continuation and shutdown. Pending commands remain queued. One slow callback can still stall Tk. |
 | Medium | A dashboard render failure could make the next identical snapshot appear live without drawing it. board.js restores the previous snapshot and retries. | dev/test_board_refresh.js runs the script against a fake DOM. project-board/test_board.py checks server contracts. |
 | Medium | The source ZIP omitted audit tools. package.py now includes both scripts in source handoffs and hashes and verifies archive members in 1 MiB chunks. | project-board/test_verify.py exercises both archive modes with a stub portable runtime. A single 16 MiB repeated-byte fixture measured 46.52 to 3.23 MiB peak Python allocations and 0.197 to 0.145 s elapsed via tracemalloc and perf_counter. These are local fixture results. |
+
+## Worker priority
+
+The guide index uses a thread pool. Calling process-wide nice there could penalize the UI on macOS.
+Only the dedicated POSIX generation child uses nice at startup. In-process macOS workers leave
+priority untouched. [Linux thread priority](https://man7.org/linux/man-pages/man2/setpriority.2.html)
+uses an absolute nice floor of 5 to avoid repeated increments. Windows keeps thread background mode.
+Tests simulate platform calls and access failures. Hardware scheduling latency remains unmeasured.
 
 ## Chat scheduling checkpoint
 
