@@ -956,6 +956,10 @@ class KaiYouWindow(ActivityPanelMixin):
         if not self.sidebar_on:
             self.sidebar.grid_remove()
         self._input_binds()
+        # Child Configure events can fire before the composer exists; apply the responsive
+        # state once the window's full widget tree has been built as well.
+        self.root.after_idle(lambda: self._layout_composer(None))
+        self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
         r.bind("<Configure>", self._on_root_resize, add="+")
         self.splitter.lift()
         self._autogrow()
@@ -1188,22 +1192,24 @@ class KaiYouWindow(ActivityPanelMixin):
         self.title_lbl.configure(text=title)
 
     def _layout_composer(self, event):
-        compact = event.width < 570 * UI_SCALE
+        width = event.width if event is not None else self.main.winfo_width()
+        compact = width < 570 * UI_SCALE
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
             self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
         # Keep the visual state correct even if an earlier Configure event fired before
         # widgets existed (or if a button was recreated after the last width change).
-        for button in (*self.header_actions, self.attach_button, self.send_btn):
+        for button in (*self.header_actions, self.attach_button):
             button.configure(compound="none" if compact and button.cget("image") else "left")
-        # Refit the title after the main column has settled into its new width.
-        self._fit_chat_title(self.title_lbl.winfo_width())
-        margin = max(SP["sm"] if compact else SP["lg"], (event.width - Transcript.MAXW) // 2)
+        self.send_btn.configure(compound="none" if compact else "left")
+        # Refit after Tk has completed child geometry updates for this resize.
+        self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
+        margin = max(SP["sm"] if compact else SP["lg"], (width - Transcript.MAXW) // 2)
         if margin != getattr(self, "_composer_margin", None):
             self._composer_margin = margin
             for widget in (self.quick, self.input_wrap, self.composer_help):
                 widget.grid_configure(padx=margin)
-        available = event.width - margin * 2
+        available = width - margin * 2
         cell = max(button.winfo_reqwidth() for button in self.quick_buttons) + SP["xs"]
         columns = max(1, min(len(self.quick_buttons), available // cell))
         if columns != self.quick_columns:
