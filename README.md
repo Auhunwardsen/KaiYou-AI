@@ -18,7 +18,7 @@ KaiYou is a private desktop assistant for anyone: a local chat model (Ollama), k
 
 ## First run on any system
 
-On first start KaiYou offers a short, skippable `/setup`: an optional name and interests, a hardware check, and a model size that fits your PC. It says what would be downloaded and how big it is, and downloads nothing until you answer yes. On macOS or Linux install Python 3.10+ with Tk and [Ollama](https://ollama.com), then run `python3 -m kaiyou.app` inside kaiyou-app.
+On first start KaiYou offers a short, skippable `/setup`: an optional name and interests, a hardware check, and a model size that fits your PC. It says what would be downloaded and how big it is, and downloads nothing until you answer yes. On macOS or Linux install Python 3.10+ with Tk, then run `python3 -m kaiyou.app` inside kaiyou-app.
 
 ## Run on Windows
 
@@ -27,7 +27,7 @@ On first start KaiYou offers a short, skippable `/setup`: an optional name and i
 3. Open **KaiYou Hub.bat** and select or create a profile. Use F6 and arrow keys to navigate. Choose Hub settings for text size, contrast and layout.
 4. In Knowledge, import Markdown files or a folder. Type `/research local groove` in Chat to find matching local notes. Try `/teach response style = concise` and `/preferences` for personal settings.
 
-Offline search and named preferences work without a generative model. Conversational generation needs a configured Ollama installation. Local learning updates references and preferences. The hub can schedule 15 guide jobs with up to four simultaneous readers. Automatic web learning starts disabled in a new hub profile.
+Offline search and named preferences work without a generative model. Conversational generation needs a separately started [Ollama](https://ollama.com) server with a configured model. Local learning updates references and preferences. The hub can schedule 15 guide jobs with up to four simultaneous readers. Automatic web learning starts disabled in a new hub profile.
 
 ## Production dashboard
 

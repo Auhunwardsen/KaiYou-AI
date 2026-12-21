@@ -8,7 +8,7 @@ echo    KaiYou - your free, private, offline AI  (setup)
 echo  ===============================================
 echo.
 echo  No admin rights needed. Windows may only ask for permission when winget
-echo  installs a program (Python, ffmpeg, Tesseract, Ollama) - you can say No to any of them.
+echo  installs a program (Python, ffmpeg, Tesseract) - you can say No to any of them.
 echo.
 
 REM ---------- 1. Python (works with the "py" launcher only, or python.exe on PATH) ----------
@@ -73,15 +73,15 @@ REM (if it ever changes: winget search tesseract)
 set "TESS_DIR="
 if exist "%ProgramFiles%\Tesseract-OCR\tesseract.exe" set "TESS_DIR=%ProgramFiles%\Tesseract-OCR"
 if not defined TESS_DIR if exist "%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe" set "TESS_DIR=%LOCALAPPDATA%\Programs\Tesseract-OCR"
-where tesseract >nul 2>nul && (echo [ok] Tesseract OCR found& goto :ollama)
+where tesseract >nul 2>nul && (echo [ok] Tesseract OCR found& goto :shortcuts)
 if defined TESS_DIR goto :tesspath
-if not defined HAVE_WINGET (echo [i] Tesseract not found and winget is missing - see https://github.com/UB-Mannheim/tesseract/wiki& goto :ollama)
+if not defined HAVE_WINGET (echo [i] Tesseract not found and winget is missing - see https://github.com/UB-Mannheim/tesseract/wiki& goto :shortcuts)
 choice /C YN /M "Install Tesseract OCR (lets KaiYou read text inside images) with winget"
-if errorlevel 2 goto :ollama
+if errorlevel 2 goto :shortcuts
 winget install -e --id UB-Mannheim.TesseractOCR --accept-package-agreements --accept-source-agreements
 if exist "%ProgramFiles%\Tesseract-OCR\tesseract.exe" set "TESS_DIR=%ProgramFiles%\Tesseract-OCR"
 if not defined TESS_DIR if exist "%LOCALAPPDATA%\Programs\Tesseract-OCR\tesseract.exe" set "TESS_DIR=%LOCALAPPDATA%\Programs\Tesseract-OCR"
-if not defined TESS_DIR goto :ollama
+if not defined TESS_DIR goto :shortcuts
 
 :tesspath
 REM Tesseract's installer doesn't add itself to PATH; KaiYou finds tools on PATH. Add it to YOUR user PATH only.
@@ -91,47 +91,8 @@ set /p TESS_RES=<"%TEMP%\kaiyou_tess.txt"
 del "%TEMP%\kaiyou_tess.txt" >nul 2>nul
 if /i "%TESS_RES%"=="added" (echo [ok] Tesseract added to your user PATH ^(takes effect in new windows^).) else (echo [ok] Tesseract: %TESS_DIR%)
 
-REM ---------- 4. Ollama ----------
-:ollama
-echo.
-set "OLLAMA="
-for /f "delims=" %%i in ('where ollama 2^>nul') do if not defined OLLAMA set "OLLAMA=%%i"
-if not defined OLLAMA if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" set "OLLAMA=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
-if not defined OLLAMA (
-  echo [!] Ollama ^(the free local AI engine^) is not installed.
-  choice /C YN /M "Install Ollama now with winget"
-  if errorlevel 2 goto :noollama
-  winget install -e --id Ollama.Ollama --accept-package-agreements --accept-source-agreements
-  if exist "%LOCALAPPDATA%\Programs\Ollama\ollama.exe" set "OLLAMA=%LOCALAPPDATA%\Programs\Ollama\ollama.exe"
-)
-if not defined OLLAMA goto :noollama
-echo [ok] Ollama: %OLLAMA%
-
-REM VRAM savers: flash attention + 8-bit KV cache roughly halve the memory the chat context uses.
-echo.
-echo Setting OLLAMA_FLASH_ATTENTION=1 and OLLAMA_KV_CACHE_TYPE=q8_0 (less VRAM, same quality)...
-setx OLLAMA_FLASH_ATTENTION 1 >nul
-setx OLLAMA_KV_CACHE_TYPE q8_0 >nul
-set OLLAMA_FLASH_ATTENTION=1
-set OLLAMA_KV_CACHE_TYPE=q8_0
-echo [i] Quit Ollama from the tray once (or reboot) so it picks these up.
-
-curl -s -o nul -m 2 http://127.0.0.1:11434/api/version
-if errorlevel 1 (
-  echo Starting Ollama...
-  start "" /min "%OLLAMA%" serve
-  timeout /t 5 /nobreak >nul
-)
-
-echo.
-echo Downloading the AI models (one time, ~7 GB). This can take a while...
-"%OLLAMA%" pull qwen3.5:9b
-"%OLLAMA%" pull nomic-embed-text
-choice /C YN /M "Also get the small 'lite' model (about 3 GB, for use while FL Studio is open)"
-if not errorlevel 2 "%OLLAMA%" pull qwen3.5:4b
-echo [i] In KaiYou type /model setup yes to size the model and context to your GPU (32K context on 10 GB cards).
-
-REM ---------- 5. Shortcuts ----------
+REM ---------- 4. Shortcuts ----------
+:shortcuts
 echo.
 choice /C YN /M "Create a 'KaiYou' shortcut on your desktop"
 if not errorlevel 2 (
@@ -147,16 +108,13 @@ if not errorlevel 2 (
 echo.
 echo  All set!  Double-click start_kaiyou.bat (or the desktop shortcut) to open KaiYou.
 echo  New to it? Click the icons on the left, or type /help.
+echo  For optional local AI, install Ollama from https://ollama.com/download and start it separately.
+echo  In KaiYou, type /model setup to preview model downloads before deciding whether to proceed.
 echo.
 pause
 exit /b 0
 
 :nopython
 echo Install Python from https://www.python.org/downloads/ (tick "Add to PATH"), then run this again.
-pause
-exit /b 1
-
-:noollama
-echo Install Ollama from https://ollama.com/download , then run this again.
 pause
 exit /b 1
