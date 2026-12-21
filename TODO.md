@@ -12,7 +12,8 @@ Last checked against the code: 2026-12-19.
 - [x] Automate pushing committed work and reusing one GitHub draft PR per batch.
 - [x] Check draft identity and commit after publishing, and skip identical main trees.
 - [x] Refresh open HexStore readers after another handle replaces the shared file.
-- [ ] Review restore metadata and lock recovery separately from the read fix.
+- [x] Restore exported HexStore record metadata and count added and removed keys.
+- [ ] Review lock recovery separately from the read and restore fixes.
 - [ ] Remove tool version probes and background the Studio dashboard reads.
 - [ ] Finish reviewing unmerged branch patches and dirty worktrees before any cleanup (T-11).
 

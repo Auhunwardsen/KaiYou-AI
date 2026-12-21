@@ -301,17 +301,28 @@ class HexStore:
                         blob = f.read()
                 except OSError as exc:
                     raise StoreError(f"could not read {copy}: {exc}") from None
-                _rev, records, _meta = _unpack(blob)
+                _rev, records, copy_meta = _unpack(blob)
                 records = dict(records)
-                if records == self.records:
-                    return self.rev
-                meta = dict(self.meta)
-                meta["records"] = {k: v for k, v in (meta.get("records") or {}).items() if k in records}
+                copy_info = copy_meta.get("records")
+                if not isinstance(copy_info, dict):
+                    copy_info = {}
+                current_info = self.meta["records"]
+                restored_info = {}
                 for key in records:
-                    if key not in meta["records"]:
-                        meta["records"][key] = {"tags": [], "at": time.time(), "author": str(author or "")[:80],
-                                                "note": "restored"}
-                return self._commit(records, meta, author, len(records), 0)
+                    info = copy_info.get(key)
+                    if isinstance(info, dict):
+                        restored_info[key] = dict(info)
+                    elif key in current_info:
+                        restored_info[key] = current_info[key]
+                    elif key not in self.records:
+                        restored_info[key] = {"tags": [], "at": time.time(), "author": str(author or "")[:80],
+                                              "note": "restored"}
+                if records == self.records and restored_info == current_info:
+                    return self.rev
+                meta = dict(self.meta, records=restored_info)
+                added = len(records.keys() - self.records.keys())
+                removed = len(self.records.keys() - records.keys())
+                return self._commit(records, meta, author, added, removed)
 
     # ---------------------------------------------------------------- reads
     def get(self, key):
