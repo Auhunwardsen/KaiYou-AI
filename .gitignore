@@ -1,39 +1,36 @@
-__pycache__/
+<<<<<<< HEAD
+# .gitignore for KaiYou project
+
+# Build artifacts
+__pycache__/\
 *.pyc
-.pytest_cache/
-pytest-of-*/
-*.db
-*.db-*
-*.sqlite*
-*.hxm
-*.hxb
-*.lock
-*.log
-*.partial
-.env
-.venv/
+*.pyo
+*.pyd
+
+# Virtual environment
 venv/
-node_modules/
-runtime/
-profiles/
-test-runtime/
-tmp/
-kaiyou_edit_*/
-*.safetensors
-*.gguf
-*.pt
-*.ckpt
+.env
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# IDE files
+*.swp
+*.swo
+*.swn
+
+# Temporary files
+*.tmp
+*.bak
+*.old
+
+# Logs
+*.log
+
+# Test files
+*.test
+
+# Manifest files
 SHA256SUMS.txt
-
-# development worker status, history and diffs
-dev/.worker/
-dev/LOCAL_WORK.md
-dev/LIVE_HANDOFF.md
-
-# written by the tests on every run
-kaiyou-app/tests/screens/
-kaiyou-app/tests/fixtures/
-
-.audit/repo-map.md
-
-.audit/feature-map.json
+<<<<<<< HEAD

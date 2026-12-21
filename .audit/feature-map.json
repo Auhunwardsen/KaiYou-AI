@@ -1,0 +1,4570 @@
+{
+  "commands": {
+    "absorb": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.absorb"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.absorb.run",
+      "hub": "learn",
+      "module": "kaiyou.absorb",
+      "rail": [
+        "absorb"
+      ],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "activity": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "status",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_selfsuite.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "alerts": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_alerts",
+      "hub": "status",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "approvals": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.approvals"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.approvals.run",
+      "hub": "system",
+      "module": "kaiyou.approvals",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "arrange": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "ask": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_ask",
+      "hub": "ask",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "audio": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "audiofx": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "autosort": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [
+        "sort"
+      ],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "backup": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "beat": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_core.py",
+        "test_decompiler.py",
+        "test_fl_companion.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "big": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "blender": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "boost": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_pctools.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "brief": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_brief",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_brief.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "build": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.evolve.register.<locals>._build",
+      "hub": "model",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "cache": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.diskcache"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.diskcache.run",
+      "hub": "system",
+      "module": "kaiyou.diskcache",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_diskcache.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "calc": {
+      "agent_no_args": false,
+      "aliases": [
+        "c"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_calc",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_preferences.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "capabilities": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.absorb"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.absorb.run",
+      "hub": "help",
+      "module": "kaiyou.absorb",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "center": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "status",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_center.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "changes": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.journal"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.journal.run",
+      "hub": "status",
+      "module": "kaiyou.journal",
+      "rail": [
+        "undo"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "chords": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "cite": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "learn",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "clean": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [
+        "clean"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_approvals.py",
+        "test_core.py",
+        "test_inner_prompt.py",
+        "test_pctools.py",
+        "test_undo_gaps.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "cover": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "craft": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.craft"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.craft.run",
+      "hub": "system",
+      "module": "kaiyou.craft",
+      "rail": [
+        "craft"
+      ],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "create": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.create"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.create.run",
+      "hub": "system",
+      "module": "kaiyou.create",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_create.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "dashboard": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "status",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "decompile": {
+      "agent_no_args": false,
+      "aliases": [
+        "dec",
+        "decomp"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_decompile",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_brief.py",
+        "test_core.py",
+        "test_gui.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "delaytime": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "detach": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_detach",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_brief.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "diagnostics": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.diagnostics"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.diagnostics.run",
+      "hub": "learn",
+      "module": "kaiyou.diagnostics",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_diagnostics.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "dns": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "doctor": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.optimize"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.optimize.run",
+      "hub": "status",
+      "module": "kaiyou.optimize",
+      "rail": [
+        "doctor"
+      ],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "done": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_done",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "drums": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "dupes": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "editor": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "system",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "explore": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.explorer"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.explorer.run",
+      "hub": "learn",
+      "module": "kaiyou.explorer",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "export": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core",
+        "kaiyou.export_presets"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_export",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py",
+        "test_export_presets.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "fabric": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_fabric",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "find": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "fl": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "flcompanion": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [
+        "music"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_fl_companion.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "flpbackup": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "focus": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "learn",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "forget": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_forget",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py",
+        "test_preferences.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "game": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "go": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.daily"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.daily.run",
+      "hub": "ask",
+      "module": "kaiyou.daily",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "gpu": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "hardware": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.create"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.create.run",
+      "hub": "status",
+      "module": "kaiyou.create",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "help": {
+      "agent_no_args": true,
+      "aliases": [
+        "h",
+        "?"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_help",
+      "hub": "help",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_cli.py",
+        "test_core.py",
+        "test_hub_menu.py",
+        "test_runtime_health.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "hw": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_hw",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "idea": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_idea",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_fl_companion.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "ideas": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_ideas",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "image": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.create"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.create.run",
+      "hub": "system",
+      "module": "kaiyou.create",
+      "rail": [
+        "create"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_job_panel.py",
+        "test_jobs.py",
+        "test_slices.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "jobs": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.jobs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.jobs.run",
+      "hub": "status",
+      "module": "kaiyou.jobs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_jobs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "kill": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_pctools.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "knowledge": {
+      "agent_no_args": false,
+      "aliases": [
+        "k"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_knowledge",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py",
+        "test_hub_menu.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "learn": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_learn",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py",
+        "test_learn_options.py",
+        "test_study.py",
+        "test_study_outline.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "learned": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.learn"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.learn.run",
+      "hub": "learn",
+      "module": "kaiyou.learn",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_learn.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "learnweb": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.webmind"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.webmind.run",
+      "hub": "learn",
+      "module": "kaiyou.webmind",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "lite": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_lite",
+      "hub": "model",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_universal.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "loudness": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "makevideo": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.videogen"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.videogen.run",
+      "hub": "system",
+      "module": "kaiyou.videogen",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_dispatch.py",
+        "test_jobs.py",
+        "test_video_plan.py",
+        "test_videogen.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "manifest": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "kaiyou.manifest"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.manifest.run",
+      "hub": "learn",
+      "module": "kaiyou.manifest",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_readers.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "master": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "melody": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "memories": {
+      "agent_no_args": true,
+      "aliases": [
+        "mem"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_memories",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py",
+        "test_preferences.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "memory": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_memory",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_cli.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "model": {
+      "agent_no_args": false,
+      "aliases": [
+        "models"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_model",
+      "hub": "model",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py",
+        "test_inner_prompt.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "model3d": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.model3d"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.model3d.run",
+      "hub": "system",
+      "module": "kaiyou.model3d",
+      "rail": [
+        "cube"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_jobs.py",
+        "test_model3d.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "net": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "new": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_new",
+      "hub": "ask",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_owned.py",
+        "test_runtime_health.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "note": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_note",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "notes": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_notes",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_store_hardening.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "open": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_explorer.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "optimize": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.optimize"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.optimize.run",
+      "hub": "system",
+      "module": "kaiyou.optimize",
+      "rail": [
+        "optimize"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_capabilities.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "organize": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_powertools.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "pack": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "panel": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "system",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_ui_window.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "pc": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_core.py",
+        "test_gui.py",
+        "test_pctools.py",
+        "test_selfsuite.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "photo": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "plan": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_plan",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "plugin": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_plugin",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_starter_examples.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "plugins": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_plugins",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "power": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_pctools.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "preferences": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_preferences",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_preferences.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "price": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "ask",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "prices": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "ask",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "profile": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_profile",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "prompt": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_prompt",
+      "hub": "model",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_inner_prompt.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "quantum": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_quantum",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "quarantine": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "recall": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.absorb"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.absorb.run",
+      "hub": "learn",
+      "module": "kaiyou.absorb",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "recipe": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_recipe",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "recipes": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.absorb"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.absorb.run",
+      "hub": "learn",
+      "module": "kaiyou.absorb",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "ref": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_ref",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "reflect": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_reflect",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "release": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "remember": {
+      "agent_no_args": false,
+      "aliases": [
+        "rem"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_remember",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_core.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "remind": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.daily"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.daily.run",
+      "hub": "ask",
+      "module": "kaiyou.daily",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "research": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "ask",
+      "module": "kaiyou.powertools",
+      "rail": [
+        "research"
+      ],
+      "source": "builtin",
+      "test_mentions": [
+        "test_local_research.py",
+        "test_starter_examples.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "restorepoint": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.journal"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.journal.run",
+      "hub": "system",
+      "module": "kaiyou.journal",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "revert": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.journal"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.journal.run",
+      "hub": "system",
+      "module": "kaiyou.journal",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_inner_prompt.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "rollback": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.evolve.register_more.<locals>._rollback",
+      "hub": "model",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "safemode": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.safemode"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.safemode.run",
+      "hub": "system",
+      "module": "kaiyou.safemode",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_cli.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "save": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_save",
+      "hub": "ask",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_core.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "search": {
+      "agent_no_args": false,
+      "aliases": [
+        "s"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_search",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py",
+        "test_hub_menu.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "selfbuild": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.selfrepair.register.<locals>._selfbuild",
+      "hub": "model",
+      "module": "kaiyou.selfrepair",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "selfcheck": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.evolve.register_more.<locals>._selfcheck",
+      "hub": "status",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "selfrepair": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.selfrepair.register.<locals>._selfrepair",
+      "hub": "model",
+      "module": "kaiyou.selfrepair",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "setup": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.firstrun"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.firstrun.run",
+      "hub": "model",
+      "module": "kaiyou.firstrun",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_universal.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "shadercache": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "skin": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.skins"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.skins.run",
+      "hub": "system",
+      "module": "kaiyou.skins",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_skins.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "skinstudio": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "system",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "slices": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_slices",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "sound": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.music"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.music.run",
+      "hub": "system",
+      "module": "kaiyou.music",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_explorer.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "sources": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_sources",
+      "hub": "ask",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_answer_sources.py",
+        "test_preferences.py",
+        "test_trust.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "speedtest": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "status",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "splitsheet": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "startup": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "stats": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_stats",
+      "hub": "status",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_chat.py",
+        "test_agent_tools.py",
+        "test_capabilities.py",
+        "test_core.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "status": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_status",
+      "hub": "ask",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_capabilities.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "studio": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core",
+        "window"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_studio",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_capabilities.py",
+        "test_explorer.py"
+      ],
+      "tier": 0,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "subyous": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.webmind"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.webmind.run",
+      "hub": "learn",
+      "module": "kaiyou.webmind",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "summarize": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_summarize",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "sysinfo": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "system": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_system",
+      "hub": "ask",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "teach": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_teach",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_markdown_import.py",
+        "test_preferences.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "team": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_team",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_chat.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "timer": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "system",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py",
+        "test_gui.py",
+        "test_labs.py",
+        "test_transcript.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "today": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.daily"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.daily.run",
+      "hub": "ask",
+      "module": "kaiyou.daily",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "todo": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_todo",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "todos": {
+      "agent_no_args": true,
+      "aliases": [
+        "td"
+      ],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_todos",
+      "hub": "learn",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "tools": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_tools",
+      "hub": "help",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "top": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "status",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "track": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "ask",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "tree": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "window"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.gui.KaiYouWindow.send",
+      "hub": "learn",
+      "module": "kaiyou.gui",
+      "rail": [],
+      "source": "window",
+      "test_mentions": [
+        "test_capabilities.py"
+      ],
+      "tier": 3,
+      "window": true,
+      "window_handler": "kaiyou.gui.KaiYouWindow.send"
+    },
+    "tune": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.evolve.register.<locals>._tune",
+      "hub": "model",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "typebeat": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "system",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "units": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.labs"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.labs.run",
+      "hub": "learn",
+      "module": "kaiyou.labs",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [
+        "test_labs.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "unload": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_unload",
+      "hub": "model",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "untrack": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "ask",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "update": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "system",
+      "gated": false,
+      "handler": "kaiyou.evolve.register.<locals>._update",
+      "hub": "model",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 2,
+      "window": false,
+      "window_handler": null
+    },
+    "updates": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.pctools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.pctools.run",
+      "hub": "system",
+      "module": "kaiyou.pctools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "usage": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.evolve.register.<locals>._usage",
+      "hub": "status",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "versions": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.evolve.register_more.<locals>._versions",
+      "hub": "model",
+      "module": "kaiyou.evolve",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "video": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "system",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "videoplan": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_videoplan",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py",
+        "test_video_plan.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "virtual": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_virtual",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "web": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "kaiyou.powertools"
+      ],
+      "effect": "unknown",
+      "gated": false,
+      "handler": "kaiyou.powertools.run",
+      "hub": "ask",
+      "module": "kaiyou.powertools",
+      "rail": [],
+      "source": "builtin",
+      "test_mentions": [],
+      "tier": 3,
+      "window": false,
+      "window_handler": null
+    },
+    "work": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_work",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_agent_tools.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    },
+    "workers": {
+      "agent_no_args": false,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "change",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_workers",
+      "hub": "system",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [],
+      "tier": 1,
+      "window": false,
+      "window_handler": null
+    },
+    "working": {
+      "agent_no_args": true,
+      "aliases": [],
+      "claims": [
+        "core"
+      ],
+      "effect": "read",
+      "gated": false,
+      "handler": "kaiyou.commands.cmd_working",
+      "hub": "status",
+      "module": "kaiyou.commands",
+      "rail": [],
+      "source": "core",
+      "test_mentions": [
+        "test_core.py"
+      ],
+      "tier": 0,
+      "window": false,
+      "window_handler": null
+    }
+  },
+  "function_copies": [
+    [
+      "kaiyou-app/kaiyou/icons.py:62 _load",
+      "fl-companion/icons.py:23 _load"
+    ],
+    [
+      "kaiyou-app/kaiyou/icons.py:85 size",
+      "fl-companion/icons.py:46 size"
+    ],
+    [
+      "kaiyou-app/kaiyou/icons.py:92 _rgb",
+      "fl-companion/icons.py:53 _rgb"
+    ],
+    [
+      "kaiyou-app/kaiyou/icons.py:143 app_icon",
+      "fl-companion/icons.py:102 app_icon"
+    ],
+    [
+      "kaiyou-app/kaiyou/winstyle.py:20 _colorref",
+      "fl-companion/winstyle.py:20 _colorref"
+    ],
+    [
+      "dev/claude_monitor.py:35 short",
+      "dev/handoff.py:30 short"
+    ]
+  ],
+  "modules": {
+    "dev.answer_eval": {
+      "file": "dev/answer_eval.py",
+      "imports": {
+        "kaiyou.service": false
+      },
+      "lines": 186
+    },
+    "dev.ask_local": {
+      "file": "dev/ask_local.py",
+      "imports": {
+        "dev.worker_status": true,
+        "kaiyou.polite": false
+      },
+      "lines": 67
+    },
+    "dev.check_command_inputs": {
+      "file": "dev/check_command_inputs.py",
+      "imports": {
+        "kaiyou.capabilities": false,
+        "kaiyou.commands": false
+      },
+      "lines": 66
+    },
+    "dev.claude_log": {
+      "file": "dev/claude_log.py",
+      "imports": {},
+      "lines": 248
+    },
+    "dev.claude_monitor": {
+      "file": "dev/claude_monitor.py",
+      "imports": {
+        "dev.claude_log": true,
+        "dev.worker_status": true
+      },
+      "lines": 315
+    },
+    "dev.evaluations.noca.fixture": {
+      "file": "dev/evaluations/noca/fixture.py",
+      "imports": {
+        "kaiyou.ui.transcript": false
+      },
+      "lines": 84
+    },
+    "dev.evaluations.raster.benchmark": {
+      "file": "dev/evaluations/raster/benchmark.py",
+      "imports": {
+        "kaiyou.skins": true
+      },
+      "lines": 218
+    },
+    "dev.feature_map": {
+      "file": "dev/feature_map.py",
+      "imports": {
+        "dev.module_map": false,
+        "kaiyou.agent_tools": false,
+        "kaiyou.capabilities": false,
+        "kaiyou.commands": false,
+        "kaiyou.gui": false
+      },
+      "lines": 107
+    },
+    "dev.git_workflow.work_pr": {
+      "file": "dev/git_workflow/work_pr.py",
+      "imports": {},
+      "lines": 223
+    },
+    "dev.handoff": {
+      "file": "dev/handoff.py",
+      "imports": {
+        "dev.claude_log": true,
+        "dev.work_log": true,
+        "dev.worker_status": true
+      },
+      "lines": 154
+    },
+    "dev.load_guard": {
+      "file": "dev/load_guard.py",
+      "imports": {},
+      "lines": 57
+    },
+    "dev.local_monitor": {
+      "file": "dev/local_monitor.py",
+      "imports": {
+        "dev.claude_monitor": true,
+        "dev.handoff": true,
+        "dev.work_log": true,
+        "dev.worker_status": true
+      },
+      "lines": 247
+    },
+    "dev.local_worker": {
+      "file": "dev/local_worker.py",
+      "imports": {
+        "dev.worker_status": true,
+        "kaiyou.config": false,
+        "kaiyou.llm": false,
+        "kaiyou.selfrepair": false
+      },
+      "lines": 163
+    },
+    "dev.measure_compute": {
+      "file": "dev/measure_compute.py",
+      "imports": {
+        "kaiyou.compute_fabric": true,
+        "kaiyou.hexstore": true,
+        "kaiyou.slices": true,
+        "kaiyou.video_plan": true,
+        "kaiyou.virtual_compute": true
+      },
+      "lines": 113
+    },
+    "dev.module_map": {
+      "file": "dev/module_map.py",
+      "imports": {},
+      "lines": 164
+    },
+    "dev.run_assignments": {
+      "file": "dev/run_assignments.py",
+      "imports": {
+        "dev.handoff": true,
+        "dev.load_guard": true,
+        "dev.local_worker": true,
+        "dev.work_log": true,
+        "dev.worker_status": true,
+        "kaiyou.polite": true,
+        "kaiyou.selfrepair": true
+      },
+      "lines": 352
+    },
+    "dev.update_manifest": {
+      "file": "dev/update_manifest.py",
+      "imports": {},
+      "lines": 34
+    },
+    "dev.work_log": {
+      "file": "dev/work_log.py",
+      "imports": {
+        "dev.worker_status": true
+      },
+      "lines": 119
+    },
+    "dev.worker_status": {
+      "file": "dev/worker_status.py",
+      "imports": {},
+      "lines": 133
+    },
+    "fl-companion.commands": {
+      "file": "fl-companion/commands.py",
+      "imports": {
+        "fl-companion.fl_help": true,
+        "fl-companion.local_files": true,
+        "fl-companion.music_engine": true,
+        "fl-companion.render": false,
+        "fl-companion.synth": true
+      },
+      "lines": 399
+    },
+    "fl-companion.companion": {
+      "file": "fl-companion/companion.pyw",
+      "imports": {
+        "fl-companion.commands": true,
+        "fl-companion.desktop": true,
+        "fl-companion.fl_help": false,
+        "fl-companion.icons": true,
+        "fl-companion.local_files": true,
+        "fl-companion.music_engine": true,
+        "fl-companion.samples": false,
+        "fl-companion.suite_events": false,
+        "fl-companion.synth": true,
+        "fl-companion.winstyle": false
+      },
+      "lines": 1504
+    },
+    "fl-companion.desktop": {
+      "file": "fl-companion/desktop.py",
+      "imports": {
+        "kaiyou.uikit": true,
+        "kaiyou.winplace": true
+      },
+      "lines": 69
+    },
+    "fl-companion.fl_help": {
+      "file": "fl-companion/fl_help.py",
+      "imports": {},
+      "lines": 148
+    },
+    "fl-companion.icons": {
+      "file": "fl-companion/icons.py",
+      "imports": {},
+      "lines": 124
+    },
+    "fl-companion.local_files": {
+      "file": "fl-companion/local_files.py",
+      "imports": {},
+      "lines": 56
+    },
+    "fl-companion.music_engine": {
+      "file": "fl-companion/music_engine.py",
+      "imports": {},
+      "lines": 467
+    },
+    "fl-companion.render": {
+      "file": "fl-companion/render.py",
+      "imports": {
+        "fl-companion.synth": true
+      },
+      "lines": 104
+    },
+    "fl-companion.samples": {
+      "file": "fl-companion/samples.py",
+      "imports": {},
+      "lines": 200
+    },
+    "fl-companion.suite_events": {
+      "file": "fl-companion/suite_events.py",
+      "imports": {
+        "kaiyou.learn": false
+      },
+      "lines": 16
+    },
+    "fl-companion.synth": {
+      "file": "fl-companion/synth.py",
+      "imports": {},
+      "lines": 477
+    },
+    "fl-companion.watcher": {
+      "file": "fl-companion/watcher.pyw",
+      "imports": {},
+      "lines": 88
+    },
+    "fl-companion.winstyle": {
+      "file": "fl-companion/winstyle.py",
+      "imports": {},
+      "lines": 53
+    },
+    "kaiyou": {
+      "file": "kaiyou-app/kaiyou/__init__.py",
+      "imports": {},
+      "lines": 18
+    },
+    "kaiyou.absorb": {
+      "file": "kaiyou-app/kaiyou/absorb.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.journal": false,
+        "kaiyou.owned": false,
+        "kaiyou.polite": false,
+        "kaiyou.replies": true
+      },
+      "lines": 646
+    },
+    "kaiyou.activity_panel": {
+      "file": "kaiyou-app/kaiyou/activity_panel.py",
+      "imports": {},
+      "lines": 60
+    },
+    "kaiyou.agent_runtime": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/__init__.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.agent_runtime.engine": true,
+        "kaiyou.agent_runtime.gateway": true,
+        "kaiyou.agent_runtime.llm_executor": true,
+        "kaiyou.agent_runtime.neural": true,
+        "kaiyou.agent_runtime.pool": true,
+        "kaiyou.agent_runtime.registry": true,
+        "kaiyou.agent_runtime.roles": true,
+        "kaiyou.agent_runtime.services": true,
+        "kaiyou.agent_runtime.state": true,
+        "kaiyou.agent_runtime.validation": true
+      },
+      "lines": 59
+    },
+    "kaiyou.agent_runtime.chat": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/chat.py",
+      "imports": {
+        "kaiyou.agent_runtime": true
+      },
+      "lines": 89
+    },
+    "kaiyou.agent_runtime.contracts": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/contracts.py",
+      "imports": {
+        "kaiyou.agent_runtime.roles": true
+      },
+      "lines": 101
+    },
+    "kaiyou.agent_runtime.engine": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/engine.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.agent_runtime.gateway": true,
+        "kaiyou.agent_runtime.neural": false,
+        "kaiyou.agent_runtime.services": true,
+        "kaiyou.agent_runtime.state": true,
+        "kaiyou.agent_runtime.validation": true,
+        "kaiyou.polite": false,
+        "kaiyou.slices": false
+      },
+      "lines": 371
+    },
+    "kaiyou.agent_runtime.gateway": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/gateway.py",
+      "imports": {
+        "kaiyou.agent_tools": false,
+        "kaiyou.capabilities": false
+      },
+      "lines": 57
+    },
+    "kaiyou.agent_runtime.llm_executor": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/llm_executor.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.agent_runtime.gateway": true,
+        "kaiyou.agent_runtime.registry": true,
+        "kaiyou.agent_runtime.services": true,
+        "kaiyou.agent_tools": false
+      },
+      "lines": 99
+    },
+    "kaiyou.agent_runtime.neural": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/neural.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": false,
+        "kaiyou.hexstore": false
+      },
+      "lines": 118
+    },
+    "kaiyou.agent_runtime.pool": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/pool.py",
+      "imports": {},
+      "lines": 65
+    },
+    "kaiyou.agent_runtime.ports": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/ports.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.agent_runtime.roles": true
+      },
+      "lines": 34
+    },
+    "kaiyou.agent_runtime.registry": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/registry.py",
+      "imports": {
+        "kaiyou.agent_runtime.roles": true
+      },
+      "lines": 19
+    },
+    "kaiyou.agent_runtime.roles": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/roles.py",
+      "imports": {},
+      "lines": 36
+    },
+    "kaiyou.agent_runtime.services": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/services.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.agent_runtime.gateway": true
+      },
+      "lines": 168
+    },
+    "kaiyou.agent_runtime.state": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/state.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.config": false
+      },
+      "lines": 175
+    },
+    "kaiyou.agent_runtime.supervisor": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/supervisor.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true
+      },
+      "lines": 20
+    },
+    "kaiyou.agent_runtime.validation": {
+      "file": "kaiyou-app/kaiyou/agent_runtime/validation.py",
+      "imports": {
+        "kaiyou.agent_runtime.contracts": true,
+        "kaiyou.agent_runtime.roles": true
+      },
+      "lines": 235
+    },
+    "kaiyou.agent_tools": {
+      "file": "kaiyou-app/kaiyou/agent_tools.py",
+      "imports": {
+        "kaiyou.commands": false,
+        "kaiyou.hwprofile": false,
+        "kaiyou.llm": true
+      },
+      "lines": 243
+    },
+    "kaiyou.app": {
+      "file": "kaiyou-app/kaiyou/app.py",
+      "imports": {
+        "kaiyou.config": false,
+        "kaiyou.gui": false,
+        "kaiyou.server": false,
+        "kaiyou.service": false
+      },
+      "lines": 87
+    },
+    "kaiyou.approvals": {
+      "file": "kaiyou-app/kaiyou/approvals.py",
+      "imports": {
+        "kaiyou.config": false
+      },
+      "lines": 197
+    },
+    "kaiyou.bandwidth": {
+      "file": "kaiyou-app/kaiyou/bandwidth.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.explorer": false,
+        "kaiyou.polite": true
+      },
+      "lines": 157
+    },
+    "kaiyou.brain": {
+      "file": "kaiyou-app/kaiyou/brain.py",
+      "imports": {
+        "kaiyou.agent_tools": true,
+        "kaiyou.brief": false,
+        "kaiyou.explorer": false,
+        "kaiyou.inner_prompt": false,
+        "kaiyou.llm": true,
+        "kaiyou.manifest": true,
+        "kaiyou.markdown_import": false,
+        "kaiyou.polite": false,
+        "kaiyou.preferences": true,
+        "kaiyou.readers": true,
+        "kaiyou.store": true,
+        "kaiyou.web_index": false
+      },
+      "lines": 1324
+    },
+    "kaiyou.brief": {
+      "file": "kaiyou-app/kaiyou/brief.py",
+      "imports": {
+        "kaiyou.llm": true,
+        "kaiyou.markdown_import": true
+      },
+      "lines": 100
+    },
+    "kaiyou.capabilities": {
+      "file": "kaiyou-app/kaiyou/capabilities.py",
+      "imports": {
+        "kaiyou.agent_tools": false,
+        "kaiyou.commands": false
+      },
+      "lines": 243
+    },
+    "kaiyou.center": {
+      "file": "kaiyou-app/kaiyou/center.py",
+      "imports": {
+        "kaiyou.config": true
+      },
+      "lines": 43
+    },
+    "kaiyou.cli": {
+      "file": "kaiyou-app/kaiyou/cli.py",
+      "imports": {
+        "kaiyou.service": false
+      },
+      "lines": 106
+    },
+    "kaiyou.commands": {
+      "file": "kaiyou-app/kaiyou/commands.py",
+      "imports": {
+        "kaiyou.approvals": false,
+        "kaiyou.brain": false,
+        "kaiyou.brief": false,
+        "kaiyou.capabilities": false,
+        "kaiyou.compute_fabric": false,
+        "kaiyou.config": true,
+        "kaiyou.dispatch": false,
+        "kaiyou.evolve": true,
+        "kaiyou.export_presets": false,
+        "kaiyou.hardware_layer": false,
+        "kaiyou.hexstore": false,
+        "kaiyou.inner_prompt": false,
+        "kaiyou.intent": false,
+        "kaiyou.learn": false,
+        "kaiyou.llm": true,
+        "kaiyou.markdown_import": false,
+        "kaiyou.memory_io": false,
+        "kaiyou.model_setup": false,
+        "kaiyou.plugins": true,
+        "kaiyou.polite": false,
+        "kaiyou.preferences": true,
+        "kaiyou.quantum": false,
+        "kaiyou.recipes": false,
+        "kaiyou.references": false,
+        "kaiyou.selfrepair": true,
+        "kaiyou.slices": false,
+        "kaiyou.store": true,
+        "kaiyou.studio_bridge": false,
+        "kaiyou.study": false,
+        "kaiyou.video_plan": false,
+        "kaiyou.virtual_compute": false,
+        "kaiyou.web_index": false,
+        "kaiyou.workers": false,
+        "kaiyou.workplan": false
+      },
+      "lines": 1966
+    },
+    "kaiyou.compute_fabric": {
+      "file": "kaiyou-app/kaiyou/compute_fabric.py",
+      "imports": {
+        "kaiyou.hardware_layer": false,
+        "kaiyou.hexstore": true,
+        "kaiyou.slices": false
+      },
+      "lines": 334
+    },
+    "kaiyou.config": {
+      "file": "kaiyou-app/kaiyou/config.py",
+      "imports": {},
+      "lines": 229
+    },
+    "kaiyou.craft": {
+      "file": "kaiyou-app/kaiyou/craft.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.journal": true,
+        "kaiyou.polite": false,
+        "kaiyou.replies": true,
+        "kaiyou.safe_archive": true
+      },
+      "lines": 380
+    },
+    "kaiyou.create": {
+      "file": "kaiyou-app/kaiyou/create.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.genclient": false,
+        "kaiyou.hwprofile": true,
+        "kaiyou.jobs": false,
+        "kaiyou.journal": false,
+        "kaiyou.llm": false,
+        "kaiyou.polite": false,
+        "kaiyou.replies": true,
+        "kaiyou.vramwatch": false
+      },
+      "lines": 1069
+    },
+    "kaiyou.daily": {
+      "file": "kaiyou-app/kaiyou/daily.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.journal": false,
+        "kaiyou.powertools": false,
+        "kaiyou.replies": true
+      },
+      "lines": 294
+    },
+    "kaiyou.dashboard": {
+      "file": "kaiyou-app/kaiyou/dashboard.py",
+      "imports": {
+        "kaiyou.absorb": true,
+        "kaiyou.center": true,
+        "kaiyou.config": true,
+        "kaiyou.learn": true,
+        "kaiyou.markdown_import": false,
+        "kaiyou.polite": true,
+        "kaiyou.skeletons": true,
+        "kaiyou.studio_panel": true,
+        "kaiyou.study": false,
+        "kaiyou.theme": true,
+        "kaiyou.web_index": false,
+        "kaiyou.webmind": true,
+        "kaiyou.winplace": true,
+        "kaiyou.winstyle": true,
+        "kaiyou.worldtree": false
+      },
+      "lines": 988
+    },
+    "kaiyou.decompiler": {
+      "file": "kaiyou-app/kaiyou/decompiler.py",
+      "imports": {
+        "kaiyou.owned": false
+      },
+      "lines": 3946
+    },
+    "kaiyou.diagnostics": {
+      "file": "kaiyou-app/kaiyou/diagnostics.py",
+      "imports": {
+        "kaiyou": false,
+        "kaiyou.config": false,
+        "kaiyou.hexstore": false,
+        "kaiyou.hwprofile": false,
+        "kaiyou.learn": false,
+        "kaiyou.updater": false
+      },
+      "lines": 200
+    },
+    "kaiyou.diskcache": {
+      "file": "kaiyou-app/kaiyou/diskcache.py",
+      "imports": {
+        "kaiyou.config": true
+      },
+      "lines": 313
+    },
+    "kaiyou.dispatch": {
+      "file": "kaiyou-app/kaiyou/dispatch.py",
+      "imports": {
+        "kaiyou.compute_fabric": true,
+        "kaiyou.hexstore": true,
+        "kaiyou.virtual_compute": true
+      },
+      "lines": 172
+    },
+    "kaiyou.editlog": {
+      "file": "kaiyou-app/kaiyou/editlog.py",
+      "imports": {
+        "kaiyou.config": false
+      },
+      "lines": 308
+    },
+    "kaiyou.editor": {
+      "file": "kaiyou-app/kaiyou/editor.py",
+      "imports": {
+        "kaiyou.craft": false,
+        "kaiyou.diskcache": true,
+        "kaiyou.editlog": true,
+        "kaiyou.embedded_tool": true,
+        "kaiyou.export_presets": false,
+        "kaiyou.learn": false,
+        "kaiyou.powertools": true,
+        "kaiyou.theme": true,
+        "kaiyou.timebase": true,
+        "kaiyou.uikit": true,
+        "kaiyou.winplace": true,
+        "kaiyou.winstyle": false
+      },
+      "lines": 847
+    },
+    "kaiyou.embedded_tool": {
+      "file": "kaiyou-app/kaiyou/embedded_tool.py",
+      "imports": {},
+      "lines": 30
+    },
+    "kaiyou.evolve": {
+      "file": "kaiyou-app/kaiyou/evolve.py",
+      "imports": {
+        "kaiyou.commands": false,
+        "kaiyou.config": true,
+        "kaiyou.craft": false,
+        "kaiyou.journal": true,
+        "kaiyou.learn": false,
+        "kaiyou.plugins": false,
+        "kaiyou.updater": false
+      },
+      "lines": 814
+    },
+    "kaiyou.explorer": {
+      "file": "kaiyou-app/kaiyou/explorer.py",
+      "imports": {
+        "kaiyou.bandwidth": true,
+        "kaiyou.config": true,
+        "kaiyou.media_text": false,
+        "kaiyou.owned": true,
+        "kaiyou.polite": true,
+        "kaiyou.powertools": false,
+        "kaiyou.readers": true,
+        "kaiyou.replies": true,
+        "kaiyou.web_index": false,
+        "kaiyou.webmind": true
+      },
+      "lines": 899
+    },
+    "kaiyou.export_presets": {
+      "file": "kaiyou-app/kaiyou/export_presets.py",
+      "imports": {
+        "kaiyou.hwenc": false,
+        "kaiyou.learn": false,
+        "kaiyou.owned": true,
+        "kaiyou.powertools": true,
+        "kaiyou.timebase": true
+      },
+      "lines": 368
+    },
+    "kaiyou.finish_library": {
+      "file": "kaiyou-app/kaiyou/finish_library.py",
+      "imports": {
+        "kaiyou.skins": true
+      },
+      "lines": 330
+    },
+    "kaiyou.firstrun": {
+      "file": "kaiyou-app/kaiyou/firstrun.py",
+      "imports": {
+        "kaiyou.hwprofile": false,
+        "kaiyou.model_setup": true
+      },
+      "lines": 183
+    },
+    "kaiyou.genclient": {
+      "file": "kaiyou-app/kaiyou/genclient.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.create": false,
+        "kaiyou.jobs": false,
+        "kaiyou.owned": true,
+        "kaiyou.vramwatch": true
+      },
+      "lines": 502
+    },
+    "kaiyou.genworker": {
+      "file": "kaiyou-app/kaiyou/genworker.py",
+      "imports": {
+        "kaiyou.create": false,
+        "kaiyou.polite": false,
+        "kaiyou.skinstudio": false,
+        "kaiyou.videogen": false,
+        "kaiyou.vramwatch": false
+      },
+      "lines": 239
+    },
+    "kaiyou.gui": {
+      "file": "kaiyou-app/kaiyou/gui.py",
+      "imports": {
+        "kaiyou.activity_panel": true,
+        "kaiyou.brief": false,
+        "kaiyou.create": false,
+        "kaiyou.dashboard": false,
+        "kaiyou.editor": false,
+        "kaiyou.hwenc": false,
+        "kaiyou.hwprofile": false,
+        "kaiyou.icons": false,
+        "kaiyou.learn": false,
+        "kaiyou.markdown_import": false,
+        "kaiyou.safemode": false,
+        "kaiyou.service": true,
+        "kaiyou.skeletons": false,
+        "kaiyou.skinstudio": false,
+        "kaiyou.theme": true,
+        "kaiyou.ui.event_pump": true,
+        "kaiyou.ui.transcript": true,
+        "kaiyou.uikit": true,
+        "kaiyou.winplace": true,
+        "kaiyou.winstyle": false
+      },
+      "lines": 2739
+    },
+    "kaiyou.guide_index": {
+      "file": "kaiyou-app/kaiyou/guide_index.py",
+      "imports": {
+        "kaiyou.brain": true,
+        "kaiyou.learn": true,
+        "kaiyou.owned": true,
+        "kaiyou.polite": true
+      },
+      "lines": 234
+    },
+    "kaiyou.hardware_layer": {
+      "file": "kaiyou-app/kaiyou/hardware_layer.py",
+      "imports": {
+        "kaiyou.hexstore": true,
+        "kaiyou.vramwatch": false,
+        "kaiyou.workplan": false
+      },
+      "lines": 323
+    },
+    "kaiyou.hexstore": {
+      "file": "kaiyou-app/kaiyou/hexstore.py",
+      "imports": {
+        "kaiyou.config": false
+      },
+      "lines": 472
+    },
+    "kaiyou.hub": {
+      "file": "kaiyou-app/kaiyou/hub.py",
+      "imports": {
+        "kaiyou.editor": false,
+        "kaiyou.gui": false,
+        "kaiyou.guide_index": true,
+        "kaiyou.hub_icons": true,
+        "kaiyou.hub_menu": false,
+        "kaiyou.job_panel": false,
+        "kaiyou.learn": true,
+        "kaiyou.owned": true,
+        "kaiyou.project": false,
+        "kaiyou.skinstudio": false,
+        "kaiyou.theme": true,
+        "kaiyou.uikit": true
+      },
+      "lines": 496
+    },
+    "kaiyou.hub_desktop": {
+      "file": "kaiyou-app/kaiyou/hub_desktop.py",
+      "imports": {
+        "kaiyou.gui": false
+      },
+      "lines": 120
+    },
+    "kaiyou.hub_icons": {
+      "file": "kaiyou-app/kaiyou/hub_icons.py",
+      "imports": {},
+      "lines": 64
+    },
+    "kaiyou.hub_menu": {
+      "file": "kaiyou-app/kaiyou/hub_menu.py",
+      "imports": {
+        "kaiyou": true,
+        "kaiyou.hub_desktop": false,
+        "kaiyou.uikit": true
+      },
+      "lines": 107
+    },
+    "kaiyou.hwenc": {
+      "file": "kaiyou-app/kaiyou/hwenc.py",
+      "imports": {
+        "kaiyou.config": false,
+        "kaiyou.learn": false,
+        "kaiyou.powertools": false
+      },
+      "lines": 151
+    },
+    "kaiyou.hwprofile": {
+      "file": "kaiyou-app/kaiyou/hwprofile.py",
+      "imports": {
+        "kaiyou.config": false,
+        "kaiyou.hwenc": false
+      },
+      "lines": 735
+    },
+    "kaiyou.icons": {
+      "file": "kaiyou-app/kaiyou/icons.py",
+      "imports": {},
+      "lines": 165
+    },
+    "kaiyou.inference": {
+      "file": "kaiyou-app/kaiyou/inference.py",
+      "imports": {},
+      "lines": 24
+    },
+    "kaiyou.inner_prompt": {
+      "file": "kaiyou-app/kaiyou/inner_prompt.py",
+      "imports": {
+        "kaiyou.config": true
+      },
+      "lines": 249
+    },
+    "kaiyou.intent": {
+      "file": "kaiyou-app/kaiyou/intent.py",
+      "imports": {},
+      "lines": 140
+    },
+    "kaiyou.job_panel": {
+      "file": "kaiyou-app/kaiyou/job_panel.py",
+      "imports": {
+        "kaiyou.jobs": true
+      },
+      "lines": 112
+    },
+    "kaiyou.jobs": {
+      "file": "kaiyou-app/kaiyou/jobs.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.create": false,
+        "kaiyou.genclient": false,
+        "kaiyou.hardware_layer": false,
+        "kaiyou.polite": false,
+        "kaiyou.replies": true,
+        "kaiyou.slices": false
+      },
+      "lines": 501
+    },
+    "kaiyou.journal": {
+      "file": "kaiyou-app/kaiyou/journal.py",
+      "imports": {
+        "kaiyou.replies": true
+      },
+      "lines": 192
+    },
+    "kaiyou.labs": {
+      "file": "kaiyou-app/kaiyou/labs.py",
+      "imports": {
+        "kaiyou.config": false,
+        "kaiyou.journal": false,
+        "kaiyou.polite": false,
+        "kaiyou.replies": true
+      },
+      "lines": 2360
+    },
+    "kaiyou.learn": {
+      "file": "kaiyou-app/kaiyou/learn.py",
+      "imports": {
+        "kaiyou.config": true
+      },
+      "lines": 380
+    },
+    "kaiyou.learner": {
+      "file": "kaiyou-app/kaiyou/learner.py",
+      "imports": {
+        "kaiyou.absorb": false,
+        "kaiyou.config": true,
+        "kaiyou.explorer": false,
+        "kaiyou.hub_desktop": false,
+        "kaiyou.owned": true,
+        "kaiyou.service": false,
+        "kaiyou.study": false,
+        "kaiyou.web_index": false,
+        "kaiyou.webmind": false
+      },
+      "lines": 236
+    },
+    "kaiyou.live_center": {
+      "file": "kaiyou-app/kaiyou/live_center.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.dashboard": true,
+        "kaiyou.guide_index": true,
+        "kaiyou.hub": true,
+        "kaiyou.learner": true,
+        "kaiyou.service": true,
+        "kaiyou.winplace": true
+      },
+      "lines": 157
+    },
+    "kaiyou.llm": {
+      "file": "kaiyou-app/kaiyou/llm.py",
+      "imports": {
+        "kaiyou.owned": false
+      },
+      "lines": 476
+    },
+    "kaiyou.manifest": {
+      "file": "kaiyou-app/kaiyou/manifest.py",
+      "imports": {
+        "kaiyou.approvals": false,
+        "kaiyou.capabilities": false,
+        "kaiyou.config": true,
+        "kaiyou.studio_bridge": false
+      },
+      "lines": 189
+    },
+    "kaiyou.markdown_import": {
+      "file": "kaiyou-app/kaiyou/markdown_import.py",
+      "imports": {
+        "kaiyou.brain": true,
+        "kaiyou.study_outline": false
+      },
+      "lines": 119
+    },
+    "kaiyou.media_text": {
+      "file": "kaiyou-app/kaiyou/media_text.py",
+      "imports": {
+        "kaiyou.config": false,
+        "kaiyou.owned": false,
+        "kaiyou.readers": false
+      },
+      "lines": 329
+    },
+    "kaiyou.memory_io": {
+      "file": "kaiyou-app/kaiyou/memory_io.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.store": true
+      },
+      "lines": 197
+    },
+    "kaiyou.model3d": {
+      "file": "kaiyou-app/kaiyou/model3d.py",
+      "imports": {
+        "kaiyou.config": false,
+        "kaiyou.jobs": false,
+        "kaiyou.llm": false,
+        "kaiyou.powertools": false,
+        "kaiyou.videogen": true
+      },
+      "lines": 428
+    },
+    "kaiyou.model_setup": {
+      "file": "kaiyou-app/kaiyou/model_setup.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.hwprofile": false,
+        "kaiyou.journal": false,
+        "kaiyou.llm": false
+      },
+      "lines": 234
+    },
+    "kaiyou.music": {
+      "file": "kaiyou-app/kaiyou/music.py",
+      "imports": {},
+      "lines": 136
+    },
+    "kaiyou.optimize": {
+      "file": "kaiyou-app/kaiyou/optimize.py",
+      "imports": {
+        "kaiyou.journal": false,
+        "kaiyou.replies": true
+      },
+      "lines": 864
+    },
+    "kaiyou.owned": {
+      "file": "kaiyou-app/kaiyou/owned.py",
+      "imports": {
+        "kaiyou.config": false
+      },
+      "lines": 300
+    },
+    "kaiyou.pctools": {
+      "file": "kaiyou-app/kaiyou/pctools.py",
+      "imports": {
+        "kaiyou.hwprofile": false,
+        "kaiyou.journal": false,
+        "kaiyou.polite": false
+      },
+      "lines": 1717
+    },
+    "kaiyou.plugins": {
+      "file": "kaiyou-app/kaiyou/plugins.py",
+      "imports": {
+        "kaiyou": true,
+        "kaiyou.config": true,
+        "kaiyou.safe_archive": true
+      },
+      "lines": 861
+    },
+    "kaiyou.polite": {
+      "file": "kaiyou-app/kaiyou/polite.py",
+      "imports": {},
+      "lines": 564
+    },
+    "kaiyou.powertools": {
+      "file": "kaiyou-app/kaiyou/powertools.py",
+      "imports": {
+        "kaiyou.hwenc": false,
+        "kaiyou.journal": true,
+        "kaiyou.owned": true,
+        "kaiyou.polite": true
+      },
+      "lines": 2770
+    },
+    "kaiyou.preferences": {
+      "file": "kaiyou-app/kaiyou/preferences.py",
+      "imports": {},
+      "lines": 80
+    },
+    "kaiyou.profiles": {
+      "file": "kaiyou-app/kaiyou/profiles.py",
+      "imports": {
+        "kaiyou.theme": false,
+        "kaiyou.uikit": false,
+        "kaiyou.winplace": false,
+        "kaiyou.winstyle": false
+      },
+      "lines": 141
+    },
+    "kaiyou.project": {
+      "file": "kaiyou-app/kaiyou/project.py",
+      "imports": {},
+      "lines": 29
+    },
+    "kaiyou.quantum": {
+      "file": "kaiyou-app/kaiyou/quantum.py",
+      "imports": {},
+      "lines": 180
+    },
+    "kaiyou.readers": {
+      "file": "kaiyou-app/kaiyou/readers.py",
+      "imports": {
+        "kaiyou.media_text": false,
+        "kaiyou.powertools": false
+      },
+      "lines": 279
+    },
+    "kaiyou.recipes": {
+      "file": "kaiyou-app/kaiyou/recipes.py",
+      "imports": {
+        "kaiyou.hexstore": true,
+        "kaiyou.references": false,
+        "kaiyou.studio_bridge": false,
+        "kaiyou.workplan": false
+      },
+      "lines": 248
+    },
+    "kaiyou.references": {
+      "file": "kaiyou-app/kaiyou/references.py",
+      "imports": {
+        "kaiyou.hexstore": true,
+        "kaiyou.polite": false
+      },
+      "lines": 247
+    },
+    "kaiyou.replies": {
+      "file": "kaiyou-app/kaiyou/replies.py",
+      "imports": {},
+      "lines": 8
+    },
+    "kaiyou.safe_archive": {
+      "file": "kaiyou-app/kaiyou/safe_archive.py",
+      "imports": {},
+      "lines": 111
+    },
+    "kaiyou.safemode": {
+      "file": "kaiyou-app/kaiyou/safemode.py",
+      "imports": {
+        "kaiyou.config": true
+      },
+      "lines": 134
+    },
+    "kaiyou.seed_guides": {
+      "file": "kaiyou-app/kaiyou/seed_guides.py",
+      "imports": {
+        "kaiyou.absorb": true
+      },
+      "lines": 28
+    },
+    "kaiyou.selfrepair": {
+      "file": "kaiyou-app/kaiyou/selfrepair.py",
+      "imports": {
+        "kaiyou.commands": false,
+        "kaiyou.config": true,
+        "kaiyou.evolve": false,
+        "kaiyou.journal": false,
+        "kaiyou.owned": true,
+        "kaiyou.plugins": false,
+        "kaiyou.polite": false
+      },
+      "lines": 1101
+    },
+    "kaiyou.server": {
+      "file": "kaiyou-app/kaiyou/server.py",
+      "imports": {
+        "kaiyou.llm": false,
+        "kaiyou.service": false
+      },
+      "lines": 221
+    },
+    "kaiyou.service": {
+      "file": "kaiyou-app/kaiyou/service.py",
+      "imports": {
+        "kaiyou.agent_runtime.chat": false,
+        "kaiyou.brain": true,
+        "kaiyou.commands": true,
+        "kaiyou.config": true,
+        "kaiyou.evolve": false,
+        "kaiyou.firstrun": true,
+        "kaiyou.inference": true,
+        "kaiyou.learn": false,
+        "kaiyou.llm": true,
+        "kaiyou.model_setup": true,
+        "kaiyou.owned": false,
+        "kaiyou.plugins": true,
+        "kaiyou.preferences": true,
+        "kaiyou.safemode": false,
+        "kaiyou.store": true
+      },
+      "lines": 394
+    },
+    "kaiyou.shared_contracts": {
+      "file": "kaiyou-app/kaiyou/shared_contracts.py",
+      "imports": {},
+      "lines": 143
+    },
+    "kaiyou.skeletons": {
+      "file": "kaiyou-app/kaiyou/skeletons.py",
+      "imports": {},
+      "lines": 293
+    },
+    "kaiyou.skins": {
+      "file": "kaiyou-app/kaiyou/skins.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.diskcache": false,
+        "kaiyou.editlog": false,
+        "kaiyou.finish_library": false,
+        "kaiyou.replies": true,
+        "kaiyou.valve_models": false,
+        "kaiyou.weapon_library": false
+      },
+      "lines": 1795
+    },
+    "kaiyou.skinstudio": {
+      "file": "kaiyou-app/kaiyou/skinstudio.py",
+      "imports": {
+        "kaiyou.diskcache": true,
+        "kaiyou.editlog": false,
+        "kaiyou.embedded_tool": true,
+        "kaiyou.finish_library": true,
+        "kaiyou.genclient": false,
+        "kaiyou.learn": true,
+        "kaiyou.skins": true,
+        "kaiyou.theme": true,
+        "kaiyou.uikit": true,
+        "kaiyou.valve_models": true,
+        "kaiyou.weapon_library": true,
+        "kaiyou.winplace": true,
+        "kaiyou.winstyle": false
+      },
+      "lines": 2503
+    },
+    "kaiyou.slices": {
+      "file": "kaiyou-app/kaiyou/slices.py",
+      "imports": {},
+      "lines": 116
+    },
+    "kaiyou.store": {
+      "file": "kaiyou-app/kaiyou/store.py",
+      "imports": {},
+      "lines": 1098
+    },
+    "kaiyou.studio_bridge": {
+      "file": "kaiyou-app/kaiyou/studio_bridge.py",
+      "imports": {
+        "kaiyou.hardware_layer": false,
+        "kaiyou.hexstore": true,
+        "kaiyou.references": false
+      },
+      "lines": 472
+    },
+    "kaiyou.studio_panel": {
+      "file": "kaiyou-app/kaiyou/studio_panel.py",
+      "imports": {
+        "kaiyou.hardware_layer": false,
+        "kaiyou.hexstore": false,
+        "kaiyou.recipes": false,
+        "kaiyou.studio_bridge": false
+      },
+      "lines": 185
+    },
+    "kaiyou.study": {
+      "file": "kaiyou-app/kaiyou/study.py",
+      "imports": {
+        "kaiyou.markdown_import": false,
+        "kaiyou.study_team": false
+      },
+      "lines": 135
+    },
+    "kaiyou.study_outline": {
+      "file": "kaiyou-app/kaiyou/study_outline.py",
+      "imports": {},
+      "lines": 166
+    },
+    "kaiyou.study_team": {
+      "file": "kaiyou-app/kaiyou/study_team.py",
+      "imports": {
+        "kaiyou.guide_index": true
+      },
+      "lines": 109
+    },
+    "kaiyou.theme": {
+      "file": "kaiyou-app/kaiyou/theme.py",
+      "imports": {
+        "kaiyou.config": false
+      },
+      "lines": 209
+    },
+    "kaiyou.timebase": {
+      "file": "kaiyou-app/kaiyou/timebase.py",
+      "imports": {},
+      "lines": 114
+    },
+    "kaiyou.ui": {
+      "file": "kaiyou-app/kaiyou/ui/__init__.py",
+      "imports": {},
+      "lines": 2
+    },
+    "kaiyou.ui.event_pump": {
+      "file": "kaiyou-app/kaiyou/ui/event_pump.py",
+      "imports": {},
+      "lines": 49
+    },
+    "kaiyou.ui.transcript": {
+      "file": "kaiyou-app/kaiyou/ui/transcript.py",
+      "imports": {},
+      "lines": 172
+    },
+    "kaiyou.uikit": {
+      "file": "kaiyou-app/kaiyou/uikit.py",
+      "imports": {},
+      "lines": 99
+    },
+    "kaiyou.updater": {
+      "file": "kaiyou-app/kaiyou/updater.py",
+      "imports": {
+        "kaiyou": true,
+        "kaiyou.config": true,
+        "kaiyou.safe_archive": true
+      },
+      "lines": 351
+    },
+    "kaiyou.valve_models": {
+      "file": "kaiyou-app/kaiyou/valve_models.py",
+      "imports": {
+        "kaiyou.config": true,
+        "kaiyou.skins": true
+      },
+      "lines": 190
+    },
+    "kaiyou.video_plan": {
+      "file": "kaiyou-app/kaiyou/video_plan.py",
+      "imports": {
+        "kaiyou.compute_fabric": true,
+        "kaiyou.hardware_layer": false,
+        "kaiyou.hexstore": true,
+        "kaiyou.slices": false,
+        "kaiyou.virtual_compute": true
+      },
+      "lines": 261
+    },
+    "kaiyou.videogen": {
+      "file": "kaiyou-app/kaiyou/videogen.py",
+      "imports": {
+        "kaiyou.genclient": false,
+        "kaiyou.hwenc": false,
+        "kaiyou.hwprofile": false,
+        "kaiyou.jobs": false,
+        "kaiyou.polite": false,
+        "kaiyou.powertools": false,
+        "kaiyou.vramwatch": false
+      },
+      "lines": 572
+    },
+    "kaiyou.virtual_compute": {
+      "file": "kaiyou-app/kaiyou/virtual_compute.py",
+      "imports": {
+        "kaiyou.hexstore": true
+      },
+      "lines": 275
+    },
+    "kaiyou.vramwatch": {
+      "file": "kaiyou-app/kaiyou/vramwatch.py",
+      "imports": {
+        "kaiyou.create": false,
+        "kaiyou.hwprofile": true,
+        "kaiyou.learn": false,
+        "kaiyou.videogen": false
+      },
+      "lines": 341
+    },
+    "kaiyou.weapon_library": {
+      "file": "kaiyou-app/kaiyou/weapon_library.py",
+      "imports": {},
+      "lines": 263
+    },
+    "kaiyou.web_index": {
+      "file": "kaiyou-app/kaiyou/web_index.py",
+      "imports": {
+        "kaiyou.absorb": true,
+        "kaiyou.brain": true
+      },
+      "lines": 119
+    },
+    "kaiyou.webmind": {
+      "file": "kaiyou-app/kaiyou/webmind.py",
+      "imports": {
+        "kaiyou.bandwidth": true,
+        "kaiyou.config": true,
+        "kaiyou.polite": false,
+        "kaiyou.replies": true
+      },
+      "lines": 566
+    },
+    "kaiyou.winplace": {
+      "file": "kaiyou-app/kaiyou/winplace.py",
+      "imports": {},
+      "lines": 142
+    },
+    "kaiyou.winstyle": {
+      "file": "kaiyou-app/kaiyou/winstyle.py",
+      "imports": {},
+      "lines": 54
+    },
+    "kaiyou.workers": {
+      "file": "kaiyou-app/kaiyou/workers.py",
+      "imports": {
+        "kaiyou.hexstore": true
+      },
+      "lines": 355
+    },
+    "kaiyou.workplan": {
+      "file": "kaiyou-app/kaiyou/workplan.py",
+      "imports": {
+        "kaiyou.hardware_layer": false,
+        "kaiyou.hexstore": true,
+        "kaiyou.polite": false,
+        "kaiyou.quantum": false,
+        "kaiyou.recipes": false,
+        "kaiyou.references": false,
+        "kaiyou.slices": false,
+        "kaiyou.studio_bridge": false
+      },
+      "lines": 467
+    },
+    "kaiyou.worldtree": {
+      "file": "kaiyou-app/kaiyou/worldtree.py",
+      "imports": {},
+      "lines": 315
+    },
+    "project-board.board": {
+      "file": "project-board/board.py",
+      "imports": {},
+      "lines": 259
+    },
+    "project-board.monitor": {
+      "file": "project-board/monitor.py",
+      "imports": {
+        "project-board.board": true
+      },
+      "lines": 132
+    }
+  },
+  "no_static_importers": [
+    "dev.answer_eval",
+    "dev.ask_local",
+    "dev.check_command_inputs",
+    "dev.evaluations.noca.fixture",
+    "dev.evaluations.raster.benchmark",
+    "dev.feature_map",
+    "dev.git_workflow.work_pr",
+    "dev.local_monitor",
+    "dev.measure_compute",
+    "dev.run_assignments",
+    "dev.update_manifest",
+    "fl-companion.companion",
+    "fl-companion.watcher",
+    "kaiyou.agent_runtime.ports",
+    "kaiyou.agent_runtime.supervisor",
+    "kaiyou.app",
+    "kaiyou.cli",
+    "kaiyou.daily",
+    "kaiyou.decompiler",
+    "kaiyou.diagnostics",
+    "kaiyou.genworker",
+    "kaiyou.labs",
+    "kaiyou.live_center",
+    "kaiyou.model3d",
+    "kaiyou.music",
+    "kaiyou.optimize",
+    "kaiyou.pctools",
+    "kaiyou.profiles",
+    "kaiyou.seed_guides",
+    "kaiyou.shared_contracts",
+    "kaiyou.ui",
+    "project-board.monitor"
+  ],
+  "problems": [],
+  "schema": 1,
+  "static_import_cycles": []
+}
