@@ -57,7 +57,21 @@ work-ui-layout and work/layout-cleanup as well as the branches below. Preserve u
 | `work-tools` | Editor changes |
 | `work-fl` | FL Companion layout and shared UI helpers |
 
-## What is next, in order (checkpoint 28)
+### T-11 branch comparison after PR #27
+
+- **Reproduced** on the current code in a temporary profile. Open two HexStore handles on a missing
+  file. After the first writes one record, the second returns no value at revision zero. A fresh handle
+  reads the record. Review the read refresh in `1193ff3` separately from lock and restore changes.
+- **Overlapping** — 27 of 31 changed GUI functions on work-ui-layout have identical syntax trees
+  in the current GUI. The details panel and capability tests already exist. Review the other four
+  before retiring the branch. Work-fix-ui changes WorldTree in `9ed152c`.
+- **Preserve for review** — work-fl adds ui_common.py, work-hub adds dashboard table menus,
+  work-system adds a portable file-drop module and work-tools changes editor controls.
+  Compare individual behaviors against current paths before porting anything from Nova.
+- **History** — work-ledger contains older planning notes. Compare documents and binary assets on
+  work-single-model-clarity and work/layout-cleanup separately. No branches or worktrees were removed.
+
+## What is next, in order (historical checkpoint 28)
 
 Finished and in git: T-18 (one slice policy), T-22 (partial - dashboard adopted the craft layer), T-23 (Studio
 Bridge), T-32 (one entry point), T-33 (video as atoms), T-34 (interconnection + white paper), T-35 (the neural

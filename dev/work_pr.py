@@ -66,7 +66,16 @@ def validate_origin():
             raise WorkflowError(f"origin must have exactly one GitHub {kind} URL for {REPO}.")
 
 
-def open_draft(branch):
+def draft_url(pr):
+    url = pr.get("html_url") if isinstance(pr, dict) else None
+    if not isinstance(url, str) or not re.fullmatch(
+        rf"https://github\.com/{re.escape(REPO)}/pull/[1-9][0-9]*", url, re.IGNORECASE,
+    ):
+        raise WorkflowError("GitHub did not return a valid draft PR URL.")
+    return url
+
+
+def open_draft(branch, expected_sha=None):
     pages = github_pages("pulls", "-f", "state=open", "-f", f"head={OWNER}:{branch}")
     matches = []
     for page in pages:
@@ -74,9 +83,11 @@ def open_draft(branch):
             head = pr["head"]
             if head["ref"] != branch:
                 continue
-            if head["repo"] is None:
+            repo = head["repo"]
+            name = repo.get("full_name") if isinstance(repo, dict) else None
+            if not isinstance(name, str) or not name:
                 raise WorkflowError("GitHub returned an open PR whose head repository could not be verified.")
-            if head["repo"]["full_name"].casefold() == REPO.casefold():
+            if name.casefold() == REPO.casefold():
                 matches.append(pr)
 
     if not matches:
@@ -85,13 +96,27 @@ def open_draft(branch):
         raise WorkflowError(f"Several open PRs already use {branch}. Resolve them on GitHub before publishing.")
 
     pr = matches[0]
-    url = pr["html_url"]
-    if not isinstance(url, str) or not url.startswith(f"https://github.com/{REPO}/pull/"):
-        raise WorkflowError("GitHub did not return a URL for the existing PR.")
+    url = draft_url(pr)
+    if pr.get("state") != "open":
+        raise WorkflowError(f"{url} is no longer open.")
     if pr["draft"] is not True:
         raise WorkflowError(f"{url} is open and has left draft. Pushing could trigger auto-merge.")
     if pr["base"]["ref"] != BASE:
         raise WorkflowError(f"{url} targets {pr['base']['ref']}. Resolve it on GitHub before publishing.")
+    sha = pr["head"].get("sha")
+    if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40}", sha):
+        raise WorkflowError(f"GitHub did not return a valid head commit for {url}.")
+    if expected_sha is not None and sha != expected_sha:
+        raise WorkflowError(f"{url} points to {sha[:12]}, expected {expected_sha[:12]}.")
+    return url
+
+
+def require_draft(branch, head, expected_url):
+    url = open_draft(branch, expected_sha=head)
+    if url is None:
+        raise WorkflowError(f"Expected draft {expected_url} is no longer open for {branch}.")
+    if url.casefold() != expected_url.casefold():
+        raise WorkflowError(f"Expected draft {expected_url}, found {url} for {branch}.")
     return url
 
 
@@ -123,12 +148,24 @@ def workflow(publish, title):
         main = github(f"git/ref/heads/{BASE}")["object"]["sha"]
         if not isinstance(main, str) or not re.fullmatch(r"[0-9a-f]{40}", main):
             raise WorkflowError("GitHub returned an invalid commit for main.")
-        if run("git", "cat-file", "-e", f"{main}^{{commit}}", allowed=(0, 1, 128)).returncode:
-            raise WorkflowError("Fetch origin main before publishing so Git can compare against the live base.")
+        commit = f"{main}^{{commit}}"
+        if run("git", "cat-file", "-e", commit, allowed=(0, 1, 128)).returncode:
+            git(
+                "fetch", "--no-tags", "--no-recurse-submodules", "--no-prune", "--no-prune-tags",
+                "--no-write-fetch-head", "--refmap=", "origin", f"{BRANCH_PREFIX}{BASE}",
+            )
+            if run("git", "cat-file", "-e", commit, allowed=(0, 1, 128)).returncode:
+                raise WorkflowError(f"Could not verify {BASE} at {main[:12]} after fetching. Retry to read the live base.")
     else:
         main = git("rev-parse", "--verify", f"refs/remotes/origin/{BASE}^{{commit}}")
 
-    diff = run("git", "diff", "--quiet", "--no-ext-diff", f"{main}...{head}", "--", allowed=(0, 1))
+    main_tree, head_tree = git("rev-parse", f"{main}^{{tree}}", f"{head}^{{tree}}").splitlines()
+    if main_tree == head_tree:
+        raise WorkflowError(f"{branch} has no changes to propose. Its tree already matches {BASE}.")
+
+    diff = run(
+        "git", "diff", "--quiet", "--no-ext-diff", "--ignore-submodules=none", f"{main}...{head}", "--", allowed=(0, 1),
+    )
     if diff.returncode == 0:
         raise WorkflowError(f"{branch} has no changes to propose against {BASE}.")
 
@@ -148,22 +185,24 @@ def workflow(publish, title):
 
     existing = open_draft(branch)
     git("-c", "remote.origin.mirror=false", "push", "--no-follow-tags", "--recurse-submodules=no", "origin", f"{head}:{ref}")
-    if existing:
-        print(f"Updated branch for draft {existing}")
-        return
-
-    payload = {"head": branch, "base": BASE, "draft": True, "title": title, "body": body}
     try:
-        created = github("pulls", "--input", "-", method="POST", payload=payload)
-    except WorkflowError as exc:
-        # A concurrent run may have opened the draft after our preflight.
-        print(f"Pushed origin/{branch}. Checking whether a draft is already open.", file=sys.stderr)
-        existing = open_draft(branch)
-        if not existing:
-            raise exc
-        print(f"Updated branch for draft {existing}")
-        return
-    print(f"Created draft {created['html_url']}")
+        if existing:
+            print(f"Updated branch for draft {require_draft(branch, head, existing)}")
+            return
+
+        payload = {"head": branch, "base": BASE, "draft": True, "title": title, "body": body}
+        try:
+            created = github("pulls", "--input", "-", method="POST", payload=payload)
+        except WorkflowError:
+            # A concurrent run may have opened the draft after our preflight.
+            concurrent = open_draft(branch, expected_sha=head)
+            if concurrent is None:
+                raise
+            print(f"Updated branch for draft {concurrent}")
+            return
+        print(f"Created draft {require_draft(branch, head, draft_url(created))}")
+    except (WorkflowError, KeyError, TypeError) as exc:
+        raise WorkflowError(f"Pushed origin/{branch}, but could not verify its draft PR. {exc}") from exc
 
 
 def main(argv=None):

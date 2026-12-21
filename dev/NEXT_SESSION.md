@@ -1,5 +1,12 @@
 # Working on KaiYou
 
+## Current handoff
+
+[PR #27](https://github.com/Auhunwardsen/KaiYou-AI/pull/27) merged at b758e07.
+[PR #28](https://github.com/Auhunwardsen/KaiYou-AI/pull/28) tracks `work-git-automation`.
+Check its live state before publishing more work. The next independent change is the two-handle
+HexStore read issue in [T-11](../docs/ROADMAP.md).
+
 ## One pull request per batch
 
 Use `KaiYou-stability-work` for current changes. `KaiYou-AI` holds the stable version on
@@ -16,6 +23,8 @@ GitHub's **Compare & pull request** banner is optional. Repeated pushes update a
 6. After merge, run `git pull --ff-only` in the clean main checkout. Start new work from updated main
    or the applicable version branch. A closed PR never receives more commits.
 
+Publishing fetches missing main history, skips identical file trees, then checks the returned draft URL and commit.
+If verification fails after a push, check the linked PR before trying again.
 The helper stops if a PR is already ready for review because pushing could trigger auto-merge.
 The helper never merges, force-pushes, deletes branches or changes branch protection.
 At b2b1034, main contained the previous stability batch through PR #26 and all of origin/development.
