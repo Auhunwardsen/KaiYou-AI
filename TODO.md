@@ -8,6 +8,10 @@ Last checked against the code: 2026-12-19.
 
 ## Integration checkpoint
 
+- [x] Answer exact saved preference questions from the current profile and show provenance in /sources.
+- [x] Limit agent summaries to bounded, completed dependencies from the same plan.
+- [ ] Verify recipe freshness and access-controlled agent memory before adding more context automatically.
+
 - [x] Show each checkout against its own upstream in the live handoff.
 - [x] Automate pushing committed work and reusing one GitHub draft PR per batch.
 - [x] Check draft identity and commit after publishing, and skip identical main trees.

@@ -8,12 +8,29 @@ TEACH = re.compile(r"(?:please\s+)?teach(?:\s+kaiyou)?\s*:\s*(\S.*)", re.I | re.
 REMEMBER_SETTING = re.compile(r"(?:please\s+)?remember\s+(?:that\s+)?my\s+(.{1,80}?)\s+is\s+(.+)", re.I)
 REMEMBER_FACT = re.compile(r"(?:please\s+)?remember\s+that\s+(\S.*)", re.I)
 
+RECALL = re.compile(r"what(?:[ \t]+is|['’]s)[ \t]+my[ \t]+([^?\r\n]{1,80})\?", re.I)
+RECALL_PREFIX = "**Saved preference**\n\n"
+
 
 def key(name):
     label = " ".join(unicodedata.normalize("NFKC", name).split())
     if not label or len(label) > 80 or "=" in label or any(unicodedata.category(c).startswith("C") for c in label):
         raise ValueError("Give the preference a name of 1 to 80 characters without an equals sign.")
     return label.casefold(), label
+
+
+def recall_key(question):
+    match = RECALL.fullmatch(unicodedata.normalize("NFKC", question).strip())
+    if match:
+        try:
+            return key(match.group(1))[0]
+        except ValueError:
+            pass
+    return None
+
+
+def is_recall_reply(question, answer):
+    return answer.startswith(RECALL_PREFIX) and recall_key(question) is not None
 
 
 def chat_command(message):
@@ -29,19 +46,23 @@ def chat_command(message):
 
 
 def conversation_messages(messages):
-    """Keep preference edits in the transcript without replaying their obsolete values."""
+    """Keep preference edits and recall values from being replayed in model context."""
     skip_reply = False
+    question = ""
     for message in messages:
         if message["role"] == "user":
-            text = message["content"].strip()
-            routed = chat_command(text) or text
+            question = message["content"].strip()
+            routed = chat_command(question) or question
             words = routed.casefold().split(maxsplit=2)
             skip_reply = bool(words and (words[0] in ("/teach", "/preferences") or words[:2] == ["/forget", "preference"]))
             if skip_reply:
                 continue
-        elif message["role"] == "assistant" and skip_reply:
+        elif message["role"] == "assistant":
+            skip = skip_reply or is_recall_reply(question, message["content"])
             skip_reply = False
-            continue
+            question = ""
+            if skip:
+                continue
         yield message
 
 

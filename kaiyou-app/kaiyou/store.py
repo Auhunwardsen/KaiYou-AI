@@ -542,6 +542,11 @@ class Store:
                      "ON CONFLICT(key) DO UPDATE SET label=excluded.label, value=excluded.value, updated=excluded.updated",
                      (key, label, value, time.time()))
 
+    def preference(self, key):
+        """Read a single saved preference by its normalized key."""
+        rows = self.query("SELECT label,value FROM preferences WHERE key=?", (key,))
+        return rows[0] if rows else None
+
     def preferences(self):
         return self.query("SELECT key,label,value FROM preferences ORDER BY updated DESC,key")
 
