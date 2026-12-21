@@ -6,6 +6,7 @@ import pytest
 pytest.importorskip("tkinter")
 
 from kaiyou import dashboard
+from kaiyou.studio_panel import StudioPanel
 
 
 def test_worker_report_sources_are_independent(monkeypatch):
@@ -94,18 +95,20 @@ def test_studio_refresh_uses_one_worker_and_retries_after_error(monkeypatch):
     monkeypatch.setattr(recipes, "all_recipes", lambda store: [])
 
     board = dashboard.LearningDashboard.__new__(dashboard.LearningDashboard)
-    board._closed = board._studio_refreshing = False
-    board.q = Queue()
+    panel = StudioPanel.__new__(StudioPanel)
+    panel._closed = panel._refreshing = False
+    board.studio_page = panel
+    board.q = panel.q = Queue()
     board.refresh_ms = 0
     board.win = SimpleNamespace(winfo_exists=lambda: True, after=lambda *args: None)
     messages, rendered = [], []
-    board.studio_tools_message = SimpleNamespace(configure=lambda *, text: messages.append(text))
-    board._fill_studio = lambda *snapshot: rendered.append(snapshot)
+    panel.studio_tools_message = SimpleNamespace(configure=lambda *, text: messages.append(text))
+    panel._fill_studio = lambda *snapshot: rendered.append(snapshot)
 
-    board.refresh_studio()
+    panel.refresh()
     try:
         assert started.wait(5)
-        board.refresh_studio()
+        panel.refresh()
         assert calls == [(False, calls[0][1])]
         assert calls[0][1] != main_thread
     finally:
@@ -114,12 +117,66 @@ def test_studio_refresh_uses_one_worker_and_retries_after_error(monkeypatch):
     board.q.put(board.q.get(timeout=5))
     board._poll()
     assert messages[-1] == "Studio could not be read (OSError)."
-    assert not board._studio_refreshing
+    assert not panel._refreshing
     assert not rendered
 
-    board.refresh_studio()
+    panel.refresh()
     board.q.put(board.q.get(timeout=5))
     board._poll()
     assert rendered == [([], [], [], [], 0)]
     assert len(calls) == 2
-    assert not board._studio_refreshing
+    assert not panel._refreshing
+
+
+@pytest.mark.skipif(os.name != "nt" and not os.environ.get("DISPLAY"), reason="GUI display required")
+def test_studio_pane_resizes_and_refresh_stays_visible(tmp_path, monkeypatch):
+    import tkinter as tk
+    from fake_service import FakeService
+    from test_gui import _pump
+
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    reads = []
+
+    def read_studio():
+        reads.append(True)
+        return [], [], [], [], 0
+
+    monkeypatch.setattr(StudioPanel, "_read_studio", staticmethod(read_studio))
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"Tk window unavailable: {exc}")
+    root.withdraw()
+    board = dashboard.LearningDashboard(root, FakeService())
+    try:
+        board.win.geometry("450x650")
+        board.win.minsize(350, 450)
+        panel = board.studio_page
+        board.tabs.select(panel)
+        app = SimpleNamespace(root=root)
+        assert _pump(app, lambda: reads and not panel._refreshing)
+        assert panel.refresh_button.winfo_viewable()
+        assert int(panel.details_button.cget("takefocus")) == 1
+        assert str(panel.details) in map(str, panel.panes.panes())
+
+        initial_x = panel.panes.sash_coord(0)[0]
+        panel.panes.sash_place(0, initial_x - 50, 0)
+        root.update_idletasks()
+        assert panel.panes.sash_coord(0)[0] < initial_x
+        resized_width = panel.details.winfo_width()
+
+        panel.details_button.invoke()
+        root.update_idletasks()
+        assert not panel.details.winfo_ismapped()
+        assert panel.details_button.cget("text") == "Show plans and recipes"
+
+        panel.refresh_button.invoke()
+        assert _pump(app, lambda: len(reads) == 2 and not panel._refreshing)
+        panel.details_button.invoke()
+        root.update_idletasks()
+        assert panel.details.winfo_ismapped()
+        assert panel.details.winfo_width() == resized_width
+        assert panel.details_button.cget("text") == "Hide plans and recipes"
+    finally:
+        board.close()
+        root.destroy()
