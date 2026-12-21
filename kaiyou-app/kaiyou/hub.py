@@ -54,8 +54,12 @@ class Hub:
         self.rail = tk.Frame(self.win, bg=self.colors["PANEL2"], width=self.px(205))
         self.rail.pack(side="left", fill="y", before=outer)
         self.rail.pack_propagate(False)
-        self.brand = tk.Label(self.rail, text="KaiYou", bg=self.colors["PANEL2"], fg=self.colors["TEXT"], anchor="w", font=(self.font_family, 17, "bold"))
-        self.brand.pack(fill="x", padx=19, pady=(20, 24))
+        tk.Frame(self.rail, bg=self.colors["BORDER"], width=1).pack(side="right", fill="y")
+        self.brand = tk.Label(self.rail, text="KaiYou", bg=self.colors["PANEL2"], fg=self.colors["TEXT"],
+                              anchor="w", font=(self.font_family, 19, "bold"))
+        self.brand.pack(fill="x", padx=self.px(16), pady=(self.px(16), self.px(10)))
+        self.brand_rule = tk.Frame(self.rail, bg=self.colors["BORDER"], height=1)
+        self.brand_rule.pack(fill="x", padx=self.px(12))
         self.groups = []
         for title, items in (("WORKSPACE", [("center","Command Center","CC"),("project","Project progress","PR"),("chat","Workspace","AI")]),
                              ("CREATE", [("fl","FL Companion","FL"),("editor","Quick Editor","ED"),("skins","Skin Studio","3D")]),
@@ -69,7 +73,7 @@ class Hub:
                 btn = tk.Button(self.rail, text=label, anchor="w", bg=self.colors["PANEL2"], fg=self.colors["MUTED"], command=lambda k=key: self.navigate(k),
                                 font=(self.font_family, 10, "bold"), bd=0, relief="flat", cursor="hand2",
                                 activebackground=self.colors["HOVER"], activeforeground=self.colors["TEXT"], padx=11, pady=8)
-                btn.pack(fill="x", padx=8, pady=1)
+                btn.pack(fill="x", padx=self.px(8), pady=1)
                 self.buttons[key] = (btn, label, short)
         self.tip = None
         self.symbols = {}
@@ -145,17 +149,23 @@ class Hub:
         mode = self.prefs["Navigation"]
         width = self.win.winfo_width()
         compact = mode == "Compact" or width < self.px(935) or (mode == "Auto" and width < self.px(1170))
-        if compact == self.last_compact:
+        dense = self.win.winfo_height() < self.px(740)
+        if compact == self.last_compact and dense == self._dense_rail:
             return
         self.hide_hint()
         self.last_compact = compact
+        self._dense_rail = dense
         abbreviations = self.prefs["Compact labels"] == "Icons and abbreviations"
         self.rail.configure(width=self.px((83 if abbreviations else 71) if compact else
                                          (239 if self.font_size == 12 else 205)))
-        self.brand.configure(text="K" if compact else "KaiYou")
+        self.brand.configure(text="K" if compact else "KaiYou", anchor="center" if compact else "w")
+        self.brand.pack_configure(pady=(self.px(9 if dense else 16), self.px(7 if dense else 10)))
         for label, title in self.groups:
-            label.configure(text="" if compact else title, fg=self.ink if self.high_contrast else self.colors["MUTED"])
+            label.configure(text="" if compact else title, fg=self.ink if self.high_contrast else self.colors["MUTED"],
+                            font=(self.font_family, 2 if compact else 8, "bold"))
+            label.pack_configure(padx=self.px(16), pady=(self.px(4 if dense else 7), 2))
         for btn, label, short in self.buttons.values():
+            btn.configure(pady=self.px(3 if dense else 6))
             if compact and btn.cget("image") and not abbreviations:
                 btn.configure(text=label, compound="none", anchor="center")
             elif compact:
@@ -171,9 +181,11 @@ class Hub:
             if (key, fg) not in self.symbols:
                 self.symbols[key, fg] = symbol(self.win, key, fg, size=self.px(21))
             icon = self.symbols[key, fg]
-            btn.configure(fg=fg, bg=self.selected_bg if selected else c["PANEL2"], image=icon or "",
+            background = self.selected_bg if selected else c["PANEL2"]
+            btn.configure(fg=fg, bg=background, image=icon or "", highlightbackground=background,
+                          activeforeground=self.color if selected else c["TEXT"],
                           highlightcolor=c["TEXT"] if self.high_contrast else self.color,
-                          font=(self.font_family, self.font_size, "bold"))
+                          font=(self.font_family, self.font_size, "bold" if selected else "normal"))
 
     def apply(self):
         b, p = self.board, self.prefs
