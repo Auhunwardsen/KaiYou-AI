@@ -1,31 +1,29 @@
-# Next session: start here
+# Working on KaiYou
 
-Read this first. It is the short hand-off for whoever (person or AI) picks up KaiYou next.
+## One pull request per batch
 
-## Where things are
+Use `KaiYou-stability-work` for current changes. `KaiYou-AI` holds the stable version on
+`main`. A worktree gives a branch its own folder. Both folders share one Git history.
+GitHub's **Compare & pull request** banner is optional. Repeated pushes update an open PR.
 
-One folder, one checkout: `KaiYou-AI/`. It is on `development`. Branches are just branches.
+1. Check `git status -sb` and `git worktree list`. Commit the tested changes on the work branch.
+2. Run `python dev/work_pr.py` for a preview, or choose **KaiYou Git - Preview** in VS Code.
+3. Run `python dev/work_pr.py --publish` or choose **KaiYou Git - Publish draft** once.
+   This pushes committed work and opens or finds the draft targeting main. GitHub CLI needs a signed-in account.
+4. Keep pushing checkpoints to the same branch. Use the existing draft for the entire batch.
+5. After owner approval and release checks, mark the PR ready. GitHub auto-merge can wait for
+   required checks. If main moved, update the branch and rerun checks before merging.
+6. After merge, run `git pull --ff-only` in the clean main checkout. Start new work from updated main
+   or the applicable version branch. A closed PR never receives more commits.
 
-```
-git switch development      # the active 1.6 line
-git switch main             # what users get
-```
+The helper stops if a PR is already ready for review because pushing could trigger auto-merge.
+The helper never merges, force-pushes, deletes branches or changes branch protection.
+At b2b1034, main contained the previous stability batch through PR #26 and all of origin/development.
+Check current history with `git fetch origin` and `git branch -r --no-merged origin/main`.
+An unmerged commit can still have an equivalent patch on main. Inspect the diff before retiring a branch.
+Track current progress in [the ledger](task_ledger.json) and [TODO](../TODO.md).
 
-There are no extra worktrees any more. `KaiYou-next/` and `work/` were removed; their branches are
-still in `git branch` and on GitHub, so nothing was lost. If you want a second folder, do not make one:
-switch branches in `KaiYou-AI/`.
-
-## Branches
-
-- `main` — what users get. `/update` reads it. Currently `af4f12e`.
-- `development` — the active 1.6 line. **Ahead of `main`** (31 commits at this writing). This is where new work lands.
-- `work-links` — merged into `development` (T-10, checkpoint 11); the branch is kept as a record only.
-- `work-*` — one piece each, mostly WIP snapshots. See T-11.
-- `work-ledger` — ledger and structure edits; its content is already in `development`.
-
-To see them: `git branch` (local) and `git branch -r` (on GitHub). Nothing is hidden in other folders.
-
-## What is done (ledger checkpoint 11, 16 tasks)
+## Historical notes from checkpoint 11
 
 - T-01 … T-08 done: baseline, module map, ledger, agent supervisor, delegation, capability registry,
   shared contracts, jobs panel.
@@ -63,11 +61,6 @@ standard library first, say what was tested, no secrets in the repo, Skin Studio
 Save first: `git fetch`, `git pull --ff-only`, commit and push after every finished step, never
 force-push, never discard uncommitted work.
 
-## First command tomorrow
+## Local status
 
-```
-cd D:/Austin/Projects/KaiYou/KaiYou-AI
-git fetch && git pull --ff-only
-git log --oneline -5
-python dev/handoff.py     # on the owner's PC; writes dev/LIVE_HANDOFF.md
-```
+Run `python dev/handoff.py` for a private status report. Keep LIVE_HANDOFF.md local.

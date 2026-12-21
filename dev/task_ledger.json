@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 31,
+ "checkpoint": 32,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -91,7 +91,7 @@
    "status": "queued",
    "owner": null,
    "objective": "Review the saved work-* branches in docs/ROADMAP.md, keep what is better, delete the rest.",
-   "evidence": "After T-10: delete work-links, work-media, work-readers, work-ui-layout, work-single-model-clarity, restructure and work-menu. Keep work-fl, work-hub, work-system, work-tools as unreviewed snapshots. See dev/NEXT_SESSION.md."
+   "evidence": "At b2b1034, work-menu, work-links, work-media, work-readers and restructure were ancestors of main. Review unmerged patches per docs/ROADMAP.md before any retirement."
   },
   {
    "task_id": "T-12",
@@ -317,6 +317,14 @@
    "owner": null,
    "objective": "Separate generation child priority from desktop workers.",
    "evidence": "tests/test_genworker.py priority tests simulate Windows, Linux, macOS and denied changes."
+  },
+  {
+   "task_id": "T-39",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Automate one draft pull request per working branch.",
+   "evidence": "dev/test_work_pr.py covers simulated Git and GitHub operations. See dev/NEXT_SESSION.md."
   }
  ],
  "roadmap": [

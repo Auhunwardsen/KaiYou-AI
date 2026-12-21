@@ -3,7 +3,7 @@
 ## Workspace and release copies
 
 `KaiYou-AI` is the main checkout. `KaiYou-stability-work` is a linked Git worktree for
-`work-stability-audit`. These folders share Git history and keep separate working files.
+the current work branch. These folders share Git history and keep separate working files.
 PR #26 merged through 5d013b3 into main at b2b1034. The next two UI commits start the next batch.
 `origin/main` records the last fetched GitHub main. `development` is the older integration line
 and was already contained in main at this checkpoint. Keep related changes on one work branch.
@@ -67,30 +67,16 @@ Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-ca
 `../archive/logs/classic/` (old local test logs) and the user's
 data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or `~/KaiYou`.
 
-## Branches
+## Branches and working copies
 
-| Branch | Meaning |
+| Where | Purpose |
 | --- | --- |
-| `main` | What users get. `/update` reads it |
-| `development` | Finished work that passed the tests. The active 1.6 line; can be ahead of `main` |
-| `work-*` | One piece of unfinished work each. See ROADMAP.md for what is in them |
+| `KaiYou-AI` on `main` | Stable checkout used by the updater |
+| `KaiYou-stability-work` | Check `git status -sb` for the active branch. Git tools moved to `work-git-automation` after PR #27 |
+| `origin/...` | Last fetched state of a GitHub branch |
+| `development` and older work branches | Version and task history. Review T-11 before retiring anything |
 
-`work-links` is merged (T-10, checkpoint 11): explorer, media_text and readers are in `development` now.
-The rest of the `work-*` branches are WIP snapshots; `work-fl`, `work-hub`, `work-system`, `work-tools`
-and `work-ui-layout` still hold code no other branch has (T-11 decides what to keep).
-
-## Working copies
-
-One folder, one checkout: `KaiYou-AI/`. Branches are just branches; switch them in place.
-
-```
-git switch development
-git switch main
-git switch work-links
-```
-
-There are no extra worktrees. `KaiYou-next/` and `work/` were removed; their branches are still in
-`git branch` and on GitHub.
+See [the Git workflow](../dev/NEXT_SESSION.md) for publishing a batch and checking other worktrees.
 
 ## Adding a feature
 

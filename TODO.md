@@ -8,6 +8,10 @@ Last checked against the code: 2026-12-19.
 
 ## Integration checkpoint
 
+- [x] Show each checkout against its own upstream in the live handoff.
+- [x] Automate pushing committed work and reusing one GitHub draft PR per batch.
+- [ ] Review unmerged branch patches and dirty worktrees before any cleanup (T-11).
+
 - [x] Separate chat queue scheduling from widget construction and test bounded turns.
 - [x] Extract transcript formatting and keep wide table headings visible before the first row.
 - [ ] Measure input and redraw latency during long replies at 125% and 150% scaling.

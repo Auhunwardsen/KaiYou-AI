@@ -4,6 +4,11 @@ KaiYou reads this guide (it is indexed with the other guides) so it can answer q
 correctly. Keep it short and current: when a feature, rule or concept changes, change this file in the same
 commit. Say clearly what is built and tested, what is built but untested, and what is only planned.
 
+## Developer workflow
+
+The developer tool `dev/work_pr.py` previews a work branch and can publish a draft PR on request.
+A draft does not change the installed version.
+
 ## Worker priorities
 
 I lower priority in the generation child where supported. Desktop workers use Windows thread

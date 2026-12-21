@@ -98,7 +98,8 @@ jobs:
           tests/test_ui_window.py::test_poll_yields_when_time_budget_expires
           tests/test_ui_window.py::test_poll_preserves_streaming_render_cadence
           tests/test_skins.py::test_export_retry_after_startup_and_render_failure
-          ../dev/test_module_map.py tests/test_capabilities.py::test_window_routes_bypass_streaming_queue
+          ../dev/test_local_monitor.py::test_handoff_tracks_branch_upstream
+          ../dev/test_work_pr.py ../dev/test_module_map.py tests/test_capabilities.py::test_window_routes_bypass_streaming_queue
           ../project-board/test_verify.py
           tests/test_fl_companion.py::test_console_reclaims_old_links_and_yields_between_batches
           tests/test_genworker.py::test_worker_lowers_priority_before_accepting_work

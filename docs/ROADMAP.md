@@ -46,11 +46,12 @@ and the decisions listed in [IDEAS.md](IDEAS.md).
 
 ## Saved branches to review
 
-Unfinished, untested and older than `development`, from before the rename to KaiYou.
+At b2b1034 the old menu branch was merged. Review the remaining patches against current main.
+Check work-fix-agents, work-fix-ui, work-integration-audit, work-ledger, work-single-model-clarity,
+work-ui-layout and work/layout-cleanup as well as the branches below. Preserve unique work.
 
 | Branch | Contains |
 | --- | --- |
-| `work-menu` | A menu bar module built from the registry, with tests |
 | `work-system` | File drop and desktop modules, smaller `gui.py` |
 | `work-hub` | Dashboard changes |
 | `work-tools` | Editor changes |

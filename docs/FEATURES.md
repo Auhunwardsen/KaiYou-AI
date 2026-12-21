@@ -9,6 +9,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Feature | Status | What is left |
 | --- | --- | --- |
 | Wide table headings remain visible while rows arrive | Built (simulated) | Check wrapping with real fonts and display scaling |
+| Developer Git preview and draft publishing | Built (simulated) | Verify GitHub draft creation on an authorized publish |
 | Separate thread and generation child priorities | Built (simulated) | Profile under concurrent desktop load |
 | Chat yields between batches of worker messages | Built (simulated) | Measure real input and redraw latency during long replies |
 | One app for everything, with icons that open each tool | Built | |
