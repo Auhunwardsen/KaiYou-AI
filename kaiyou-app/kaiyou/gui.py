@@ -956,8 +956,7 @@ class KaiYouWindow(ActivityPanelMixin):
         if not self.sidebar_on:
             self.sidebar.grid_remove()
         self._input_binds()
-        # Child Configure events can fire before the composer exists; apply the responsive
-        # state once the window's full widget tree has been built as well.
+        # Initial parent Configure events may fire before the composer and title have settled.
         self.root.after_idle(lambda: self._layout_composer(None))
         self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
         r.bind("<Configure>", self._on_root_resize, add="+")
@@ -1216,8 +1215,6 @@ class KaiYouWindow(ActivityPanelMixin):
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
             self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
-        # Keep the visual state correct even if an earlier Configure event fired before
-        # widgets existed (or if a button was recreated after the last width change).
         for button in (*self.header_actions, self.attach_button):
             button.configure(compound="none" if compact and button.cget("image") else "left")
         self.send_btn.configure(compound="none" if compact else "left")
