@@ -146,6 +146,36 @@ def test_runs_in_dependency_order_sequentially(make):
     assert sup.snapshot("a").result.summary == "done a"
 
 
+def test_dependency_results_require_completed_same_plan_records(make):
+    sup = make()
+    sup.store.add_plan("owned", "Review", 1)
+    sup.store.add_plan("other", "Unrelated review", 1)
+    review = task("review", ["good", "foreign", "running", "blocked", "wrong-outcome",
+                             "no-result", "malformed", "missing"])
+
+    cases = [
+        ("good", "owned", TaskStatus.COMPLETED, TaskOutcome.COMPLETED),
+        ("foreign", "other", TaskStatus.COMPLETED, TaskOutcome.COMPLETED),
+        ("running", "owned", TaskStatus.RUNNING, TaskOutcome.COMPLETED),
+        ("blocked", "owned", TaskStatus.BLOCKED, TaskOutcome.BLOCKED),
+        ("wrong-outcome", "owned", TaskStatus.COMPLETED, TaskOutcome.BLOCKED),
+        ("no-result", "owned", TaskStatus.COMPLETED, None),
+        ("malformed", "owned", TaskStatus.COMPLETED, None),
+        ("undeclared", "owned", TaskStatus.COMPLETED, TaskOutcome.COMPLETED),
+    ]
+    for task_id, plan_id, status, outcome in cases:
+        sup.store.add_task(plan_id, task(task_id))
+        result = AgentResult(task_id, outcome, "Review result") if outcome is not None else None
+        sup.store.set_status(task_id, status, result)
+    sup.store.tasks["malformed"]["result"] = {"summary": "Missing outcome and task ID"}
+
+    assert sup._dependency_results(review) == {}
+    sup.store.add_task("owned", review)
+    assert sup._dependency_results(review) == {
+        "good": AgentResult("good", TaskOutcome.COMPLETED, "Review result"),
+    }
+
+
 def test_parallelism_is_bounded_by_plan_and_supervisor(make):
     gate = threading.Event()
 

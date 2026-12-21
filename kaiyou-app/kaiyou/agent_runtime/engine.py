@@ -350,10 +350,20 @@ class AgentSupervisor:
 
     def _dependency_results(self, task):
         out = {}
+        owner = self.store.record(task.task_id)
+        if not owner or not owner.get("plan_id"):
+            return out
         for dep in task.dependencies:
             rec = self.store.record(dep)
-            if rec and rec["status"] == TaskStatus.COMPLETED.value:
-                out[dep] = result_from_dict(rec["result"])
+            if (not rec or rec.get("plan_id") != owner["plan_id"]
+                    or rec.get("status") != TaskStatus.COMPLETED.value):
+                continue
+            try:
+                result = result_from_dict(rec.get("result"))
+            except (KeyError, ValueError, TypeError, AttributeError):
+                continue
+            if result and result.task_id == dep and result.outcome is TaskOutcome.COMPLETED:
+                out[dep] = result
         return out
 
 
