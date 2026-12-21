@@ -11,6 +11,7 @@ import pytest
 
 from kaiyou import gui as gui_mod
 from kaiyou import hub_desktop as desk
+from kaiyou import live_center, owned
 
 
 class FakeStore:
@@ -22,11 +23,6 @@ class FakeStore:
 
     def kv_set(self, key, value):
         self.values[key] = value
-
-
-class FakeSettings(dict):
-    def set(self, key, value):
-        self[key] = value
 
 
 class FakeVar:
@@ -67,7 +63,7 @@ def make_windows(store_values=None):
     root.after.return_value = "job-1"
     root.wm_frame.return_value = "0x1234"
     root.state.return_value = "normal"
-    hub = SimpleNamespace(win=root, svc=SimpleNamespace(store=store, cfg=FakeSettings()), board=MagicMock(), apps={},
+    hub = SimpleNamespace(win=root, svc=SimpleNamespace(store=store), board=MagicMock(), apps={},
                           navigate=Mock(), menu_error=None)
     menu = Mock()
     windows = desk.Windows(hub, menu)
@@ -85,15 +81,55 @@ def test_tray_is_off_by_default(window_hooks, tray_class):
     assert options["variable"].get() is False
 
 
-def test_learning_after_closing_is_off_until_chosen(window_hooks, tray_class):
+def test_desktop_menu_has_no_post_close_learning_toggle(window_hooks, tray_class):
     env = make_windows()
-    option = env.menu.add_checkbutton.call_args_list[1].kwargs
-    assert option["label"] == "Keep learning after closing (stays in the tray)"
-    assert option["variable"].get() is False and "learn_after_close" not in env.hub.svc.cfg
-    option["variable"].set(True)
-    option["command"]()
-    assert env.hub.svc.cfg["learn_after_close"] is True
-    tray_class.assert_not_called()  # the learner shows its own icon, only after the Hub closed
+    env.menu.add_checkbutton.assert_called_once()
+    assert env.menu.add_checkbutton.call_args.kwargs["label"] == "Tray icon and minimized reply alerts"
+
+
+def test_live_center_learns_only_during_app_lifetime(monkeypatch, tmp_path):
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    monkeypatch.setenv("KAIYOU_FL_HOME", str(tmp_path / "FL Companion"))
+    root = MagicMock()
+    board = MagicMock()
+    service = SimpleNamespace(
+        store=FakeStore(), brain=Mock(), cfg={"learn_after_close": True}, shutdown=Mock()
+    )
+    legacy_cleanup, post_close_launch = Mock(), Mock()
+    idle_steps = Mock(return_value=[])
+    model_adopt, model_start = Mock(), Mock()
+    jobs, hub, placement = Mock(), Mock(), Mock()
+
+    monkeypatch.setattr(live_center, "KaiYouService", Mock(return_value=service))
+    monkeypatch.setattr(live_center, "GuideWorkers", Mock(return_value=jobs))
+    monkeypatch.setattr(live_center, "Hub", Mock(return_value=hub))
+    monkeypatch.setattr(live_center, "_HubPlacement", Mock(return_value=placement))
+    monkeypatch.setattr(live_center, "tk", SimpleNamespace(Tk=Mock(return_value=root)))
+    monkeypatch.setattr(live_center, "ttk", SimpleNamespace(Style=Mock()))
+    monkeypatch.setattr(live_center.LearningDashboard, "show", Mock(return_value=board))
+    monkeypatch.setattr(live_center.winplace, "dpi_aware", Mock())
+    monkeypatch.setattr(live_center.learner, "ask_to_leave", legacy_cleanup)
+    monkeypatch.setattr(live_center.learner, "idle_steps", idle_steps)
+    monkeypatch.setattr(live_center.learner, "launch", post_close_launch)
+    monkeypatch.setattr(owned, "adopt_ollama", model_adopt)
+    monkeypatch.setattr(owned, "start_ollama", model_start)
+    root.mainloop.side_effect = lambda: board.win.protocol.call_args.args[1]()
+
+    live_center.main()
+
+    legacy_cleanup.assert_called_once_with()
+    idle_steps.assert_called_once_with(service)
+    service.brain.start.assert_called_once_with()
+    jobs.thread.start.assert_called_once_with()
+    placement.save.assert_called_once_with()
+    hub.close.assert_called_once_with()
+    board.close.assert_called_once_with()
+    root.destroy.assert_called_once_with()
+    jobs.close.assert_called_once_with()
+    service.shutdown.assert_called_once_with()
+    post_close_launch.assert_not_called()
+    model_adopt.assert_not_called()
+    model_start.assert_not_called()
 
 
 def test_turning_the_tray_on_adds_one_icon_and_remembers_it(window_hooks, tray_class):
