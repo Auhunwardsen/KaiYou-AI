@@ -67,7 +67,7 @@ class FakeStore:
 
 COLORS = {"BG": "#101010", "PANEL2": "#181818", "TEXT": "#ffffff", "SOFT": "#cccccc", "MUTED": "#888888",
           "HOVER": "#303030", "ACCENT": "#3366ff", "ACCENT_HI": "#5f8cff", "ACCENT_BG": "#202a40",
-          "ON_ACCENT": "#ffffff", "BAD": "#ff5555", "MODE": "dark"}
+          "ON_ACCENT": "#ffffff", "BAD": "#ff5555", "MODE": "dark", "BORDER": "#303030"}
 
 
 def make_chat(text=""):
@@ -238,6 +238,7 @@ def rail(monkeypatch):
     board.logo.find_all.return_value = []
     win = MagicMock()
     win.winfo_width.return_value = 1400
+    win.winfo_height.return_value = 850
     store = FakeStore()
     board.svc = SimpleNamespace(store=store)
     board.win = win
@@ -276,3 +277,70 @@ def test_rail_icon_opens_the_matching_surface(rail, key, check):
     rail.hub.buttons[key][0].command()
     assert rail.hub.current == key
     check(rail)
+
+
+def test_main_shell_layout_at_narrow_and_wide_sizes(monkeypatch, tmp_path):
+    from tk_test import tk_available
+
+    if not tk_available():
+        pytest.skip("native Tk display is unavailable")
+    import tkinter as tk
+    from types import SimpleNamespace
+
+    from fake_service import FakeService
+    from kaiyou import create, dashboard, gui, hub_desktop
+    from kaiyou.hub import Hub
+
+    monkeypatch.setenv("KAIYOU_HOME", str(tmp_path))
+    monkeypatch.setattr(create, "startup_check", lambda: None)
+    monkeypatch.setattr(gui, "IS_WIN", False)
+    monkeypatch.setattr(dashboard.LearningDashboard, "refresh", lambda *args, **kwargs: None)
+    monkeypatch.setattr(hub_desktop, "install", lambda *args: None)
+    root = tk.Tk()
+    root.withdraw()
+    service = FakeService()
+    service.store = SimpleNamespace(kv_get=lambda key, default: default)
+    chat = None
+    board = None
+    try:
+        board = dashboard.LearningDashboard(root, service)
+        board.nav.pack_forget()
+        hub = Hub(board, board.outer)
+        for width, height, compact in ((1300, 820, False), (820, 650, True)):
+            board.win.geometry(f"{board.px(width)}x{board.px(height)}")
+            root.update()
+            assert hub.last_compact is compact
+            assert hub.brand.cget("text") == ("K" if compact else "KaiYou")
+            for button, _, _ in hub.buttons.values():
+                assert button.winfo_ismapped()
+                assert button.winfo_y() + button.winfo_height() <= hub.rail.winfo_height()
+
+        hub.navigate("settings")
+        assert hub.buttons["settings"][0].cget("bg") == hub.selected_bg
+        assert hub.buttons["center"][0].cget("bg") == hub.colors["PANEL2"]
+
+        root.deiconify()
+        chat = gui.KaiYouWindow(service, root)
+        chat.fill_input("Sample draft")
+        quick_columns = []
+        for width, height, compact in ((1150, 780, False), (420, 480, True), (1150, 780, False)):
+            root.geometry(f"{width}x{height}")
+            root.update()
+            assert chat._compact_controls is compact
+            assert chat._input_text() == "Sample draft"
+            for button in (*chat.header_actions, chat.details_button, chat.attach_button,
+                           chat.send_btn, *chat.quick_buttons):
+                assert button.winfo_ismapped()
+                assert button.winfo_x() + button.winfo_width() <= button.master.winfo_width()
+            assert chat.inp.winfo_width() > chat.input_wrap.winfo_width() * .95
+            assert chat.inp.winfo_y() < chat.send_btn.winfo_y()
+            quick_columns.append(chat.quick_columns)
+        assert quick_columns[0] == quick_columns[2] > quick_columns[1]
+        assert not chat.errors
+    finally:
+        if board is not None:
+            board.close()
+        if chat is not None:
+            chat.close()
+        else:
+            root.destroy()

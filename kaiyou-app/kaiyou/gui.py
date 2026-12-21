@@ -21,6 +21,7 @@ Windows-only extras (each guarded and optional; failure just turns them off):
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import deque
 import os
 import queue
@@ -848,24 +849,30 @@ class KaiYouWindow(ActivityPanelMixin):
         head = tk.Frame(main, bg=BG)
         head.grid(row=0, column=0, columnspan=2, sticky="ew")
         header_content = tk.Frame(head, bg=BG)
-        header_content.pack(fill="x", padx=SP["lg"], pady=10)
+        header_content.pack(fill="x", padx=SP["lg"], pady=(SP["md"], SP["sm"]))
+        header_content.grid_columnconfigure(1, weight=1)
         self.sidebar_button = FlatButton(header_content, "Sidebar", self.toggle_sidebar, "bare",
                                          font=f["small_b"], padx=8, pady=5, icon="workspace-sidebar")
-        self.sidebar_button.pack(side="left")
-        self.title_lbl = tk.Label(header_content, text="New chat", bg=BG, fg=TEXT, font=f["ui_b"], anchor="w")
-        self.header_actions = [self.sidebar_button]
-        for label, icon, action in (("Settings", "settings", self.open_settings),
-                                    ("Dashboard", "workspace-dashboard", self.open_dashboard),
-                                    ("Editor", "editor", lambda: self.open_editor(None))):
-            button = FlatButton(header_content, label, action, "bare", font=f["small_b"], padx=8, pady=5, icon=icon)
-            button.pack(side="right")
-            self.header_actions.append(button)
+        self.sidebar_button.grid(row=0, column=0)
+        self._chat_title = "New chat"
+        self.title_lbl = tk.Label(header_content, text=self._chat_title, bg=BG, fg=TEXT,
+                                  font=f["h2"], anchor="w", width=1, padx=0)
+        self.title_lbl.grid(row=0, column=1, sticky="ew", padx=(SP["sm"], SP["xs"]))
+        self.title_lbl.bind("<Configure>", lambda e: self._fit_chat_title(e.width))
         self.details_button = FlatButton(header_content, "Details", self.toggle_right_panel, "bare",
                                          font=f["small_b"], padx=8, pady=5)
-        self.details_button.pack(side="right")
+        self.details_button.grid(row=0, column=2)
         self._button_tip(self.details_button, "Details panel", key="i", shift=True)
-        self.title_lbl.pack(side="left", fill="x", expand=True, padx=7)
-        tk.Frame(head, bg=BORDER, height=1).pack(fill="x", padx=16)
+        self.header_actions = [self.sidebar_button]
+        for column, (label, icon, action) in enumerate((
+            ("Editor", "editor", lambda: self.open_editor(None)),
+            ("Dashboard", "workspace-dashboard", self.open_dashboard),
+            ("Settings", "settings", self.open_settings),
+        ), start=3):
+            button = FlatButton(header_content, label, action, "bare", font=f["small_b"], padx=8, pady=5, icon=icon)
+            button.grid(row=0, column=column)
+            self.header_actions.append(button)
+        tk.Frame(head, bg=BORDER, height=1).pack(fill="x", padx=SP["lg"])
 
         self.tr = Transcript(self, main)
         self.tr.t.grid(row=1, column=0, sticky="nsew")
@@ -886,25 +893,25 @@ class KaiYouWindow(ActivityPanelMixin):
         box.grid_columnconfigure(1, weight=1)
         self.attach_button = FlatButton(box, "Attach files", self.analyze_file, "ghost", font=f["small_b"],
                                         padx=6, pady=4, icon="workspace-attach")
-        self.attach_button.grid(row=0, column=0, sticky="s", padx=(8, 0), pady=8)
-        for button, key in zip((*self.header_actions, self.attach_button), ("b", "comma", "d", "e", None)):
+        self.attach_button.grid(row=1, column=0, sticky="w", padx=(SP["sm"], 0), pady=(0, SP["sm"]))
+        for button, key in zip((*self.header_actions, self.attach_button), ("b", "e", "d", "comma", None)):
             self._button_tip(button, button.cget("text").strip(), compact_only=True, key=key)
         self.inp = tk.Text(box, height=1, wrap="word", bg=PANEL, fg=TEXT, insertbackground=ACCENT, relief="flat",
-                           font=f["body"], bd=0, highlightthickness=0, padx=8, pady=12, undo=True, maxundo=50,
-                           selectbackground=ACCENT_BG, selectforeground=TEXT)
-        self.inp.grid(row=0, column=1, sticky="ew")
+                           font=f["body"], bd=0, highlightthickness=0, padx=SP["md"], pady=SP["md"],
+                           undo=True, maxundo=50, selectbackground=ACCENT_BG, selectforeground=TEXT)
+        self.inp.grid(row=0, column=0, columnspan=4, sticky="ew")
         self.input_hint = tk.Label(self.inp, text="Message KaiYou…", bg=PANEL, fg=MUTED, font=f["body"], bd=0)
         self.input_hint.bind("<Button-1>", lambda e: self._focus_input())
         self.inp.bind("<FocusIn>", lambda e: (box.configure(highlightbackground=ACCENT), self._autogrow()), add="+")
         self.inp.bind("<FocusOut>", lambda e: (box.configure(highlightbackground=BORDER), self._autogrow()), add="+")
         commands_button = FlatButton(box, "Commands", self.open_palette_button, "ghost", font=f["small_b"], padx=8,
                                      pady=6)
-        commands_button.grid(row=0, column=2, sticky="s", pady=8)
+        commands_button.grid(row=1, column=2, sticky="e", pady=(0, SP["sm"]))
         self._button_tip(commands_button, "Command palette", key="p", shift=True)
         self.send_btn = FlatButton(box, "Send", self._send_or_stop, "accent", font=f["ui_b"],
                                    padx=12, pady=4, icon="workspace-send")
-        self.send_btn.grid(row=0, column=3, sticky="s", padx=(3, 8), pady=8)
-        self._button_tip(self.send_btn, lambda: "Stop" if self.streaming else "Send (Enter)", compact_only=True)
+        self.send_btn.grid(row=1, column=3, sticky="e", padx=(SP["xs"], SP["sm"]), pady=(0, SP["sm"]))
+        self._button_tip(self.send_btn, lambda: "Stop" if self.streaming else "Send (Enter)")
         self.composer_help = tk.Label(main, text="Enter to send · Shift+Enter for a new line", bg=BG, fg=MUTED,
                                       font=f["small"], anchor="w")
         self.composer_help.grid(row=4, column=0, columnspan=2, sticky="ew", padx=20, pady=(6, SP["sm"]))
@@ -949,6 +956,9 @@ class KaiYouWindow(ActivityPanelMixin):
         if not self.sidebar_on:
             self.sidebar.grid_remove()
         self._input_binds()
+        # Initial parent Configure events may fire before send_btn is constructed.
+        self.root.after_idle(lambda: self._layout_composer(None))
+        self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
         r.bind("<Configure>", self._on_root_resize, add="+")
         self.splitter.lift()
         self._autogrow()
@@ -1164,28 +1174,41 @@ class KaiYouWindow(ActivityPanelMixin):
         if int(self.sidebar.cget("width")) != want:
             self.sidebar.configure(width=want)
 
+    def _set_chat_title(self, title):
+        self._chat_title = title
+        self._fit_chat_title(self.title_lbl.winfo_width())
+
+    def _fit_chat_title(self, width):
+        title = self._chat_title
+        measure = self.fonts["h2"].measure
+        if width > 1 and measure(title) > width:
+            available = width - measure("…")
+            length = bisect_right(range(len(title)), available, key=lambda size: measure(title[:size])) - 1
+            title = title[:max(0, length)].rstrip() + "…"
+        self.title_lbl.configure(text=title)
+
     def _layout_composer(self, event):
-        compact = event.width < 570
+        width = event.width if event is not None else self.main.winfo_width()
+        compact = width < 570 * UI_SCALE
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
-            for button in (*self.header_actions, self.attach_button, self.send_btn):
-                button.configure(compound="none" if compact else "left")
             self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
-        margin = max(16, (event.width - Transcript.MAXW) // 2)
-        for widget in (self.quick, self.input_wrap, self.composer_help):
-            widget.grid_configure(padx=margin)
-        available = event.width - margin * 2
-        columns, used = 0, 0
-        for button in self.quick_buttons:
-            used += button.winfo_reqwidth() + 5
-            if used > available:
-                break
-            columns += 1
-        columns = max(1, columns)
+        for button in (*self.header_actions, self.attach_button):
+            button.configure(compound="none" if compact and button.cget("image") else "left")
+        self.send_btn.configure(compound="none" if compact else "left")
+        self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
+        margin = max(SP["sm"] if compact else SP["lg"], (width - Transcript.MAXW) // 2)
+        if margin != getattr(self, "_composer_margin", None):
+            self._composer_margin = margin
+            for widget in (self.quick, self.input_wrap, self.composer_help):
+                widget.grid_configure(padx=margin)
+        available = width - margin * 2
+        cell = max(button.winfo_reqwidth() for button in self.quick_buttons) + SP["xs"]
+        columns = max(1, min(len(self.quick_buttons), available // cell))
         if columns != self.quick_columns:
             self.quick_columns = columns
             for i, button in enumerate(self.quick_buttons):
-                button.grid(row=i // columns, column=i % columns, sticky="w", padx=(0, 5), pady=2)
+                button.grid(row=i // columns, column=i % columns, sticky="ew", padx=(0, SP["xs"]), pady=2)
 
     def _listbox(self, master):
         wrap = tk.Frame(master, bg=PANEL)
@@ -1551,7 +1574,7 @@ class KaiYouWindow(ActivityPanelMixin):
         if self._input_text():
             self.input_hint.place_forget()
         else:
-            self.input_hint.place(x=13, rely=0.5, anchor="w")
+            self.input_hint.place(x=SP["md"], rely=0.5, anchor="w")
         try:
             lines = self.inp.count("1.0", "end", "displaylines")[0]
         except Exception:
