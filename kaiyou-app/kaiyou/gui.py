@@ -21,6 +21,7 @@ Windows-only extras (each guarded and optional; failure just turns them off):
 """
 from __future__ import annotations
 
+from bisect import bisect_right
 from collections import deque
 import os
 import queue
@@ -853,8 +854,11 @@ class KaiYouWindow(ActivityPanelMixin):
         self.sidebar_button = FlatButton(header_content, "Sidebar", self.toggle_sidebar, "bare",
                                          font=f["small_b"], padx=8, pady=5, icon="workspace-sidebar")
         self.sidebar_button.grid(row=0, column=0)
-        self.title_lbl = tk.Label(header_content, text="New chat", bg=BG, fg=TEXT, font=f["h2"], anchor="w")
+        self._chat_title = "New chat"
+        self.title_lbl = tk.Label(header_content, text=self._chat_title, bg=BG, fg=TEXT,
+                                  font=f["h2"], anchor="w", width=1, padx=0)
         self.title_lbl.grid(row=0, column=1, sticky="ew", padx=(SP["sm"], SP["xs"]))
+        self.title_lbl.bind("<Configure>", lambda e: self._fit_chat_title(e.width))
         self.details_button = FlatButton(header_content, "Details", self.toggle_right_panel, "bare",
                                          font=f["small_b"], padx=8, pady=5)
         self.details_button.grid(row=0, column=2)
@@ -952,6 +956,9 @@ class KaiYouWindow(ActivityPanelMixin):
         if not self.sidebar_on:
             self.sidebar.grid_remove()
         self._input_binds()
+        # Initial parent Configure events may fire before send_btn is constructed.
+        self.root.after_idle(lambda: self._layout_composer(None))
+        self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
         r.bind("<Configure>", self._on_root_resize, add="+")
         self.splitter.lift()
         self._autogrow()
@@ -1167,19 +1174,35 @@ class KaiYouWindow(ActivityPanelMixin):
         if int(self.sidebar.cget("width")) != want:
             self.sidebar.configure(width=want)
 
+    def _set_chat_title(self, title):
+        self._chat_title = title
+        self._fit_chat_title(self.title_lbl.winfo_width())
+
+    def _fit_chat_title(self, width):
+        title = self._chat_title
+        measure = self.fonts["h2"].measure
+        if width > 1 and measure(title) > width:
+            available = width - measure("…")
+            length = bisect_right(range(len(title)), available, key=lambda size: measure(title[:size])) - 1
+            title = title[:max(0, length)].rstrip() + "…"
+        self.title_lbl.configure(text=title)
+
     def _layout_composer(self, event):
-        compact = event.width < 570 * UI_SCALE
+        width = event.width if event is not None else self.main.winfo_width()
+        compact = width < 570 * UI_SCALE
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
-            for button in (*self.header_actions, self.attach_button):
-                button.configure(compound="none" if compact and button.cget("image") else "left")
             self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
-        margin = max(SP["sm"] if compact else SP["lg"], (event.width - Transcript.MAXW) // 2)
+        for button in (*self.header_actions, self.attach_button):
+            button.configure(compound="none" if compact and button.cget("image") else "left")
+        self.send_btn.configure(compound="none" if compact else "left")
+        self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))
+        margin = max(SP["sm"] if compact else SP["lg"], (width - Transcript.MAXW) // 2)
         if margin != getattr(self, "_composer_margin", None):
             self._composer_margin = margin
             for widget in (self.quick, self.input_wrap, self.composer_help):
                 widget.grid_configure(padx=margin)
-        available = event.width - margin * 2
+        available = width - margin * 2
         cell = max(button.winfo_reqwidth() for button in self.quick_buttons) + SP["xs"]
         columns = max(1, min(len(self.quick_buttons), available // cell))
         if columns != self.quick_columns:
