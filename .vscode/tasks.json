@@ -2,6 +2,22 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "KaiYou Git - Preview",
+      "type": "process",
+      "command": "python3",
+      "windows": { "command": "python" },
+      "args": ["dev/work_pr.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "KaiYou Git - Publish draft",
+      "type": "process",
+      "command": "python3",
+      "windows": { "command": "python" },
+      "args": ["dev/work_pr.py", "--publish"],
+      "problemMatcher": []
+    },
+    {
       "label": "Refresh Repo Map (.audit/repo-map.md)",
       "type": "shell",
       "command": "python3 .audit/build_map.py",

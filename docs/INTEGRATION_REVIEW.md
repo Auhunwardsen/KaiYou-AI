@@ -41,6 +41,15 @@ A callback or transcript redraw can still exceed the budget.
 4. In Skin Studio, stage each version before publishing the export set. Inject disk-full and worker termination between file writes in a disposable profile. Require the prior version, journal edits and a successful retry. Keep thumbnail bitmap creation on Tk and measure material generation before moving it off-thread.
 5. Keep the owner's engine modules unchanged. The audit did not exercise live games, audio applications, physical GPU failure, real model downloads or cross-vendor performance.
 
+## Icon cache checks
+
+Both applications keep their own assets and can start independently. Each Tk root owns a
+128-entry least-recently-used image cache. The FL button keeps normal and hover images alive.
+A headless run requested 512 colors of the 16 px chat mask using fake image objects in each
+module. Before the change (d53fdc3), 512 objects remained after the root was dropped. After
+the change, 128 remained during the run and zero remained after dropping the root and collecting.
+These are object counts. Native Tk memory use and visual quality still need live checks.
+
 ## Duplicate code review
 
 At 56961bd the module scan reported six matching function pairs. Four are icon helpers

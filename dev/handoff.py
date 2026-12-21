@@ -46,9 +46,14 @@ def tree_lines(name, tree):
     if not head:
         return [f"- {name}: not found"]
     files = [x[3:].strip('"') for x in git(tree, "status", "--porcelain").splitlines()]
-    ahead = git(tree, "rev-list", "--count", "origin/development..HEAD") or "?"
-    out = [f"- {name}: branch `{git(tree, 'branch', '--show-current')}`, last commit {head}; {ahead} commits not on GitHub's "
-           "`development`"]
+    branch = git(tree, "branch", "--show-current") or "detached HEAD"
+    upstream = git(tree, "rev-parse", "--abbrev-ref", "@{upstream}")
+    comparison = "No upstream configured"
+    if upstream:
+        counts = git(tree, "rev-list", "--left-right", "--count", f"HEAD...{upstream}").split()
+        comparison = (f"{counts[0]} ahead, {counts[1]} behind `{upstream}` at last fetch"
+                      if len(counts) == 2 else f"Comparison unavailable for `{upstream}`")
+    out = [f"- {name} on `{branch}` — {head}. {comparison}"]
     if files:
         out.append(f"  - {len(files)} files not committed: {', '.join(files[:15])}{' ...' if len(files) > 15 else ''}")
     return out
@@ -108,7 +113,11 @@ def render(base=None):
     out = ["# Live handoff", "", f"Updated {time.strftime('%Y-%m-%d %H:%M')} by `dev/handoff.py`. Do not edit by hand. "
            "Read `AGENTS.md` for the rules first.", "", "## Who is doing what", ""] + claude_lines(base)
     out += [f"- Local team: {team}", "", "## State of the code", ""]
-    out += tree_lines("Main working copy", ROOT) + tree_lines("Local team's copy", os.path.join(os.path.dirname(ROOT), "KaiYou-AI-local"))
+    out += tree_lines("Current checkout", ROOT)
+    for folder in ("KaiYou-AI", "KaiYou-stability-work", "KaiYou-AI-local"):
+        sibling = os.path.join(os.path.dirname(ROOT), folder)
+        if os.path.exists(os.path.join(sibling, ".git")) and not os.path.samefile(ROOT, sibling):
+            out += tree_lines(folder, sibling)
     out += ["", "## Next", ""] + next_lines(todo, done)
     notes = ws.read(NOTES, [])
     if notes:

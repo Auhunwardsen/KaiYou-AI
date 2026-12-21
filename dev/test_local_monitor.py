@@ -104,6 +104,16 @@ def test_window(tmp_path, monkeypatch):
     mon.close()
 
 
+def test_handoff_tracks_branch_upstream(monkeypatch):
+    replies = {"log": "abc checkpoint", "status": "", "branch": "work-tools",
+               "rev-parse": "origin/work-tools", "rev-list": "3\t1"}
+    monkeypatch.setattr(handoff, "git", lambda tree, cmd, *args: replies[cmd])
+    line = handoff.tree_lines("Current", "repo")[0]
+    assert "3 ahead, 1 behind `origin/work-tools`" in line
+    replies["rev-parse"] = ""
+    assert "No upstream configured" in handoff.tree_lines("Current", "repo")[0]
+
+
 def test_live_handoff(tmp_path, monkeypatch):
     monkeypatch.setattr(ws, "FOLDER", str(tmp_path / "w"))
     for i in range(12):

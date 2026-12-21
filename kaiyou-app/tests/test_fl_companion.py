@@ -239,3 +239,83 @@ def test_companion_rail_dispatch_is_distinct_from_studio(tmp_path, monkeypatch):
     launch.assert_called_once()
     assert Path(launch.call_args.args[0][-1]) == entry
     assert Path(launch.call_args.kwargs["cwd"]) == tmp_path
+
+
+@pytest.mark.parametrize("standalone", [False, True])
+def test_icon_cache_lifetime_and_recency(standalone, monkeypatch):
+    import gc
+    import weakref
+
+    tk = pytest.importorskip("tkinter")
+    if standalone:
+        icons = load_module("fl_icon_cache", "icons.py")
+    else:
+        from kaiyou import icons
+
+    class Root:
+        def __init__(self):
+            self.tk = object()
+
+        def _root(self):
+            return self
+
+    class Image:
+        def __init__(self, master, width, height):
+            self.tk = master.tk
+            assert width == height == 16
+
+        def put(self, data):
+            assert data.count("#") == 256
+
+    monkeypatch.setattr(tk, "PhotoImage", Image)
+    root = Root()
+    widget = SimpleNamespace(tk=root.tk, _root=root._root)
+
+    def get(number):
+        return icons.icon(widget, "chat", 16, fg=f"#{number:06x}")
+
+    pinned = get(0)
+    assert icons.icon(root, "chat", 16, fg="#000000") is pinned
+    assert icons.icon(Root(), "chat", 16, fg="#000000") is not pinned
+    assert icons.icon(root, "unknown-name", 16) is None
+    refs = [weakref.ref(get(i)) for i in range(1, 128)]
+    assert get(0) is pinned
+    last = weakref.ref(get(128))
+    gc.collect()
+    assert refs[0]() is None and all(ref() is not None for ref in refs[1:])
+    assert get(0) is pinned and last() is not None
+    icons.clear_cache()
+    assert get(0) is not pinned
+    final = weakref.ref(get(2))
+    del widget, root
+    gc.collect()
+    assert final() is None
+
+
+def test_action_keeps_normal_and_hover_images(companion, monkeypatch):
+    import gc
+    import weakref
+
+    class Image:
+        pass
+
+    class Button:
+        def configure(self, image, compound):
+            assert image[1] == "active" and compound == "left"
+
+    refs = []
+
+    def image(*args):
+        item = Image()
+        refs.append(weakref.ref(item))
+        return item
+
+    monkeypatch.setattr(companion.ttk, "Button", lambda *args, **kwargs: Button())
+    monkeypatch.setattr(companion.ui_icons, "icon", image)
+    window = SimpleNamespace(tk=SimpleNamespace(call=lambda *args: 1.0))
+    button = companion.Companion._action(window, None, "Play", "play", lambda: None)
+    gc.collect()
+    assert len(refs) == 2 and all(ref() is not None for ref in refs)
+    del button
+    gc.collect()
+    assert all(ref() is None for ref in refs)

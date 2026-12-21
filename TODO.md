@@ -8,10 +8,17 @@ Last checked against the code: 2026-12-19.
 
 ## Integration checkpoint
 
+- [x] Show each checkout against its own upstream in the live handoff.
+- [x] Automate pushing committed work and reusing one GitHub draft PR per batch.
+- [x] Check draft identity and commit after publishing, and skip identical main trees.
+- [ ] Fix stale reads between open HexStore handles. See [T-11 evidence](docs/ROADMAP.md).
+- [ ] Finish reviewing unmerged branch patches and dirty worktrees before any cleanup (T-11).
+
 - [x] Separate chat queue scheduling from widget construction and test bounded turns.
 - [x] Extract transcript formatting and keep wide table headings visible before the first row.
 - [ ] Measure input and redraw latency during long replies at 125% and 150% scaling.
-- [ ] Check standalone FL Companion icons and theme parity before consolidating the five matching UI helpers.
+- [x] Bound icon retention in both apps and preserve FL normal and hover images.
+- [ ] Check live theme and DPI parity before consolidating standalone UI helpers.
 - [ ] Rebuild both legacy 1.5.1 candidates from an approved revision and verify layout and profile isolation.
 - [x] Separate generation child and thread priority. Verify desktop isolation with simulated OS calls.
 - [ ] Measure responsiveness during guide indexing and generation on real hardware.

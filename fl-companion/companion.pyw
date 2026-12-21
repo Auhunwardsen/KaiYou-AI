@@ -483,6 +483,7 @@ class Companion(tk.Tk):
         active = ui_icons.icon(self, icon, pixels, fg, hover)
         if normal and active:
             button.configure(image=(normal, "active", active), compound="left")
+            button._icon_images = (normal, active)
         return button
 
     def _label(self, parent, text, size=9, color=FG, bold=False, wrap=False):
