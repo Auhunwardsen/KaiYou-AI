@@ -1186,10 +1186,29 @@ class KaiYouWindow(ActivityPanelMixin):
             self.title_lbl.configure(text=title)
             return
         if measure(title) > width:
-            available = width - measure("…")
+            available = max(0, width - measure("…"))
             length = bisect_right(range(len(title)), available, key=lambda size: measure(title[:size])) - 1
             title = title[:max(0, length)].rstrip() + "…"
-        self.title_lbl.configure(text=title)
+        # Assigning a clipped title can change its requested width; schedule a second
+        # pass after geometry propagation so compact -> wide restores the full title.
+        if self.title_lbl.cget("text") != title:
+            self.title_lbl.configure(text=title)
+        self.root.after_idle(lambda: self._refit_chat_title())
+
+    def _refit_chat_title(self):
+        width = self.title_lbl.winfo_width()
+        if width > 1:
+            self._fit_chat_title_now(width)
+
+    def _fit_chat_title_now(self, width):
+        title = self._chat_title
+        measure = self.fonts["h2"].measure
+        if measure(title) > width:
+            available = max(0, width - measure("…"))
+            length = bisect_right(range(len(title)), available, key=lambda size: measure(title[:size])) - 1
+            title = title[:max(0, length)].rstrip() + "…"
+        if self.title_lbl.cget("text") != title:
+            self.title_lbl.configure(text=title)
 
     def _layout_composer(self, event):
         width = event.width if event is not None else self.main.winfo_width()
