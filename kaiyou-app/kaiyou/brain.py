@@ -531,7 +531,9 @@ class Brain:
             except OllamaError as error:
                 if cancel is not None and cancel.is_set():
                     raise Cancelled() from None
-                if streamed:
+                # A recognized exact preference question is answered locally only when
+                # model generation never started; never replace or preempt model output.
+                if streamed or key is not None:
                     raise
                 pinned = brief.sources(self.store, conv_id)
                 sources.clear()

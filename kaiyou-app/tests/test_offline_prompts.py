@@ -57,7 +57,8 @@ def test_offline_fallback_does_not_replace_partial_model_answer(brain):
 
     brain.store.save_preference("beat tempo", "Beat tempo", "145 BPM")
     brain.llm.chat_stream.side_effect = interrupted
-    response = brain.respond(None, "What is my beat tempo?")
+    # A model's configured name is not the name of a saved preference.
+    response = brain.respond(None, "What is my KaiYou beat tempo?")
     assert next(response) == "Partial response"
     with pytest.raises(OllamaError):
         next(response)

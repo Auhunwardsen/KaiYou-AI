@@ -1178,6 +1178,9 @@ class KaiYouWindow(ActivityPanelMixin):
     def _fit_chat_title(self, width):
         title = self._chat_title
         measure = self.fonts["h2"].measure
+        if width <= 1:
+            self.title_lbl.configure(text=title)
+            return
         if measure(title) > width:
             available = width - measure("…")
             length = bisect_right(range(len(title)), available, key=lambda size: measure(title[:size])) - 1
@@ -1188,9 +1191,13 @@ class KaiYouWindow(ActivityPanelMixin):
         compact = event.width < 570 * UI_SCALE
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
-            for button in (*self.header_actions, self.attach_button):
-                button.configure(compound="none" if compact and button.cget("image") else "left")
             self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
+        # Keep the visual state correct even if an earlier Configure event fired before
+        # widgets existed (or if a button was recreated after the last width change).
+        for button in (*self.header_actions, self.attach_button, self.send_btn):
+            button.configure(compound="none" if compact and button.cget("image") else "left")
+        # Refit the title after the main column has settled into its new width.
+        self._fit_chat_title(self.title_lbl.winfo_width())
         margin = max(SP["sm"] if compact else SP["lg"], (event.width - Transcript.MAXW) // 2)
         if margin != getattr(self, "_composer_margin", None):
             self._composer_margin = margin
