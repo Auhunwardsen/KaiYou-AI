@@ -13,7 +13,7 @@ What this adds over the engine's own snapshot store (kaiyou/engines/blackhole/he
     record count does not match is refused, never half-read. A missing or corrupt file is an empty store, never
     an error.
   * **Shared**: an append is safe from several threads and several processes (an exclusive lock file, then a
-    re-read before writing), so parallel sub-agents can all add what they learn.
+    re-read before writing), so parallel sub-agents can all add what they learn. Cached reads refresh on replacement.
   * **Bounded**: a size budget (default 64 MB) and a record limit. A write that would exceed the budget is
     refused with a clear message instead of filling the disk.
   * **Searchable without an index**: term matching plus the record's own tags/source, so a sub-agent can ask
@@ -73,6 +73,7 @@ def stamp(at):
 
 _LOCK = threading.RLock()
 _CACHE = {}
+_MISSING = object()
 _WORD = re.compile(r"[a-z0-9_]+")
 
 
@@ -138,6 +139,10 @@ def _unpack(blob):
     return int(rev), records, meta
 
 
+def _file_signature(info):
+    return info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+
+
 class HexStore:
     """One verified, versioned file. Safe to open from several threads; see the module docstring."""
 
@@ -156,17 +161,20 @@ class HexStore:
 
     # ---------------------------------------------------------------- load / save
     def _load(self):
-        self.load_note, self._unread = "", None
+        self.load_note, self._unread, self._signature = "", None, None
         try:
             with open(self.path, "rb") as f:
+                signature = _file_signature(os.fstat(f.fileno()))
                 blob = f.read()
         except FileNotFoundError:
+            self._signature = _MISSING
             self.rev, self.records, self.meta = 0, {}, {"records": {}, "history": []}
             return
         except OSError as exc:
             self.load_note, self._unread = f"could not read the store: {exc}", "unreadable"
             self.rev, self.records, self.meta = 0, {}, {"records": {}, "history": []}
             return
+        self._signature = signature
         try:
             rev, records, meta = _unpack(blob)
         except StoreError as exc:
@@ -179,6 +187,16 @@ class HexStore:
         self.meta = meta if isinstance(meta.get("records"), dict) else {"records": {}, "history": []}
         self.meta.setdefault("records", {})
         self.meta.setdefault("history", [])
+
+    def _refresh_if_changed(self):
+        try:
+            signature = _file_signature(os.stat(self.path))
+        except FileNotFoundError:
+            signature = _MISSING
+        except OSError:
+            signature = None
+        if signature is None or signature != self._signature:
+            self._load()
 
     def _write(self, records, meta, rev):
         blob = _pack(sorted(records.items()), meta, rev)
@@ -193,6 +211,11 @@ class HexStore:
                 f.write(blob)
                 f.flush()
                 os.fsync(f.fileno())
+            # Use the closed temporary file so Windows has finalized its write timestamp.
+            try:
+                signature = _file_signature(os.stat(tmp))
+            except OSError:
+                signature = None
             os.replace(tmp, self.path)
         finally:
             if os.path.exists(tmp):
@@ -201,6 +224,7 @@ class HexStore:
                 except OSError:
                     pass
         self.rev, self.records, self.meta = rev, dict(records), meta
+        self.load_note, self._unread, self._signature = "", None, signature
         return blob
 
     # ---------------------------------------------------------------- writes
@@ -292,14 +316,17 @@ class HexStore:
     # ---------------------------------------------------------------- reads
     def get(self, key):
         with _LOCK, self._lock:
+            self._refresh_if_changed()
             return self.records.get(str(key))
 
     def keys(self):
         with _LOCK, self._lock:
+            self._refresh_if_changed()
             return sorted(self.records)
 
     def records_with_meta(self):
         with _LOCK, self._lock:
+            self._refresh_if_changed()
             out = []
             for key in sorted(self.records):
                 info = (self.meta.get("records") or {}).get(key) or {}
@@ -328,6 +355,7 @@ class HexStore:
 
     def stats(self):
         with _LOCK, self._lock:
+            self._refresh_if_changed()
             try:
                 size = os.path.getsize(self.path)
             except OSError:
@@ -353,6 +381,7 @@ class HexStore:
 
     def log(self, limit=20):
         with _LOCK, self._lock:
+            self._refresh_if_changed()
             return list(self.meta.get("history") or [])[-max(0, int(limit)):]
 
     def export(self, dest):

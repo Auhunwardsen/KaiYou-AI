@@ -40,6 +40,114 @@ def test_reload_reads_the_same_records(tmp_path):
     assert again.rev == 2 and again.keys() == ["a", "b"] and again.get("b") == b"two"
 
 
+@pytest.mark.parametrize(
+    "read,added,removed",
+    [
+        pytest.param(lambda s: s.get("b"), b"new", None, id="get"),
+        pytest.param(lambda s: s.keys(), ["a", "b"], ["a"], id="keys"),
+        pytest.param(
+            lambda s: [(key, info["tags"]) for key, _value, info in s.records_with_meta()],
+            [("a", []), ("b", ["fresh"])], [("a", [])], id="records",
+        ),
+        pytest.param(lambda s: [row["key"] for row in s.search("fresh")], ["b"], [], id="search"),
+        pytest.param(lambda s: (s.stats()["rev"], s.stats()["records"]), (2, 2), (3, 1), id="stats"),
+        pytest.param(lambda s: [row["rev"] for row in s.log()], [1, 2], [1, 2, 3], id="log"),
+    ],
+)
+def test_each_cached_read_observes_another_handles_commit(tmp_path, read, added, removed):
+    writer = _store(tmp_path)
+    writer.put("a", "one")
+    reader = _store(tmp_path)
+
+    writer.put("b", "new", tags=["fresh"])
+    assert read(reader) == added
+    writer.remove("b")
+    assert read(reader) == removed
+
+
+def test_unchanged_file_uses_cached_records_after_load_and_write(tmp_path, monkeypatch):
+    writer = _store(tmp_path)
+    writer.put("a", "one")
+    reader = _store(tmp_path)
+    real_unpack = hexstore._unpack
+    unpacked = []
+
+    def count_unpack(blob):
+        unpacked.append(blob)
+        return real_unpack(blob)
+
+    monkeypatch.setattr(hexstore, "_unpack", count_unpack)
+    assert reader.get("a") == writer.get("a") == b"one"
+    assert unpacked == []
+
+    writer.put("b", "two")
+    assert len(unpacked) == 1  # writes always reload before committing
+    assert reader.get("b") == b"two"
+    assert reader.keys() == ["a", "b"]
+    assert reader.stats()["rev"] == 2
+    assert len(unpacked) == 2
+
+
+def test_read_signature_identifies_the_open_file_when_path_is_replaced(tmp_path, monkeypatch):
+    reader = _store(tmp_path)
+    writer = _store(tmp_path)
+    writer.put("a", "first")
+    replacement = tmp_path / "replacement.khs"
+    replacement.write_bytes(hexstore._pack([("a", b"other")], writer.meta, writer.rev))
+    stamp = os.stat(writer.path)
+    os.utime(replacement, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    assert replacement.stat().st_size == stamp.st_size
+
+    unpack = hexstore._unpack
+    replaced = False
+
+    def replace_after_read(blob):
+        nonlocal replaced
+        snapshot = unpack(blob)
+        if not replaced:
+            os.replace(replacement, writer.path)
+            replaced = True
+        return snapshot
+
+    monkeypatch.setattr(hexstore, "_unpack", replace_after_read)
+    assert reader.get("a") == b"first"
+    assert reader.get("a") == b"other"
+
+
+def test_cached_read_retries_when_a_changed_file_is_temporarily_unreadable(tmp_path, monkeypatch):
+    import builtins
+
+    writer = _store(tmp_path)
+    writer.put("a", "one")
+    reader = _store(tmp_path)
+    writer.put("b", "two")
+    real_open = builtins.open
+
+    def locked(path, *args, **kwargs):
+        if str(path) == reader.path:
+            raise PermissionError("in use")
+        return real_open(path, *args, **kwargs)
+
+    with monkeypatch.context() as restricted:
+        restricted.setattr(builtins, "open", locked)
+        assert reader.get("b") is None
+        assert "could not read" in reader.load_note
+
+    assert reader.get("b") == b"two"
+    assert reader.load_note == ""
+
+
+def test_cached_read_distinguishes_disappearance_and_recreation(tmp_path):
+    writer = _store(tmp_path)
+    writer.put("a", "one")
+    reader = _store(tmp_path)
+
+    os.unlink(writer.path)
+    assert reader.keys() == []
+    writer.put("b", "two")
+    assert reader.keys() == ["b"]
+
+
 def test_verify_detects_damage_and_never_crashes(tmp_path):
     s = _store(tmp_path)
     s.put("a", "one")

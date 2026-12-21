@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 34,
+ "checkpoint": 35,
  "resume_task": "T-09",
  "provenance": "Seeded from the supplied development handoff and master plan. Historical statuses, owners, and 1.5.2 claims are not independently verified unless evidence is recorded here.",
  "tasks": [
@@ -333,6 +333,14 @@
    "owner": null,
    "objective": "Bound desktop icon caches while keeping displayed images alive.",
    "evidence": "tests/test_fl_companion.py checks both icon modules and hover retention. See docs/INTEGRATION_REVIEW.md for the simulated 512-color comparison."
+  },
+  {
+   "task_id": "T-41",
+   "priority": "P1",
+   "status": "done",
+   "owner": null,
+   "objective": "Refresh cached knowledge after another store handle publishes a revision.",
+   "evidence": "tests/test_hexstore.py covers independent handles. The original issue reproduced on c52bb77 in a temporary profile."
   }
  ],
  "roadmap": [

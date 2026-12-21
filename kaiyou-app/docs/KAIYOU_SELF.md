@@ -130,6 +130,7 @@ only while that tab is shown, and it reads the activity feed - it never changes 
 What I have learned is kept in one file per profile (`kaiyou/hexstore.py`): records as bytes, every write a new
 revision with a checksum in its log, locked so several agents can add to it at once, with a size limit. A missing
 or damaged file reads as empty instead of failing, and `/diagnostics` reports whether it is intact.
+An open reader checks for new file revisions from other handles before returning records.
 Chat and research; PC health and evidence-based optimization (`/pc`, `/optimize`); files, backups and
 sorting; decompiler for files the user owns; Editor for video, photo and audio with export presets for any
 GPU (`/export`); local pictures, video and 3D (`/image`, `/makevideo`, `/model3d`); Skin Studio for original

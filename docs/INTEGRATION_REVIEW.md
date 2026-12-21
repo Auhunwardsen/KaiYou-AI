@@ -15,6 +15,15 @@ All test paths below are relative to kaiyou-app/tests unless indicated.
 | Medium | A dashboard render failure could make the next identical snapshot appear live without drawing it. board.js restores the previous snapshot and retries. | dev/test_board_refresh.js runs the script against a fake DOM. project-board/test_board.py checks server contracts. |
 | Medium | The source ZIP omitted audit tools. package.py now includes both scripts in source handoffs and hashes and verifies archive members in 1 MiB chunks. | project-board/test_verify.py exercises both archive modes with a stub portable runtime. A single 16 MiB repeated-byte fixture measured 46.52 to 3.23 MiB peak Python allocations and 0.197 to 0.145 s elapsed via tracemalloc and perf_counter. These are local fixture results. |
 
+## Shared memory across processes
+
+An already-open reader at c52bb77 missed the first write from another handle in a temporary profile.
+Readers now compare file identity, size and modification time before using cached records.
+A Windows check kept one reader open while three separate Python processes wrote successive
+values to the same key. The reader observed revisions 1, 2 and 3 in order, then an empty store
+after deletion. Writes retain their existing exclusive lock and mandatory reload.
+Each read adds a filesystem metadata check. Prefer one records_with_meta snapshot for batch views.
+
 ## Worker priority
 
 The guide index uses a thread pool. Calling process-wide nice there could penalize the UI on macOS.
