@@ -2859,7 +2859,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 213: main
 214: from . import polite
 220: send
-### kaiyou-app/kaiyou/gui.py (2767*)
+### kaiyou-app/kaiyou/gui.py (2776*)
 3: from kaiyou.gui import KaiYouWindow
 22: from __future__ import annotations
 24: from bisect import bisect_right
@@ -2969,145 +2969,145 @@ Paths are relative to the project root. * marks files over 300 lines.
 1197: _refit_chat_title
 1202: _fit_chat_title_now
 1212: _layout_composer
-1236: _listbox
-1247: _bind_keys
-1261: _input_binds
-1273: _worker_loop
-1285: bg
-1290: _task_error
-1293: _chat_thread
-1304: _poll
-1307: _handle
-1326: _tk_error
-1336: _input_text
-1339: _set_input
-1345: fill_input
-1350: _focus_input
-1354: _send_or_stop
-1360: send
-1436: _on_event
-1451: _finish_reply
-1474: stop
-1485: new_chat
-1496: show_welcome
-1500: load_conversation
-1505: _show_conv
-1526: rate
-1539: save_note
-1543: copy_text
-1549: _on_return
-1556: _on_tab
-1561: _on_arrow
-1590: _on_input_change
-1596: _autogrow
-1609: _update_palette
-1635: _hide_palette
-1640: open_palette_button
-1646: _pal_accept
-1667: _set_commands
-1677: _escape
-1682: toggle_sidebar
-1692: toggle_right_panel
-1705: _on_root_resize
-1730: show_tab
-1760: _conv_loading_placeholder
-1764: from kaiyou import skeletons
-1777: refresh_convs
-1785: _list_note
-1791: _fill_convs
-1809: _sel
-1813: _conv_clicked
-1825: _conv_menu
-1837: _conv_delete
-1851: _reload_if
-1855: reload_items
-1864: _items_failed
-1869: _fill_items
-1895: _item_hint_text
-1899: _cur_item
-1905: add_item
-1913: edit_item
-1923: delete_item
-1929: undo
-1930: readd
-1939: toggle_item
-1946: _item_click
-1951: _item_menu
-1972: refresh_status
-1976: _status_tick
-1986: _apply_status
-2028: show_alerts
-2029: fn = getattr(self.svc, "alerts", None)
-2034: shown
-2046: dismiss_alert
-2047: fn = getattr(self.svc, "dismiss_alert", None)
-2052: toast
-2059: _toast_clear
-2064: _toast_click
-2071: open_settings
-2087: label
-2091: entry
-2099: box
-2122: add_folder
-2154: pick_accent
-2194: hw_report
-2195: from kaiyou import hwenc
-2201: from kaiyou import hwprofile
-2207: show_hw
-2212: save
-2234: from kaiyou import learn
-2243: done
-2264: analyze_file
-2269: import_files
-2276: from kaiyou import brief, markdown_import
-2278: go
-2285: parse_duration
-2316: _build_rail
-2317: from kaiyou import icons
-2328: make
-2339: _fit_rail
-2356: _button_tip
-2359: show
-2368: _rail_action
-2370: from kaiyou import learn
-2390: _show_tip
-2403: _hide_tip
-2411: open_editor
-2415: from kaiyou.editor import QuickEditor
-2420: open_skins
-2424: from kaiyou.skinstudio import SkinStudio
-2429: open_dashboard
-2433: from kaiyou.dashboard import LearningDashboard
-2438: timer_cmd
-2488: _fmt_left
-2493: _timer_tick
-2513: _timer_done
-2519: _timer_alert
-2522: beep
-2524: import winsound
-2538: summon
-2547: import ctypes
-2559: _debounce
-2564: rescale
-2574: gui_state
-2602: close
-2605: _host_destroyed
-2609: _close
-2640: run
-2644: _win_extras
-2646: from kaiyou import winstyle
-2654: _start_hotkey
-2659: loop
-2661: import ctypes
-2662: from ctypes import wintypes
-2678: _enable_dnd
-2685: import ctypes
-2686: from ctypes import wintypes
-2706: proc
-2736: _win_cleanup
-2740: import ctypes
-2749: mount_workspace
-2762: from kaiyou.service import KaiYouService  # type: ignore
+1245: _listbox
+1256: _bind_keys
+1270: _input_binds
+1282: _worker_loop
+1294: bg
+1299: _task_error
+1302: _chat_thread
+1313: _poll
+1316: _handle
+1335: _tk_error
+1345: _input_text
+1348: _set_input
+1354: fill_input
+1359: _focus_input
+1363: _send_or_stop
+1369: send
+1445: _on_event
+1460: _finish_reply
+1483: stop
+1494: new_chat
+1505: show_welcome
+1509: load_conversation
+1514: _show_conv
+1535: rate
+1548: save_note
+1552: copy_text
+1558: _on_return
+1565: _on_tab
+1570: _on_arrow
+1599: _on_input_change
+1605: _autogrow
+1618: _update_palette
+1644: _hide_palette
+1649: open_palette_button
+1655: _pal_accept
+1676: _set_commands
+1686: _escape
+1691: toggle_sidebar
+1701: toggle_right_panel
+1714: _on_root_resize
+1739: show_tab
+1769: _conv_loading_placeholder
+1773: from kaiyou import skeletons
+1786: refresh_convs
+1794: _list_note
+1800: _fill_convs
+1818: _sel
+1822: _conv_clicked
+1834: _conv_menu
+1846: _conv_delete
+1860: _reload_if
+1864: reload_items
+1873: _items_failed
+1878: _fill_items
+1904: _item_hint_text
+1908: _cur_item
+1914: add_item
+1922: edit_item
+1932: delete_item
+1938: undo
+1939: readd
+1948: toggle_item
+1955: _item_click
+1960: _item_menu
+1981: refresh_status
+1985: _status_tick
+1995: _apply_status
+2037: show_alerts
+2038: fn = getattr(self.svc, "alerts", None)
+2043: shown
+2055: dismiss_alert
+2056: fn = getattr(self.svc, "dismiss_alert", None)
+2061: toast
+2068: _toast_clear
+2073: _toast_click
+2080: open_settings
+2096: label
+2100: entry
+2108: box
+2131: add_folder
+2163: pick_accent
+2203: hw_report
+2204: from kaiyou import hwenc
+2210: from kaiyou import hwprofile
+2216: show_hw
+2221: save
+2243: from kaiyou import learn
+2252: done
+2273: analyze_file
+2278: import_files
+2285: from kaiyou import brief, markdown_import
+2287: go
+2294: parse_duration
+2325: _build_rail
+2326: from kaiyou import icons
+2337: make
+2348: _fit_rail
+2365: _button_tip
+2368: show
+2377: _rail_action
+2379: from kaiyou import learn
+2399: _show_tip
+2412: _hide_tip
+2420: open_editor
+2424: from kaiyou.editor import QuickEditor
+2429: open_skins
+2433: from kaiyou.skinstudio import SkinStudio
+2438: open_dashboard
+2442: from kaiyou.dashboard import LearningDashboard
+2447: timer_cmd
+2497: _fmt_left
+2502: _timer_tick
+2522: _timer_done
+2528: _timer_alert
+2531: beep
+2533: import winsound
+2547: summon
+2556: import ctypes
+2568: _debounce
+2573: rescale
+2583: gui_state
+2611: close
+2614: _host_destroyed
+2618: _close
+2649: run
+2653: _win_extras
+2655: from kaiyou import winstyle
+2663: _start_hotkey
+2668: loop
+2670: import ctypes
+2671: from ctypes import wintypes
+2687: _enable_dnd
+2694: import ctypes
+2695: from ctypes import wintypes
+2715: proc
+2745: _win_cleanup
+2749: import ctypes
+2758: mount_workspace
+2771: from kaiyou.service import KaiYouService  # type: ignore
 ### kaiyou-app/kaiyou/guide_index.py (233)
 3: from collections import deque
 4: from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait

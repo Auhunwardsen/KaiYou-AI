@@ -1215,8 +1215,17 @@ class KaiYouWindow(ActivityPanelMixin):
         if compact != getattr(self, "_compact_controls", None):
             self._compact_controls = compact
             self.input_hint.configure(text="Message…" if compact else f"Message {self.name}…")
-        for button in (*self.header_actions, self.attach_button):
-            button.configure(compound="none" if compact and button.cget("image") else "left")
+        # Platform fonts can leave too little title space even with a wide composer.
+        # Measure the labeled buttons before switching any of them to icons.
+        room = width - 2 * SP["lg"] - SP["sm"] - SP["xs"] - self.details_button.winfo_reqwidth()
+        for button in self.header_actions:
+            button.configure(compound="left")
+            room -= button.winfo_reqwidth()
+        if compact or room < self.fonts["h2"].measure("n" * 36):
+            for button in self.header_actions:
+                if button.cget("image"):
+                    button.configure(compound="none")
+        self.attach_button.configure(compound="none" if compact and self.attach_button.cget("image") else "left")
         self.send_btn.configure(compound="none" if compact else "left")
         # Refit after Tk has completed child geometry updates for this resize.
         self.root.after_idle(lambda: self._fit_chat_title(self.title_lbl.winfo_width()))

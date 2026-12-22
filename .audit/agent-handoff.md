@@ -11,3 +11,8 @@ Work only in D:/Austin/Projects/KaiYou/KaiYou-AI. Use branches, no worktrees.
 - Local verification passed for 478 manifest entries, 1493 tests collected and 84 targeted tests passed.
 - Check Actions on both branches for the commit containing this note. Prior macOS runner did not start.
 - Next TODO is to verify recipe freshness and access-controlled agent memory before adding more context automatically.
+
+## CI follow-up
+- ca0eecd passed Windows and macOS. All Linux jobs failed only the chat title resize assertion.
+- kaiyou-app/kaiyou/gui.py now measures labeled header buttons and reserves title space independently of the composer. Refreshed .audit/repo-map.md and SHA256SUMS.txt.
+- verify.py passed 478 entries. Hub and window tests passed 39 with 2 Tk skips, including a pass for the original resize test. Check both hosted runs before closing. TODO above unchanged.
