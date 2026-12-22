@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 41,
+ "checkpoint": 42,
  "resume_task": "T-42",
  "provenance": "Evidence carried forward from checkpoint 37. Status applies to the recorded scope only. Historical R-series planning and original IDs are preserved on retired at cdf2ae8. ROADMAP.md governs direction.",
  "evaluation_tools": "dev/evaluations/README.md",
@@ -431,6 +431,18 @@
    "owner": "Repository",
    "objective": "Require startup scope gathering and detect missing documentation reviews as the project grows.",
    "evidence": "AGENTS.md and dev/agent_scope.py define the workflow. dev/test_validate_repo.py covers mixed areas, new paths, generated files and stale review notes."
+  },
+  {
+   "task_id": "T-53",
+   "priority": "P1",
+   "kind": "bug",
+   "owner": "Repository",
+   "status": "done",
+   "objective": "Use standard Windows runtime linkage for the hosted Rust pilot.",
+   "impact": "Windows CI stopped before parity testing.",
+   "reproduction": "Run the old no-default-library MSVC command on the hosted Windows runner.",
+   "evidence": "Run 50969250953 reported five missing symbols. Default builds now use standard runtime linkage.",
+   "regression": "Default Rust object compilation passed and the minimal LLVM build passed all 30 comparisons locally. CI checks the MSVC-linked DLL on each full Windows run."
   }
  ]
 }

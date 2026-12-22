@@ -1,5 +1,6 @@
-#![no_std]
+#![cfg_attr(minimal_crt, no_std)]
 
+#[cfg(minimal_crt)]
 #[panic_handler]
 fn panic(_info: &core::panic::PanicInfo) -> ! {
     extern "C" {
@@ -8,6 +9,7 @@ fn panic(_info: &core::panic::PanicInfo) -> ! {
     unsafe { abort() }
 }
 
+#[cfg(minimal_crt)]
 #[no_mangle]
 static _fltused: i32 = 0;
 

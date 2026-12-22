@@ -202,13 +202,13 @@ Paths are relative to the project root. * marks files over 300 lines.
 161: peak_mib
 170: main
 179: run_native
-### dev/evaluations/raster/raster.rs (148)
-4: fn panic(_info: &core::panic::PanicInfo) -> ! {
-6: fn abort() -> !;
-16: struct Winner {
-22: fn ceil_to_int(value: f64) -> i64 {
-27: fn floor_to_int(value: f64) -> i64 {
-32: fn fragments<F: FnMut(usize, usize, f32, [f32; 3])>(
+### dev/evaluations/raster/raster.rs (150)
+5: fn panic(_info: &core::panic::PanicInfo) -> ! {
+7: fn abort() -> !;
+18: struct Winner {
+24: fn ceil_to_int(value: f64) -> i64 {
+29: fn floor_to_int(value: f64) -> i64 {
+34: fn fragments<F: FnMut(usize, usize, f32, [f32; 3])>(
 
 ## dev/evaluations
 ### dev/evaluations/test_answer_eval.py (64)

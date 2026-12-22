@@ -178,7 +178,7 @@ jobs:
         shell: pwsh
         run: |
           $dll = Join-Path $env:RUNNER_TEMP 'kaiyou-raster-benchmark.dll'
-          rustc -O --crate-type cdylib -C panic=abort -C link-arg=/noentry -C link-arg=/nodefaultlib -C link-arg=msvcrt.lib dev/evaluations/raster/raster.rs -o $dll
+          rustc -O --crate-type cdylib -C panic=abort dev/evaluations/raster/raster.rs -o $dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python dev/evaluations/raster/benchmark.py $dll --check-only
       - name: Windows desktop and background test isolation
