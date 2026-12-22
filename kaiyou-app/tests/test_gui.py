@@ -17,6 +17,77 @@ SHOTS = os.path.join(ROOT, "tests", "screens")
 
 
 def _pump(win, cond, timeout=10.0):
+    """Wait for a condition to be true with a timeout.
+
+    Args:
+        win: Window object to monitor
+        cond: Condition function to check
+        timeout: Maximum time to wait in seconds
+
+    Returns:
+        bool: True if condition is met within timeout, False otherwise
+    """
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+    """Wait for a condition to be true with a timeout.
+
+    Args:
+        win: Window object to monitor
+        cond: Condition function to check
+        timeout: Maximum time to wait in seconds
+
+    Returns:
+        bool: True if condition is met within timeout, False otherwise
+    """
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+    """Wait for a condition to be true with a timeout.
+
+    Args:
+        win: Window object to monitor
+        cond: Condition function to check
+        timeout: Maximum time to wait in seconds
+
+    Returns:
+        bool: True if condition is met within timeout, False otherwise
+    """
+    end = time.ctime() + timeout
+    while time.ctime() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+    """Wait for a condition to be true with a timeout.
+
+    Args:
+        win: Window object to monitor
+        cond: Condition function to check
+        timeout: Maximum time to wait in seconds
+
+    Returns:
+        bool: True if condition is met within timeout, False otherwise
+    """
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
+    """Wait for a condition to be true with a timeout."""
+    end = time.time() + timeout
+    while time.time() < end:
+        if cond():
+            return True
+        time.sleep(0.1)
+    return False
     end = time.time() + timeout
     while time.time() < end:
         win.root.update()

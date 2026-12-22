@@ -9,6 +9,11 @@ def _feed(n, source="selfrepair", text="fixed a failing test"):
 
 
 def test_empty_profile_still_has_a_small_tree():
+    """Verify an empty profile initializes a minimal tree structure with default bounds."""
+    t = W.build([])
+    assert t["leaves"] >= 1 and W.limb_count(t) >= 2
+    assert t["total"] == 0 and t["counts"] == {}
+    assert "Nothing learned yet" in W.branch_summary(t)
     t = W.build([])
     assert t["leaves"] >= 1 and W.limb_count(t) >= 2
     assert t["total"] == 0 and t["counts"] == {}
@@ -16,6 +21,12 @@ def test_empty_profile_still_has_a_small_tree():
 
 
 def test_tree_is_deterministic_for_the_same_activity():
+    """Verify tree construction is deterministic with identical seeds and feeds."""
+    a = W.build(_feed(12), seed="profile-1")
+    b = W.build(_feed(12), seed="profile-1")
+    assert a["trunk"] == b["trunk"] and a["leaves"] == b["leaves"]
+    other = W.build(_feed(12), seed="profile-2")
+    assert other["trunk"] != a["trunk"]
     a = W.build(_feed(12), seed="profile-1")
     b = W.build(_feed(12), seed="profile-1")
     assert a["trunk"] == b["trunk"] and a["leaves"] == b["leaves"]
@@ -24,6 +35,13 @@ def test_tree_is_deterministic_for_the_same_activity():
 
 
 def test_more_activity_grows_the_tree_and_stops_at_the_limit():
+    """Verify tree grows with more activity and respects event limits."""
+    small = W.build(_feed(2))
+    big = W.build(_feed(60))
+    assert big["leaves"] > small["leaves"]
+    huge = W.build(_feed(5000))
+    assert huge["total"] == W.MAX_EVENTS            # the feed is capped, so the tree cannot run away
+    assert huge["leaves"] < 4000
     small = W.build(_feed(2))
     big = W.build(_feed(60))
     assert big["leaves"] > small["leaves"]
