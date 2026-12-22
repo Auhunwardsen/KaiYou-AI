@@ -1,25 +1,28 @@
 # Architecture
 
-## 1. The big picture
+## 1. Current request path
+
 ```mermaid
 flowchart LR
-  U[User] --> GUI[KaiYou window<br/>kaiyou/gui.py]
-  U --> FLC[FL Companion<br/>companion.pyw]
-  FLC -- localhost JSON API --> API[kaiyou/server.py]
-  GUI --> SVC[KaiYouService<br/>kaiyou/service.py]
-  API --> SVC
-  SVC --> BRAIN[Brain: chat + memory<br/>kaiyou/brain.py]
-  SVC --> CMD[Command dispatcher<br/>kaiyou/commands.py]
-  BRAIN --> LLM[Ollama local model<br/>kaiyou/llm.py]
-  BRAIN --> STORE[(SQLite + vector index<br/>kaiyou/store.py)]
-  CMD --> MODS[Command modules<br/>pctools, optimize, powertools,<br/>create, model3d, videogen,<br/>skins, craft, learn, ...]
-  MODS --> JOURNAL[(Change journal<br/>kaiyou/journal.py)]
-  MODS --> LEARN[(Learn layer<br/>kaiyou/learn.py)]
-  IDLE[Idle loop, polite-gated<br/>evolve, absorb, webmind] --> BRAIN
-  IDLE --> BH[Blackhole engine<br/>kaiyou/engines/blackhole]
+  UI[Hub or classic desktop] --> S[KaiYouService]
+  API[Local HTTP API] --> S
+  S --> D[Command dispatcher]
+  S --> B[Brain]
+  D --> T[Studio and system tools]
+  D --> A[Team reviews]
+  B --> K[(Profile data and indexed sources)]
+  B --> P[Shared inference provider]
+  A --> P
+  P --> L[Ollama adapter]
+  A --> H[(HexStore references and outcomes)]
+  T --> E[(Behavioral events)]
 ```
 
-## 2. What happens when the user types a command
+[service.py](../../kaiyou-app/kaiyou/service.py) connects the profile store, brain, command context and setup. [inference.py](../../kaiyou-app/kaiyou/inference.py) defines the provider contract. [llm.py](../../kaiyou-app/kaiyou/llm.py) implements the current transport. See [AI and knowledge](../AI.md) for planned Ollama removal and optional NOCA evaluation.
+
+The local API and [shared asset contracts](SHARED_CONTRACTS.md) have different responsibilities. A command can request work today. Versioned asset records describe what applications exchange. Reliable delivery between live applications still needs testing.
+
+## 2. Command routing example
 ```mermaid
 sequenceDiagram
   participant U as User
@@ -28,13 +31,16 @@ sequenceDiagram
   participant M as Command module
   participant J as Journal
   participant L as learn.py
+  participant S as KaiYouService
   U->>G: /export clip.mp4 youtube
-  G->>D: dispatch("export", args)
+  G->>S: submit command
+  S->>D: dispatch("export", args)
   D->>M: run(name, args)
-  M->>J: record each PC change (so /revert works)
+  M->>J: record supported changes and undo data
   M-->>D: {text, needs_confirm, confirm_cmd}
   D->>L: note(command, ok, seconds)
-  D-->>G: result
+  D-->>S: result
+  S-->>G: result
   G-->>U: text, or asks to type "yes" if needs_confirm
 ```
 
@@ -75,10 +81,11 @@ flowchart TD
   PR -->|no GPU| cpu
   ENC[hwenc.pick: video encoder] --> V[NVENC / AMF / QSV / CPU<br/>confirmed by a real 2-frame test encode]
 ```
-The user's RTX 3080 10 GB with 32 GB RAM maps to the mid profile.
+A 10 GB RTX 3080 with 32 GB RAM is one example of the mid profile. Backend detection and driver support vary. See [device evidence](ON_DEVICE.md).
 
-## 6. Image generation: "Draft then Refine" (kaiyou/create.py)
-Not a new model. It combines published techniques to cut GPU load:
+## 6. Image generation with Draft then Refine
+
+`create.py` combines these steps to limit GPU load.
 1. Make several tiny drafts (384-512 px, 1-2 steps) with a few-step model (SD-Turbo / SDXL-Turbo).
 2. Decode with TAESD (tiny decoder), score cheaply, pick the best draft (or let the user pick with `/image pick n`).
 3. Upscale and refine only the winner with img2img.
@@ -86,6 +93,8 @@ Not a new model. It combines published techniques to cut GPU load:
 Sources and licenses: `kaiyou-app/docs/CREATE.md`. No speedup has been measured on real hardware.
 
 ## 7. Safety design
+
+This is the intended path for actions that need confirmation. Some actions such as clearing caches have no restore path. Consult [Features](../FEATURES.md) before promising undo.
 ```mermaid
 flowchart LR
   REQ[Action request] --> RISK{Changes the PC<br/>or deletes?}
@@ -93,7 +102,7 @@ flowchart LR
   RISK -- yes --> CONF[needs_confirm: user types yes]
   CONF --> JRN[Write to journal first]
   JRN --> DO[Do it, quarantine instead of delete]
-  DO --> REV[/revert undoes it/]
+  DO --> REV[Offer undo when a restore path exists]
   WEB[Web text] --> UNT[Labeled untrusted reference, never instructions]
   PLG[Git plugin] --> SCAN[Risk scan + explicit yes]
   BPY[Generated Blender script] --> AST[AST validator before running]

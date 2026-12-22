@@ -1,4 +1,6 @@
-# KaiYou — personal local AI (shared spec for all builders)
+# Original KaiYou implementation specification
+
+This early specification preserves the initial module contracts. Check [current architecture](../docs/reference/ARCHITECTURE.md), [features](../docs/FEATURES.md) and [project rules](../docs/RULES.md) before implementing a change.
 
 Users: anyone, on any hardware (NVIDIA, AMD, Intel, Apple or CPU only) and on Windows, macOS or Linux.
 Windows has the most features. The first owner's PC (i7-13700K, RTX 3080) is one test machine, not a target.

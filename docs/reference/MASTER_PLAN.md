@@ -1,5 +1,7 @@
 # KaiYou Suite: Master Development Plan
 
+> Use the [current roadmap](../ROADMAP.md) for scheduling and [features](../FEATURES.md) for implementation status. This document preserves the original proposal.
+>
 > Converted from the supplied development-plan document. The document describes a 1.5.2 candidate, but this branch is based on the verified 1.5.1 source handoff; claims about 1.5.2 remain unverified until its source and tests are recovered.
 
 _19 December 2026  •  Baseline: 1.5.2 development candidate  •  Target: 2.0 production ecosystem_

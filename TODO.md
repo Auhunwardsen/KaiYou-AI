@@ -11,6 +11,13 @@ Last checked against the code: 2026-12-19.
 - [x] Answer exact saved preference questions from the current profile and show provenance in /sources.
 - [x] Limit agent summaries to bounded, completed dependencies from the same plan.
 - [ ] Verify recipe freshness and access-controlled agent memory before adding more context automatically.
+- [ ] Record a repeatable baseline for recall, corrections, source removal, tool refusals, latency and peak memory.
+- [ ] Compare local inference runtimes for chat, tools and embeddings using the [migration criteria](docs/AI.md).
+- [ ] Migrate setup, diagnostics, model lifecycle and existing profiles. Verify recall after an embedding change and test rollback.
+- [ ] Verify clean installation and profile upgrade without Ollama, including offline use and cancellation.
+- [ ] Test a verified procedure after its source, application version or permission changes.
+- [ ] Check shared asset delivery, duplicate handling and recovery between two live applications.
+- [ ] Compare native raster performance including transfer costs, output parity and portable fallback.
 
 - [x] Show each checkout against its own upstream in the live handoff.
 - [x] Automate pushing committed work and reusing one GitHub draft PR per batch.
@@ -19,7 +26,7 @@ Last checked against the code: 2026-12-19.
 - [x] Restore exported HexStore record metadata and count added and removed keys.
 - [ ] Review lock recovery separately from the read and restore fixes.
 - [x] Read Studio dashboard data in the background and skip tool version probes.
-- [ ] Finish reviewing unmerged branch patches and dirty worktrees before any cleanup (T-11).
+- [ ] Review unmerged branch patches and preserve unique changes before any cleanup (T-11).
 
 - [x] Separate chat queue scheduling from widget construction and test bounded turns.
 - [x] Extract transcript formatting and keep wide table headings visible before the first row.

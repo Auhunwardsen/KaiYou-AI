@@ -1,14 +1,10 @@
-# KaiYou 1.3
+# KaiYou desktop guide
 
-Start with [the suite quick start](../QUICK%20START.txt). This folder also contains the classic desktop entry point.
+[First session](../START%20HERE.md) · [Knowledge](docs/MARKDOWN.md) · [Team reviews](docs/AGENT_RUNTIME.md) · [Creative tools](docs/CREATE.md) · [Command reference](#command-reference) · [Troubleshooting](#troubleshooting)
 
-KaiYou is a **desktop app** (a real window, no browser, no cloud, no credits) for anyone, on any hardware
-(NVIDIA, AMD, Intel, Apple or CPU only). It chats with you, remembers what matters, learns from your files and
-(politely) from the web, keeps your PC fast and tidy and edits video/photo/audio. Music tools (and FL Studio
-helpers) are optional extras.
-Windows has the most features. On macOS and Linux the chat, notes, learning, search and media tools run, and
-Windows-only tools (registry, startup, power plans, debloat) tell you so instead of failing.
-The AI runs locally through **Ollama** with free open models. Chat runs locally. Optional web research, learning and downloads use the network.
+This folder contains the desktop app and its classic launcher. On Windows, open **KaiYou Hub.bat** in the parent folder for named profiles. The classic window can use a different data home. Check the [profile guide](../docs/reference/PROFILES.md) before switching.
+
+File search and preferences work locally without a model. Generated answers currently use Ollama. Web lookups, optional web learning and downloads use the network. See the [AI design](../docs/AI.md) for planned changes.
 
 ## Live Command Center
 
@@ -17,18 +13,10 @@ Type /center or press Ctrl+D. The dashboard shows current work, worker reports a
 ---
 
 ## Install
-1. Double-click **`setup_kaiyou.bat`**. No admin needed — Windows only asks when winget installs a program.
-   It sets up:
-   - **Python 3.10+** (offers to install it; works with the `py` launcher alone)
-   - **psutil** — **required**: the Blackhole engine uses it to check CPU/RAM/battery before it works
-   - optional: `numpy` (faster search), `Pillow` (photos, covers), `pypdf` + `python-docx` (read PDF/Word)
-   - optional (Y/N): **ffmpeg** (video/audio, Quick Editor, `/beat` previews), **Tesseract OCR**
-     (reads text in images)
-   - optional desktop shortcut and start-at-login
-   - For generative chat, install and start [Ollama](https://ollama.com) separately. Existing models and settings remain available.
-   On **macOS or Linux**: install Python 3.10+ with Tk, then run
-   `python3 -m kaiyou.app` from this folder (`pip install psutil` is recommended).
-2. Open **KaiYou** (shortcut, `start_kaiyou.bat`, or `python3 -m kaiyou.app`).
+
+1. Follow the [platform setup](../START%20HERE.md). The Windows source installer checks for Python 3.10+ and Tk, installs psutil, NumPy, Pillow, mido and requests, and offers tools such as FFmpeg and Tesseract.
+2. For the classic app use `start_kaiyou.bat` on Windows or `python3 -m kaiyou.app` from this folder. For generated replies, install and start Ollama separately.
+
    **First run:** KaiYou offers a short chat setup (`/setup`). It asks for an optional name, interests and tone,
    looks at your hardware, and picks a model size that fits. It tells you what would be downloaded and how big
    it is, and downloads nothing until you answer `yes`. Every question can be skipped, and you can run
@@ -40,7 +28,7 @@ Headless (no window): `python -m kaiyou.server`.
 
 ---
 
-New in 1.2: Editor export panel, Skin Studio, Appearance and Hardware settings, a no-emoji icon set, TextureCraft. See `CHANGELOG.md`.
+See the [changelog](CHANGELOG.md) for release history.
 
 ---
 
@@ -92,7 +80,7 @@ See what KaiYou is learning **right now** and steer it:
 Originals are never overwritten (results are saved next to the file). Uses ffmpeg, NVENC on your GPU when it
 works, CPU otherwise. Need more? It hands off to FilmCraft/PhotoCraft.
 
-### Export panel (new in 1.2)
+### Export panel
 Press **Export...** in the Editor for platform presets: YouTube 1080p / 1440p / 4K, Shorts / TikTok / Reels (9:16),
 Instagram 1:1 and 4:5, X, Discord (free 20 MB, Nitro Basic 50 MB), Master, a ProRes 422 HQ editing intermediate and small HEVC share files.
 You can also set exact frame rate (23.976, 29.97, 59.94...), resolution, fit / fill / stretch, codec (H.264, HEVC, AV1, ProRes),
@@ -175,187 +163,247 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
 ---
 
 ## Safety and undo
-- Anything that changes your PC **previews first** and only runs when you add **`yes`** (e.g. `/clean yes`).
-- Every change is recorded in the **change journal**: `/changes` lists them, `/revert` undoes the last,
-  `/revert <id>` one, `/revert all` everything. `/restorepoint yes` makes a Windows restore point.
-- Files are never deleted directly: duplicates, tidied originals and removed apps go to **quarantine**
-  (`~/KaiYou/quarantine`). Only `/quarantine empty yes` deletes for good.
+- Check the preview and confirmation text before running a command such as `/clean yes`. Keep a backup of important files.
+- `/changes` lists the change journal. `/revert` and `/revert <id>` can undo supported entries. A recorded cache clear cannot restore deleted cache contents. See [known limits](../docs/FEATURES.md).
+- Review quarantined files before using `/quarantine empty yes`. Emptying quarantine is permanent.
+
 - Plugins: `/plugin install owner/repo` shows the files and a **safety scan** first; removal goes to `.trash`.
   Note: plugins run code with your permissions. Only install from sources you trust.
 - **`uninstall_kaiyou.bat`**: requests shutdown of KaiYou and removes its shortcuts. It asks before undoing journaled PC changes
   or deleting KaiYou data. Your Ollama installation, settings and shared models stay available.
 
 ## Privacy
-- Everything lives in **`%USERPROFILE%\KaiYou`** (set `KAIYOU_HOME` to move it).
-- The AI runs locally. The only network use: model downloads, commands you run (`/research`, `/web`,
+- Use the [profile guide](../docs/reference/PROFILES.md) to locate Hub data. The classic app defaults to `~/KaiYou`. Setting `KAIYOU_HOME` selects a folder without moving existing files.
+- The AI runs locally. Network activity can include model downloads, commands you run (`/research`, `/web`,
   `/price`, `/craft`, `/update`, `/speedtest`…) and capped web learning (switch off: `/learnweb off yes`).
 - The local API for FL Companion listens on **127.0.0.1:8765** only and refuses requests from web pages.
 - `/activity` (app-usage tracker) is **off by default**, records app names only, and stays on your PC.
 
 ## Performance
-- Starts in about **1.3 s**; about **53 MB RAM** idle (without the AI model loaded); **~0 % CPU** when idle.
-- The Ollama model's VRAM is separate: ~6 GB for `llama3.1:8b`, ~2–3 GB with `/lite`.
-  **`/unload`** frees it instantly; models also unload after 10 min idle (`keep_alive`).
+- Check `/hardware` on your own machine. Model size, context length and concurrent jobs affect memory use. The current defaults are `qwen3.5:9b` and `qwen3.5:4b` in lite mode. Use `/model setup` to preview a choice.
 
 ---
 
 ## Command reference
-Generated from the code (same list as `/help`). Optional parts are in `[brackets]`.
-**Chat**
-- `/help [command]` — Show all commands, grouped
+
+Use `/help <command>` to check the installed version. This list covers 149 service commands and six desktop commands. Plugins can add more. Square brackets indicate optional arguments. Review confirmation prompts before running actions that change files or settings.
+
+[Chat](#chat) · [Daily](#daily) · [Memory](#memory) · [Ideas & Notes](#ideas--notes) · [Knowledge](#knowledge) · [Research](#research) · [Music](#music) · [Media](#media) · [Create](#create) · [Files](#files) · [PC](#pc) · [Safety](#safety) · [Games](#games) · [Study](#study) · [Self](#self) · [Tools](#tools) · [AI Model](#ai-model) · [Plugins](#plugins)
+
+### Chat
+
+- `/alerts [dismiss <n|all>]` — Maintenance tips KaiYou noticed while you were away
+- `/ask [words]` — Questions and tasks: lists them, or finds the command for what you describe
+- `/help [command | words]` — Show all commands, grouped, or find one by plain words
 - `/new` — Start a fresh chat
 - `/save [title]` — Save my last answer as a note
-- `/alerts [dismiss <n|all>]` — Maintenance tips KaiYou noticed while you were away
+- `/sources` — Show file names and memory IDs supplied for the last chat answer
+- `/status [words]` — How things are: memory and activity, or find a status command by words
+- `/system [words]` — Your PC, apps and settings: lists them, or finds a command by words
 - `/working` — What KaiYou is doing in the background + recent activity
 
-**Daily**
-- `/today` — Daily brief: todos, reminders, alerts, price drops, studio time, recent changes
+### Daily
+
 - `/go <name> | /go add <name> <app/folder/url>... | /go list | /go remove <name>` — Launch sets - open several apps/folders with one command (e.g. /go studio)
 - `/remind <when> <text>  (in 20m, at 7pm, tomorrow 9am) | /remind list | /remind clear <n>` — Reminders that pop up in KaiYou
+- `/today` — Daily brief: todos, reminders, alerts, price drops, studio time, recent changes
 
-**Memory**
-- `/remember <fact>` — Teach me something about you
-- `/forget <what> | #id | all <kind> yes` — Delete a memory/idea/note/todo
+### Memory
+
+- `/forget <what> | #id | preference <name> | all <kind> yes` — Remove a saved preference or memory
 - `/memories [search]` — List or search what I remember about you
-- `/memory [status|export|import|tidy|repair]` — Check, back up, move or tidy my memory
+- `/memory [status|export [file]|import <file>|tidy|repair]` — Check, back up, move or tidy my memory
+- `/preferences` — Review preferences saved with /teach
 - `/profile [refresh]` — Show (or rebuild) my summary of you
+- `/remember <fact>` — Teach me something about you
+- `/teach <preference> = <value>` — Save or replace a personal preference
 
-**Ideas & Notes**
+### Ideas & Notes
+
+- `/done <number|#id>` — Tick off a to-do
 - `/idea <text>` — Save an idea
 - `/ideas [search]` — List or search your ideas
 - `/note <text>` — Save a note
 - `/notes [search]` — List or search your notes
 - `/todo <task>` — Add a to-do
 - `/todos` — Show your to-do list
-- `/done <number|#id>` — Tick off a to-do
 
-**Knowledge**
-- `/search <query>` — Search memories, ideas, notes and learned files
-- `/learn <folder or file>` — Read your files so I can answer from them
+### Knowledge
+
+- `/brief [note.md]` — Read or list this chat's text references
+- `/detach` — Stop prioritizing this chat's references
 - `/knowledge [remove <n|path>]` — What files I've learned (and forget some)
+- `/learn [--deep] [--topic "phrase"] <folder or file>` — Read local files and build source-backed topic checks
+- `/ref <topic> | facts <topic> | sources [add <https url>]` — Look a technique up (PBR, Unreal materials, ...) and keep the source in the shared store
 - `/reflect` — Patterns I notice + suggestions for you
+- `/search <query>` — Search memories, ideas, notes and learned files
 - `/summarize <file>` — Summarize a document or code file
 
-**Research**
-- `/research <topic>` — Search the web (no keys), read top 3 pages, answer with [n] sources
-- `/web <url>` — Read a web page and summarize it
-- `/price <product>` — Quick price snapshot from search results (unverified)
-- `/track <url> [target price]` — Track a product page's price; alerts on drops
-- `/prices [check]` — Tracked prices: now / lowest / first
-- `/untrack <n>` — Stop tracking price #n
+### Research
 
-**Music**
+- `/price <product>` — Quick price snapshot from search results (unverified)
+- `/prices [check]` — Tracked prices: now / lowest / first
+- `/research [local] <topic>` — Research the web or search indexed Markdown with local citations
+- `/track <url> [target price]` — Track a product page's price; alerts on drops
+- `/untrack <n>` — Stop tracking price #n
+- `/web <url>` — Read a web page and summarize it
+
+### Music
+
+- `/arrange [genre] [bpm]` — Bar-by-bar song structure with timestamps
 - `/beat [genre] [key] [bpm]` — Full starter beat kit: MIDI + matching sounds + arrangement
 - `/chords [mood] [key]` — Chord progression + MIDI (dark, sad, drill, rnb, lofi, pop, epic, phonk)
-- `/melody [mood] [key]` — Chords + a melody that follows them (MIDI)
-- `/drums [genre] [bpm]` — Drum pattern MIDI (trap, drill, boombap, lofi, house, afrobeats, rage)
-- `/sound <808|kick|snare|clap|hat|ohat|perc|rim|pluck|bell|keys|pad|lead|reese|sub|riser|impact|vinyl> [note]` — Design a one-shot WAV (tuned to your key)
-- `/pack [key]` — Make a whole sample pack in your key
-- `/fl <question>` — How to do something in FL Studio
-- `/arrange [genre] [bpm]` — Bar-by-bar song structure with timestamps
-- `/flcompanion` — Open the FL Companion window
-- `/typebeat <artist> [x <artist>] [bpm] [key] [drill|trap|...] [prod=YourName]` — YouTube type-beat upload kit: titles, description, 500-char tags, hashtags, beat name
 - `/cover <title> [by <artist>] [dark|neon|minimal|grain] [seed=N]` — Original 3000x3000 cover art (+ JPG + YouTube thumbnail)
-- `/master <file.wav> [-14]` — Quick reference master (clean low end, glue, loudness to target, -1 dBTP) - never overwrites
-- `/loudness <file> [reference file]` — Measure LUFS / true peak / LRA, or compare your mix to a reference
-- `/release [title]` — Release checklist + metadata sheet (cover, WAV, ISRC/UPC, splits, pitching)
-- `/splitsheet "<title>" <name:percent[:role]>...  (names: use _ for spaces)` — Split sheet with signature lines (percentages must total 100)
 - `/delaytime <bpm>` — Delay/reverb/LFO times in ms and Hz for every note value at a BPM
+- `/drums [genre] [bpm]` — Drum pattern MIDI (trap, drill, boombap, lofi, house, afrobeats, rage)
+- `/fl <question>` — How to do something in FL Studio
+- `/flcompanion` — Open the FL Companion window
 - `/flpbackup [list] [<projects folder>] [keep=N]` — Versioned zip backup of all your FL Studio .flp projects (read-only on your files)
+- `/loudness <file> [reference file]` — Measure LUFS / true peak / LRA, or compare your mix to a reference
+- `/master <file.wav> [-14]` — Quick reference master (clean low end, glue, loudness to target, -1 dBTP) - never overwrites
+- `/melody [mood] [key]` — Chords + a melody that follows them (MIDI)
+- `/pack [key]` — Make a whole sample pack in your key
+- `/release [title]` — Release checklist + metadata sheet (cover, WAV, ISRC/UPC, splits, pitching)
+- `/sound <808|kick|snare|clap|hat|ohat|perc|rim|pluck|bell|keys|pad|lead|reese|sub|riser|impact|vinyl> [note]` — Design a one-shot WAV (tuned to your key)
+- `/splitsheet "<title>" <name:percent[:role]>...  (names: use _ for spaces)` — Split sheet with signature lines (percentages must total 100)
+- `/typebeat <artist> [x <artist>] [bpm] [key] [drill|trap|...] [prod=YourName]` — YouTube type-beat upload kit: titles, description, 500-char tags, hashtags, beat name
 
-**Media**
-- `/video <info|trim|convert|compress|audio|mute|speed|resize|gif|frames|merge|reverse|crop|rotate> <file> [options]` — Edit videos fast (GPU NVENC when available): trim, compress to size, gif, merge...
-- `/photo <info|resize|crop|convert|compress|rotate|flip|grayscale|sharpen|brighten|upscale|strip|watermark> <file|folder> [options]` — Edit photos (a folder = batch). `strip` removes GPS/EXIF losslessly
+### Media
+
 - `/audiofx <info|normalize|convert|trim|fade|mono|bpm> <file> [options]` — Audio files: loudness (LUFS) info, normalize to -14, convert, trim, fade, BPM
 - `/blender [info|render <file.blend> [frame|start-end] [png|mp4]]` — Render a .blend headless (no Blender window)
 - `/craft [list|install <app>|update [app|all]|open <app> [file]|rollback <app>|remove <app>|cli <app> <args>] [yes]` — Install, update and open ArtCraft's free creative apps (FilmCraft video, PhotoCraft photo...)
-- `/editor [file]` — Quick Editor window: trim, compress, GIF, audio and photo edits with previews
+- `/editor [file]` **Desktop** — Editor window: trim, compress, export presets, GIF, audio and photo edits with previews
+- `/makevideo <prompt or image path> [seconds=3] [fps=24] [size=512] [motion=zoom_in] [seed=N]  |  /makevideo interpolate <clip> [fps=30]` — Make a short video from a still image or a prompt, locally, no credits
+- `/model3d <description>  |  /model3d run <script.py>` — Describe a 3D model; Blender builds it and gives you a preview PNG, .glb and .obj
+- `/photo <info|resize|crop|convert|compress|rotate|flip|grayscale|sharpen|brighten|upscale|strip|watermark> <file|folder> [options]` — Edit photos (a folder = batch). `strip` removes GPS/EXIF losslessly
+- `/skin new <name> [1024|2048|4096] | /skin list | /skin export <name> [style] | /skin camo <name> [seed] | /skin help` — Skin Studio - make CS2 weapon skins (layers, camo patterns, UV islands, TGA export)
+- `/skinstudio [image]` **Desktop** — CS2 Skin Studio window: design original weapon finishes and export Workshop-ready TGAs
+- `/video <info|trim|convert|compress|audio|mute|speed|resize|gif|frames|merge|reverse|crop|rotate> <file> [options]` — Edit videos fast (GPU NVENC when available): trim, compress to size, gif, merge...
+- `/videoplan <prompt> [seconds=3] [fps=24] [size=512] [seed=N]` — Estimate a clip and review any suggested render command
 
-**Files**
-- `/organize <folder> [yes]` — Sort loose files into Images, Video, Audio, Documents... (undo: /revert)
+### Create
+
+- `/create setup [yes] | settings [set <key> <value> | profile <name> | reset] | unload` — Set up, tune or unload local picture and video generation
+- `/fabric plan <label> atoms=<n> [ram=<mb>] [vram=<mb>] [seconds=<s>] | status` — The compute fabric: split a job into atoms, price them, place each on the cheapest tier, run one slice at a time
+- `/hardware [refresh]` — Your CPU, RAM and GPU, and the generation profile KaiYou picked
+- `/hw status | lease <cores> [ram=<mb>] [vram=<mb>] [seconds=<s>] | routes` — Imaginary hardware: what the real machine can back now, rent a slice, and what the router decided
+- `/image <prompt> [--size 1024] [--steps 1] [--seed 7] [--drafts 4] [--no-refine] | /image pick <n>` — Make a picture locally (fast drafts, then the best one refined)
+- `/jobs [pause|resume|cancel <id> | priority <id> high|normal|low | clear]` — Show and control the picture, video and 3D job queue
+- `/plan <title> | <tool>:<op> [out=path] ... | status [id] | pause|resume|stop <id>` — Run heavy creative work step by step, only when the machine has room (governed plan)
+- `/quantum <param>=<v1>,<v2>,... | show` — Compare weighted candidate values using a simulated selection step
+- `/recipe list | show <name> | use <name> [out=<path>] | forget <name>` — Proven step sequences that worked once, ready to adapt and run again
+- `/studio tools | ops <tool> | run <tool> <op> [out=<path>] | recent` — Detect Blender / Unreal / Godot / GIMP and drive them headless for models, PBR materials, renders
+- `/virtual ask <op> [param=value ...] | rule <op> <param>=<source>*<factor> | stats` — Virtual compute: answer from what is derived or remembered before anything is computed
+- `/work <op> [param=value ...] [atoms=<n>] | recent` — One entry point: derived or remembered first, otherwise atoms on leased slices, with the chain recorded
+
+### Files
+
 - `/autosort [on|off|now] [yes]` — Auto-sort finished Downloads while you're idle (off by default)
-- `/dupes <folder> [yes]` — Find duplicate files; move extras to quarantine (never deletes)
-- `/quarantine [empty yes]` — Show or empty the duplicates quarantine
 - `/backup [now|list|add <folder>|remove <folder>]` — Zip KaiYou's memory (+ your folders); keeps 7, daily auto-backup
+- `/dupes <folder> [yes]` — Find duplicate files; move extras to quarantine (never deletes)
+- `/organize <folder> [yes]` — Sort loose files into Images, Video, Audio, Documents... (undo: /revert)
+- `/quarantine [empty yes]` — Show or empty the duplicates quarantine
 
-**PC**
-- `/pc` — CPU, RAM, GPU, disks and top apps at a glance
-- `/top [n] [cpu]` — Biggest processes by RAM (or CPU)
-- `/gpu` — GPU load, temps, VRAM and which apps use it
+### PC
+
+- `/audio` — Audio devices and ASIO drivers (Windows), with FL Studio tips
 - `/big [path]` — Largest folders and files (8 s scan)
-- `/clean [yes]` — Preview, then clear old temp files and crash dumps
-- `/startup` — Apps that start with Windows
-- `/find <name>` — Find files in Desktop, Documents, Downloads, Music...
-- `/open <app|path|url>` — Open FL Studio, a folder, a file, settings or a site
-- `/net` — Local IP, router, internet ping and DNS check
-- `/kill <name|pid> [yes]` — Close a stuck app (asks first)
-- `/power [list|balanced|high|ultimate] [yes]` — Show or switch the power plan
-- `/sysinfo` — Windows version, CPU, RAM, GPU, driver, board
-- `/updates` — App updates available through winget (never installs)
-- `/audio` — Audio devices, ASIO drivers and FL Studio tips
 - `/boost [yes]` — Music session mode: free RAM/VRAM tips + High performance plan
-- `/optimize [gaming|music|apply|debloat|chrome|watch|undo|myths] [yes]` — Scan your PC and suggest tweaks that are proven by benchmarks
+- `/clean [yes]` — Preview, then clear old temp files and crash dumps
+- `/dns [bench] | /dns set <cloudflare|google|quad9> [yes] | /dns reset [yes]` — Benchmark DNS servers and review the proposed change
 - `/doctor [repair [yes]]` — Find problems: crashes, blue screens, failing drives, broken drivers, pending restarts
-- `/dns [bench] | /dns set <cloudflare|google|quad9> [yes] | /dns reset [yes]` — Benchmark DNS servers; switch to the fastest (undoable)
-- `/shadercache [clear [yes]]` — GPU shader cache sizes; clear them to fix stutter after driver updates (undoable)
+- `/find <name>` — Find files in Desktop, Documents, Downloads, Music...
+- `/gpu` — GPU load, temps, VRAM and which apps use it
+- `/kill <name|pid> [yes]` — Close a stuck app (asks first)
+- `/net` — Local IP, router, internet ping and DNS check
+- `/open <app|path|url>` — Open an app (FL Studio too), a folder, a file, settings or a site
+- `/optimize [gaming|music|apply|debloat|chrome|watch|undo|myths] [yes]` — Scan your PC and suggest tweaks that are proven by benchmarks
+- `/pc` — CPU, RAM, GPU, disks and top apps at a glance
+- `/power [list|balanced|high|ultimate] [yes]` — Show or switch the power plan
+- `/shadercache [clear [yes]]` — Inspect GPU shader cache sizes and review clearing options
 - `/speedtest [history]` — Internet speed: download, upload, latency (~35 MB of data)
+- `/startup` — Apps that start with Windows
+- `/sysinfo` — Windows version, CPU, RAM, GPU, driver, board
+- `/top [n] [cpu]` — Biggest processes by RAM (or CPU)
+- `/updates` — App updates available through winget (never installs)
 
-**Safety**
-- `/changes` — Everything KaiYou has changed on your PC (all undoable)
-- `/revert [last|all|<id>] [yes]` — Undo KaiYou's changes - one or all
+### Safety
+
+- `/approvals [list | approve <name> [minutes] | revoke <name> | revoke all]` — Commands that are not proven safe (tier 3) and need your approval before they run
+- `/changes` — List journal entries and inspect available undo options
 - `/restorepoint [yes]` — Create a Windows System Restore point (admin prompt)
+- `/revert [last|all|<id>] [yes]` — Undo supported journal entries
+- `/safemode [on|off]` — Show or change safe mode (starts without plugins after a crash)
 
-**Games**
+### Games
+
 - `/game new <2d-platformer|top-down|3d-starter> <name> | /game list | /game open <name>` — Make a ready-to-play Godot 4 game project (F5 to play)
 
-**Study**
-- `/units <value> <unit> to <unit>   e.g. /units 30 psi to kPa` — Engineering unit converter (SI prefixes, temperature, torque, data...)
+### Study
+
 - `/cite <doi|url> | /cite list` — APA 7 + IEEE citations from a DOI or web page
 - `/focus [25|50] [music|study|...] | /focus stop | /focus stats` — Focus sessions with stats and streaks (use /timer 25m alongside)
+- `/units <value> <unit> to <unit>   e.g. /units 30 psi to kPa` — Engineering unit converter (SI prefixes, temperature, torque, data...)
 
-**Self**
+### Self
+
+- `/absorb [now|status|tidy [yes]|restore <name>]` — Absorb your KaiYou inbox into verified long-term memory
+- `/activity [on|off|today|week|clear yes]` — Optional local app-usage tracker (off by default, app names only)
 - `/build <idea>` — KaiYou writes a new command for itself (tested + safety-scanned, you approve)
+- `/capabilities` — Tools, GPU and resource policy Blackhole discovered on this PC
+- `/center` **Desktop** — Live Command Center
+- `/dashboard` **Desktop** — Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time
+- `/diagnostics [folder]` — Write one ZIP with hardware, timings and errors (secrets and paths removed)
+- `/explore [status|now|setup [yes]]` — What KaiYou is finding out on the web by itself, and why
+- `/learned [reset]` — What KaiYou has learned from using the app (defaults, failures it avoids, slow spots)
+- `/learnweb [status|now|focus <topic> for 2h|focus stop|on yes|off yes|topic add <t>|source add <https url>]` — Manage optional web learning, source choices and bandwidth limits
+- `/manifest [group | tier | words]` — Inspect registered capabilities and their permission tiers
+- `/recall <query>` — Search everything KaiYou has absorbed (files, OCR, media evidence)
+- `/recipes` — Verified tool recipes KaiYou learned for your hardware
+- `/rollback <n> yes` — Go back to an earlier version of KaiYou
+- `/selfbuild <what KaiYou should add or change in itself>` — Queue a self-build goal; KaiYou builds and tests it in a testing version
+- `/selfcheck` — KaiYou checks and repairs itself (runs daily on its own)
+- `/selfrepair [now | show <id> | try <id> | apply <id> yes | discard <id> | on | off]` — KaiYou fixes and improves its own code in a testing version; you approve before it reaches the app
+- `/slices status` — One resource policy: who holds the one heavy slice, and what the policy decided
+- `/subyous` — The focused mini-learners and what each has learned
+- `/tree` **Desktop** — World Tree: the animated picture of KaiYou growing (what it learned, built, fixed, reverted)
 - `/tune [apply yes]` — Self-tune: switch off what you never use, fit AI memory to your habits
-- `/update [yes]` — Update plugins, AI models and the app (git clone or ZIP install; backup, self-test and rollback)
-- Without the window: `python -m kaiyou.cli "/pc"`, `python -m kaiyou.cli --file batch.txt` (one command per line), `--json` for scripts
-- `/safemode [on|off]` — Safe mode: after a crashed start KaiYou skips plugins until it runs cleanly again
-- `/setup` — Tell KaiYou your name, interests and answer style (all optional)
+- `/update [yes]` — Update plugins, AI models and the app (backup + rollback)
 - `/usage` — Which commands you use, how often, how fast
 - `/versions [save]` — KaiYou's saved versions of itself (made before every self-change)
-- `/rollback <n> yes` — Go back to an earlier version of KaiYou
-- `/selfcheck` — KaiYou checks and repairs itself (runs daily on its own)
-- `/activity [on|off|today|week|clear yes]` — Optional local app-usage tracker (off by default, app names only)
-- `/absorb [now|status|tidy [yes]|restore <name>]` — Absorb your KaiYou inbox into verified long-term memory
-- `/recall <query>` — Search everything KaiYou has absorbed (files, OCR, media evidence)
-- `/capabilities` — Tools, GPU and resource policy Blackhole discovered on this PC
-- `/recipes` — Verified tool recipes KaiYou learned for your hardware
-- `/learnweb [status|now|focus <topic> for 2h|focus stop|on yes|off yes|topic add <t>|source add <https url>]` — KaiYou's always-on web learning (1% of your internet, daily cap, polite)
-- `/subyous` — The focused mini-learners and what each has learned
-- `/dashboard` — Learning Dashboard: see what KaiYou is learning, focus it on a topic for a set time
 
-**Tools**
+### Tools
+
+- `/cache  ·  /cache clear [area]` — Show or clear the render and preview cache (Skin Studio layers, Editor frames)
 - `/calc <expression>` — Calculator (math, delay(bpm,div), hz(bpm,div), st(semitones))
 - `/decompile <file>` — Analyze/decompile a file (exe, dll, jar, pyc, apk, flp…)
+- `/panel` **Desktop** — Show or hide the details panel
+- `/team run <roles> | <question> or /team status [id] or /team cancel <id>` — Queue local read-only reviews or inspect and cancel a plan
+- `/timer <minutes>` — Countdown timer in the KaiYou window
 - `/tools` — Which free decompiler tools are installed
-- `/timer 10m [label] | list | cancel` — Countdown timer (runs in this window)
+- `/workers index|survey|gaps|digest [topic] | search <topic> | status [id] | cancel <id> | clear` — Run bounded local tasks that read knowledge and save summaries in HexStore
 
-**AI Model**
-- `/model [name | pull <name>]` — List installed models, switch, or download one
+### AI Model
+
+- `/export` — Export knowledge as Markdown or use a video file and preset for media export
 - `/lite` — Toggle the small fast model (saves VRAM while producing)
-- `/unload` — Free GPU memory now (great before a music session)
+- `/model [name | pull <name> | setup | keepalive | opencode]` — List, switch or download models; /model setup picks a tool-calling model for this PC
+- `/prompt [show | edit | add <line> | set <text> | improve | self on|off | history | revert [n]]` — View or change KaiYou's inner prompt (your Core rules plus its own learned Self notes)
+- `/setup [skip | show | name <x> | interests <x> | tone <x>]` — First-run setup: your name and interests, and a model that fits this PC
 - `/stats` — Memory, knowledge and resource stats
-- `/export` — Export everything I know to a Markdown file (note: `/export <video file> [preset]` is the Editor's export-preset command; see Editor)
+- `/unload` — Ask the model server to release the loaded model
 
-**Plugins**
+### Plugins
+
 - `/plugin list|install|update|remove|enable|disable|new|search|reload` — Manage plugins (install from GitHub / zip, with a safety scan)
 - `/plugins [reload]` — List (or reload) your plugins
 
-Aliases: `/h`→`/help`, `/?`→`/help`, `/mem`→`/memories`, `/rem`→`/remember`, `/td`→`/todos`, `/k`→`/knowledge`, `/dec`→`/decompile`, `/decomp`→`/decompile`, `/c`→`/calc`, `/s`→`/search`, `/models`→`/model`
+### Aliases
 
-Example plugin commands (`/eli5`, `/flip`, `/wordcount`) appear once the example plugin is enabled.
-Make your own: drop a `.py` in `%USERPROFILE%\KaiYou\plugins` or run `/plugin new mytool`.
+`/h` → `/help` · `/?` → `/help` · `/mem` → `/memories` · `/rem` → `/remember` · `/td` → `/todos` · `/k` → `/knowledge` · `/dec` → `/decompile` · `/decomp` → `/decompile` · `/c` → `/calc` · `/s` → `/search` · `/models` → `/model`
 
----
+See [Extending KaiYou](docs/EXTENDING.md) to build a plugin in a test profile.
 
 ## Troubleshooting
 - **"Ollama isn't running"** → start Ollama (Start menu on Windows, the Ollama app on macOS, `ollama serve` on Linux), then send the message again.

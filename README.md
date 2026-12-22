@@ -1,46 +1,62 @@
-# KaiYou AI 1.5.1
+# KaiYou
 
-[![CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml) · [Release checks and next steps](docs/ROADMAP.md)
+[![Main CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml?query=branch%3Amain)
+[First session](START%20HERE.md) · [User guide](kaiyou-app/README.md) · [Documentation](docs/README.md) · [Roadmap](docs/ROADMAP.md)
 
-Open **View > Generation jobs** or **Project progress > Generation jobs** for the same generation queue as `/jobs`. Select a job to check progress, pause, resume or cancel at a checkpoint. For a finished or interrupted job, **Copy to chat** fills a draft. Check the command and send it to run again. Agent reviews have their own `/team status` command.
+KaiYou is a local desktop assistant for working with your files, remembering preferences and using creative tools.
+The Hub brings chat, searchable notes, media editing, Skin Studio and optional FL Studio tools into one workspace.
+You can look up a project note, ask for a review and open the relevant tool without moving your notes between services.
 
-After a normal chat reply, use `/sources` to inspect the file names and saved memory IDs supplied for that reply. These are references, not proof of individual claims. The list lasts for this session and covers the latest answer in each of up to 64 conversations.
+![KaiYou Hub with navigation and workspace](Screenshots/KaiYou%20-%20Hub.png)
 
-Use `/team run research,testing | How should I check a mix for clipping?` to queue two local reviews and a supervisor summary. Use `/team status` for the latest plan, `/team status <id>` for an older one and `/team cancel <id>` to stop work. Open `/team` for role names.
+## Start KaiYou
 
-Plans start on request. Up to 15 unfinished tasks share four worker slots and one model lease per running service. Chat takes priority between calls. Workers may consult local Knowledge. Reviews are suggestions and cannot change files. Objectives and results stay under the profile in data/agent_tasks.json. A restart preserves results and marks unfinished tasks interrupted.
+| What you have | What to do |
+| --- | --- |
+| Windows source checkout or GitHub source ZIP | Open `kaiyou-app\setup_kaiyou.bat`. Use Python 3.12 with Tcl/Tk. Then open **KaiYou Hub.bat** from the repository root. |
+| Windows Portable ZIP with a bundled runtime | Extract the whole folder to a writable location. Run **Verify files.bat** before editing the board, then **KaiYou Hub.bat**. |
+| macOS or Linux source checkout | Use the [Python setup](START%20HERE.md#macos-and-linux) for the classic desktop app. Windows system tools require Windows. |
 
-KaiYou is a private desktop assistant for anyone: a local chat model (Ollama), knowledge search, PC tools, media editing and optional music tools and a CS2 finish designer, in one native app. It runs on any hardware (NVIDIA, AMD, Intel, Apple or CPU only). Windows has the most features; macOS and Linux run the core app.
+Choose a profile in the Hub. Skip model setup to try the offline example below. The [quick start](QUICK%20START.txt) also works as a plain-text guide.
 
-[Quick start](QUICK%20START.txt) · [Project guide](docs/reference/guides/KaiYou%20Project%20Guide.docx) · [Structure and agent handoff](docs/STRUCTURE.md) · [Runtime-agent scaffold](kaiyou-app/docs/AGENT_RUNTIME.md) · [Development plan](docs/reference/MASTER_PLAN.md) · [Development handoff](docs/history/DEV_HANDOFF_1_5.md) · [Latest reported status](project-board/STATUS.md)
+### Try it with the sample notebook
 
-![KaiYou command center](Screenshots/KaiYou%20-%20Hub.png)
+1. In **Knowledge**, import [Research notes.md](Samples/Research%20notes.md).
+2. In **Chat**, enter `/research local pocketgroove`. Look for the 142 BPM exercise comparing two hi-hat patterns.
+3. Enter `/teach response style = concise with examples`, then `/preferences`. To remove it, enter `/forget preference response style`.
+4. With a model running, ask what should stay constant between takes. The note says to keep the bass unchanged. Use `/sources` to inspect the context supplied for the answer.
 
-## First run on any system
+Search and named preferences work without a model. Generated replies currently use a separately installed [Ollama](https://ollama.com) server and a local model.
+Use `/model setup` to preview the recommendation. Optional web research, model downloads and web learning use the network.
+Web learning starts off in a new profile. [Profiles](docs/reference/PROFILES.md) separate data within an account and share its filesystem permissions.
 
-On first start KaiYou offers a short, skippable `/setup`: an optional name and interests, a hardware check, and a model size that fits your PC. It says what would be downloaded and how big it is, and downloads nothing until you answer yes. On macOS or Linux install Python 3.10+ with Tk, then run `python3 -m kaiyou.app` inside kaiyou-app.
+## Explore the workspace
 
-## Run on Windows
+| Goal | Start here |
+| --- | --- |
+| Study a folder of notes | [Import, check recall and watch edits](kaiyou-app/docs/MARKDOWN.md) |
+| Get a second opinion | [Run a read-only team review](kaiyou-app/docs/AGENT_RUNTIME.md) and check `/team status` |
+| Make images or 3D assets | [Create](kaiyou-app/docs/CREATE.md), [3D generation](kaiyou-app/docs/MODEL3D.md) and `/jobs` |
+| Design a weapon finish | [Skin Studio](kaiyou-app/docs/SKIN_STUDIO.md) includes offline preview meshes |
+| Work with music | [FL Companion](fl-companion/README.md) covers the optional integration and its startup watcher |
+| Follow project work | [Project Monitor and board](project-board/README.md) display reported progress independently of generation jobs |
 
-1. Extract the **Windows Portable** release ZIP to a writable folder. The repository source ZIP does not include Python. For a source checkout, install Python 3.12 with Tk and run kaiyou-app/setup_kaiyou.bat.
-2. In a release extraction, run **Verify files.bat** before editing the project board.
-3. Open **KaiYou Hub.bat** and select or create a profile. Use F6 and arrow keys to navigate. Choose Hub settings for text size, contrast and layout.
-4. In Knowledge, import Markdown files or a folder. Type `/research local groove` in Chat to find matching local notes. Try `/teach response style = concise` and `/preferences` for personal settings.
+## Where the project is going
 
-Offline search and named preferences work without a generative model. Conversational generation needs a separately started [Ollama](https://ollama.com) server with a configured model. Local learning updates references and preferences. The hub can schedule 15 guide jobs with up to four simultaneous readers. Automatic web learning starts disabled in a new hub profile.
+The goal is for KaiYou to carry useful knowledge across sessions, check results and reuse verified procedures even when its model changes.
+Today's learning stores references, preferences and outcomes. The [knowledge design](docs/AI.md) explains which connections still need work.
 
-## Production dashboard
+- **Local inference.** Removing the Ollama dependency is planned. The replacement runtime and embedding model remain open. NVIDIA Nemotron is a model candidate.
+- **Computer interaction.** NVIDIA NOCA is a candidate for tasks where direct integrations are missing. The repository includes a [synthetic display fixture](dev/evaluations/noca/README.md). Live desktop control through NOCA is unimplemented.
+- **Performance.** Keep the interface responsive during generation and indexing. [Language choices](docs/reference/LANGUAGE.md) depend on measured performance, output quality and portability.
 
-Open **Project Monitor.bat** for a lightweight, read-only native monitor that refreshes every three seconds without starting a profile or model. For the existing optional browser viewer, open **Project Board.bat**, then visit [the local dashboard](http://127.0.0.1:8766) on that PC. Use **Copy handoff** on any task. Run project-board/monitor.cmd for terminal updates. Agents publish progress with [board.py](project-board/README.md). The GitHub status file is a snapshot of the committed board. Local changes require a Git commit to appear here.
+## Work on the project
 
-![Live board example](Screenshots/KaiYou%20-%20Project%20board.png)
+Start with the [source map](docs/STRUCTURE.md), [development workflow](dev/NEXT_SESSION.md) and [current tasks](TODO.md).
+The package version is defined in [kaiyou/__init__.py](kaiyou-app/kaiyou/__init__.py). A passing branch build does not publish a release.
 
-## Media and storage
+From the repository root, check the checkout with `python verify.py` and `python dev/check_command_inputs.py`.
+See [testing and packaging](docs/reference/HOW_TO_WORK.md) for the test environment and CI coverage.
+Keep private profiles, model weights and generated outputs outside Git. Treat files under `kaiyou-app/tests/fixtures` as analysis inputs and never execute them.
 
-The suite includes original sample music, a controller model and five preview meshes. For the 35 tested Valve models use Download Workshop models inside Skin Studio. Personal profiles and model downloads belong outside Git. Read the [GPU](docs/reference/GPU_VIDEO.md), [FL Studio](docs/reference/FL_VALIDATION.md) and [test](docs/history/REGRESSION.md) reports for hardware coverage and limitations. Test fixtures in kaiyou-app/tests/fixtures are analysis inputs. Do not run them.
-
-The repository license applies to original project code. Bundled runtime components retain their own license notices. Third-party applications and their model packs are obtained separately.
-
-[Add a command, customize or clean up](kaiyou-app/docs/EXTENDING.md) · [Import Markdown and research notes](kaiyou-app/docs/MARKDOWN.md)
-
-In Learning controls, open **Study Markdown** to check recall, watch file edits and run a local team. **Shared notes** shows related topics across the selected notebook. See the [study template](kaiyou-app/docs/MARKDOWN.md).
+The [repository license](LICENSE) covers original project code. Third-party tools, models and assets retain their own terms.

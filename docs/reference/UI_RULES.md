@@ -1,10 +1,8 @@
 # Desktop UI rules
 
-Supplied by the owner on 2026-12-19. They apply to every window in KaiYou and FL Companion. Where they meet an
-older standing rule in `03_RULES_AND_DECISIONS.md`, the standing rule wins (see "Framework" below).
+These requirements apply to KaiYou and FL Companion. Follow the native desktop requirements in [Rules](../RULES.md). The original review was a source inspection on 19 December 2026. Treat its status labels as a baseline.
 
-Status was checked by reading `kaiyou-app/kaiyou/gui.py` on `development`, 2026-12-19. It has not been checked by
-running the app on macOS or Linux. "Missing" means no code for it was found.
+The [shell resize test](../../kaiyou-app/tests/test_hub_menu.py) checks title restoration and control visibility at narrow and wide sizes. The header measures button widths and can use icons when the labels crowd the title. Real scaling, live theme changes and sustained streaming latency still need device checks.
 
 ## 1. Workspace and windows
 

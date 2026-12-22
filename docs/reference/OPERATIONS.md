@@ -1,11 +1,9 @@
-# KaiYou 1.3 architecture and agent handoff
+# Operating, backing up and packaging KaiYou
 
-## First five minutes
-
-1. Read QUICK START.txt. Use the Windows Portable edition to run the hub without a separate Python install. Verify files.bat checks the original archive contents. The editable board will change after first use.
-2. Read [project status](../../project-board/STATUS.md). Confirm the current task in [progress.json](../../project-board/progress.json). Report changes through board.py. A shared copy of the project folder is essential. Extracting a second ZIP makes a separate board.
-3. Use a new profile for experiments and back up any profile before upgrading. Keep profile data, model files, proprietary installers and temporary output out of release archives.
-4. Review the [release checklist](../history/RELEASE_1_3.md) and evidence in [GPU_VIDEO.md](GPU_VIDEO.md), [FL_VALIDATION.md](FL_VALIDATION.md) and [REGRESSION.md](../history/REGRESSION.md). The numbered handoff documents record the earlier 1.2 series.
+1. Choose the right [installation path](../../START%20HERE.md). A source checkout needs Python dependencies. A portable extraction includes a runtime.
+2. Select a [profile](PROFILES.md). Close the application and its workers before backing up the entire profile directory. Keep a separate copy of any original source documents and project assets.
+3. The [project board](../../project-board/README.md) stores progress in its own folder. Back it up separately. Its generated status page reflects the last board write.
+4. Check [automated coverage](HOW_TO_WORK.md), [GPU evidence](GPU_VIDEO.md) and [FL validation](FL_VALIDATION.md) before making hardware claims. A previous release report applies to that build.
 
 ## Structure and ownership
 
@@ -32,7 +30,7 @@ Teach a preference with /teach tone = brief. Use /preferences to review or /forg
 
 ## Passing a task between agents
 
-Run the following in PowerShell from a portable extraction. In the original development tree substitute ../test-runtime/python/python.exe for the bundled interpreter.
+Run the following in PowerShell from a portable extraction. In a source checkout, set `$py = "python"` instead of using the bundled interpreter.
 
     $py = ".\runtime\python.exe"
     & $py -B project-board/board.py list
@@ -59,13 +57,13 @@ See [Markdown](../../kaiyou-app/docs/MARKDOWN.md) for the worked example and [ex
 
 In Learning controls open Study Markdown. Import Samples/Research notes.md. Choose Books, enter a book number and open it. Select a numbered topic, then use Check and Review. Watch edits enables idle refresh for that file. Set Local learners in Hub settings, then use Run team and Shared notes. The two-pass local analysis creates a shared keyword index before connecting topics. Cached reports live in the profile database and are invalidated when the document changes. Each team uses up to 15 scheduled jobs and at most four concurrent workers. A separate guide queue handles bundled documentation. See [Markdown study](../../kaiyou-app/docs/MARKDOWN.md).
 
-## Storage integrity and capacity in 1.3
+## Storage integrity and capacity
 
 Run the read-only check from the Windows Portable folder with the hub idle. It checks existing SQLite stores, verifies Blackhole block hashes and reconstructed files, and parses each existing monthly HexBin archive within the same limits used for downloads.
 
     .\runtime\python.exe -I -B kaiyou-app\dev\check_storage.py
 
-This targets the Live profile by default. Set KAIYOU_HOME to the absolute path of a named profile to check it. Zero web archives is normal when web learning has never saved a page. The audit never downloads data. A failed check is a reason to preserve a copy before repair. Keep the complete profile backup, including blackhole/memory.hxm, blackhole/web-YYYYMM.hxb, data/nova.db, data/learn.sqlite, settings, inbox and locally added plugins.
+This targets the Live profile by default. Set KAIYOU_HOME to the absolute path of a named profile to check it. Zero web archives is normal when web learning has never saved a page. The audit never downloads data. A failed check is a reason to preserve a copy before repair. Keep the complete profile backup, including blackhole/memory.hxm, blackhole/web-YYYYMM.hxb, data/nova.db, data/learn.sqlite, data/hexstore.khs, data/agent_tasks.json, settings, inbox and locally added plugins.
 
 Local learning and study share a batch gate within each hub. Each batch has at most 15 jobs and at most four simultaneous workers. A legacy setting above 15 is lowered on launch. The production board independently accepts 15 running reports and keeps queued tasks and history. Changing a display filter does not start more workers. The limit does not control unrelated processes or external model services.
 

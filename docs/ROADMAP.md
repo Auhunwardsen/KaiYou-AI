@@ -1,50 +1,38 @@
 # Roadmap
 
-Order, not dates. One stage is finished before the next becomes the focus. Status per feature: [FEATURES.md](FEATURES.md).
+This is the order of work for the current checkout. See [features](FEATURES.md) for implementation evidence, [TODO](../TODO.md) for individual checks and [the AI design](AI.md) for the migration requirements. Version numbers in older plans are proposals.
 
-Research and performance ideas from the v5 plan, and what is real in them: [MASTER_PLAN_V5_NOTES.md](reference/MASTER_PLAN_V5_NOTES.md).
+## 1. Establish a knowledge and performance baseline
 
-## Now: 1.6, organized and trustworthy
+- Check recipe freshness and agent access before adding automatic context. Test corrections, conflicting sources, profile isolation, removed references and questions with no supporting evidence.
+- Record answer quality, time to first token, cancellation and peak memory with the existing provider. Keep fixture results separate from live model results.
+- Measure typing and redraw latency during streaming at 125% and 150% display scaling. Repeat during guide indexing and media generation. Check foreground audio on the 10 GB development GPU and record CPU fallback behavior.
 
-1. KaiYou name everywhere, one docs folder, save-first Git rule.
-2. Finish T-09: fault tests for Skin Studio and Editor previews (worker death, timeout, out of memory, closing
-   mid-render).
-3. Undo gaps: `/clean` and the Chrome cache clear are recorded now. Audit the remaining commands.
-4. Closed means closed: built, also after a crash. Try it with a real Ollama and on macOS.
-5. Check that every cache, log, backup and test copy has a size limit. Record idle processor and memory use.
-6. First right-panel layout slice: the Hub has a resizable, saved details panel; keep the shared design adaptable as more windows adopt it.
-7. Review the saved branches below, keep what is better, delete the rest.
+## 2. Remove the Ollama dependency
 
-## Next: 1.7, a brain you can trust
+Compare candidate local runtimes and models against that baseline. Test streaming, tools, shared access for `/team`, embedding replacement, setup, diagnostics, resource release and offline recovery. Validate both a fresh installation and an upgraded profile with Ollama absent. Keep a tested route back to the previous profile and runtime until migration passes.
 
-1. Trust levels are built; check them with a real model.
-2. "Why did you say that" on top of `/sources`.
-3. Snapshot and undo for learning.
-4. "I am not sure" when nothing relevant was found.
-5. Larger answer evaluation, run before each release. It comes first, because item 6 is judged by it.
-6. Links between related items, built on what Blackhole and HexBin store, so memory works as one connected network
-   ([AI.md](AI.md)).
-7. Keep learning inside the open Hub. Verify exit on older profiles with the former tray option enabled.
+## 3. Connect verified knowledge to actions
 
-## Then: 1.8, studios
+- Preserve provenance and check scope on every retrieval. Test a correction after restart and a repeat task after its inputs change.
+- Compare linked retrieval with ordinary search. Require better answers without losing source traceability. Add import recovery and an explanation of which evidence supports each claim.
+- Prefer existing tool integrations. Evaluate NOCA separately in an isolated VM. Require observable outcomes and an action record before considering a reusable procedure.
+- Exercise [shared asset contracts](reference/SHARED_CONTRACTS.md) in two applications. Test duplicate notifications, interrupted delivery and recovery.
 
-1. Exact frame timing everywhere, then proxies, then a simple multi-clip timeline.
-2. CS2: seed preview, smoother surfaces, knives and gloves.
-3. Music and sound from a description, through the same worker, queue and memory checks as pictures.
-4. Coding help that reads a project folder and proposes changes as a diff.
-5. Extend the collapsible right-hand panel consistently across the creative studios.
+## 4. Optimize the parts users wait for
 
-## Later: 2.0, Game Studio
+Profile the [language candidates](reference/LANGUAGE.md) separately. Compare full-frame times as well as raster timings, confirm visual parity, and keep a portable fallback. For T-09, test preview worker failure, cancellation and partial exports. Continue timeline, proxy, audio and asset exchange work against real projects.
 
-Find Unreal, create and open projects, exchange assets, build and test. It starts after the shared project format is
-used by two real apps. Full checklists: [master plan](reference/MASTER_PLAN.md).
+## Reliability work throughout
+
+Review undo gaps, cache and log bounds, shutdown of owned processes, agent budgets and resource contention. Keep old branch evidence until unique changes are understood. The [master plan](reference/MASTER_PLAN.md) and [v5 notes](reference/MASTER_PLAN_V5_NOTES.md) remain research references.
 
 ## Needs real hardware or the owner
 
 Real text-to-video, a real GPU crash, AMD and Intel encoders, installers on a clean PC, compiling the Craft patches,
 and the decisions listed in [IDEAS.md](IDEAS.md).
 
-## Saved branches to review
+## Historical branch review notes
 
 At b2b1034 the old menu branch was merged. Review the remaining patches against current main.
 Check work-fix-agents, work-fix-ui, work-integration-audit, work-ledger, work-single-model-clarity,
@@ -79,7 +67,7 @@ Finished and in git: T-18 (one slice policy), T-22 (partial - dashboard adopted 
 Bridge), T-32 (one entry point), T-33 (video as atoms), T-34 (interconnection + white paper), T-35 (the neural
 system wired to the shared memory and the one slice).
 
-Still open, most useful first:
+These were open at that checkpoint. Check the current queue before scheduling them.
 
 1. **T-19 per-OS pools** - the slice policy must speak to Windows, Linux and macOS. Needs one decision first:
    where the pool definitions live.
@@ -87,7 +75,7 @@ Still open, most useful first:
    names which commands must ask first.
 3. **T-09 fault tests** - Interrupt a multi-file export and a live rendering device in a disposable profile.
    Mocked thumbnail, startup and scene recovery checks are in test_skins.py.
-4. **T-11 branch review** - the remaining `work-*` branches: keep what is better, delete the rest.
+4. **T-11 branch review** - the remaining `work-*` branches: preserve unique work for owner review.
 5. **T-22 the rest of the GUI** - `skeletons.py` is used in the dashboard only; the chat window and the other
    windows still to adopt it.
 6. **Wire `video_plan.render_frame` to the real `videogen` pipeline** so `/makevideo` gains ask-first, per-frame

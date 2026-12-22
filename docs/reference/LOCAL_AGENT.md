@@ -1,11 +1,14 @@
-# Local agent setup, inner prompt and tool calling (added 2026-12-18)
+# Current local model setup and tool calling
 
-KaiYou runs fully local and free on Ollama. This note covers the model plan, the
-inner prompt that both the user and KaiYou can update, and tool calling.
+This guide applies to the Ollama adapter in the current application. [Removing that dependency](../AI.md) is planned. NOCA is a separate computer-use evaluation and has no setup step here.
+
+To try KaiYou without a model, import the [sample notebook](../../Samples/Research%20notes.md) and use `/research local pocketgroove`. For generated replies, start a local Ollama server, then review `/model setup`. The configured address defaults to `http://127.0.0.1:11434`.
+
+[Configuration defaults](../../kaiyou-app/kaiyou/config.py) use `qwen3.5:9b`, `qwen3.5:4b` for lite mode and `nomic-embed-text` for embeddings. The following table shows recommendations for a new setup. Existing profiles can differ.
 
 ## 1. Model plan (`/model setup`)
 
-`kaiyou/model_setup.py` picks a tool-calling model from the detected GPU (any vendor):
+[Model setup](../../kaiyou-app/kaiyou/model_setup.py) uses the first matching hardware tier. These are estimates. Leave room for active applications and the context window.
 
 | VRAM | Model | Context | Lite |
 |---|---|---|---|

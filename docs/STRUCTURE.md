@@ -2,10 +2,8 @@
 
 ## Workspace and release copies
 
-`KaiYou-AI/` is the source checkout. Other folders can be linked Git worktrees with separate
-working files and shared Git history. Run `git worktree list` to see their actual locations.
-Keep one checkout for routine development and use branches for separate changes.
-Compare history and uncommitted edits before retiring any worktree.
+`KaiYou-AI/` is the single source checkout. Its parent holds workspace tools. Run Git, tests, packaging and manifest commands inside the checkout. Work on `main` for the current phase. Secondary worktrees are retired.
+
 Keep profiles, runtimes, archives and release outputs outside the source checkout.
 Build releases from a clean checkout. Check ZIPs with `python verify.py --layout <zip>`.
 Packaging rejects embedded workspaces and nested suite components. In a Git checkout it selects
@@ -25,7 +23,7 @@ flowchart TD
   K --> M[Music<br/>beats, sounds]
   M -.optional helper.-> F[FL Companion]
   S -.drives.-> X[Blender, Craft apps,<br/>later Unreal]
-  B -.uses.-> O[Ollama local models]
+  B -.uses.-> O[Current provider: Ollama]
   B --> H[Blackhole / HexBin]
 ```
 
@@ -39,7 +37,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | Core: commands | Every feature is a command; one registry feeds help, menus and routing | `commands.py`, `capabilities.py`, `intent.py`, `service.py`, `server.py`, `cli.py`, `plugins.py` |
 | Core: safety | Undo, crash recovery, game and audio checks, safe downloads | `journal.py`, `safemode.py`, `polite.py`, `owned.py`, `safe_archive.py`, `updater.py` |
 | Core: storage | Settings, database, caches, shared formats | `config.py`, `store.py`, `memory_io.py`, `diskcache.py`, `shared_contracts.py` |
-| Brain | Chat, memory, learning, agents, self-repair. See [AI.md](AI.md) | `brain.py`, `llm.py`, `learn.py`, `absorb.py`, `webmind.py`, `web_index.py`, `study*.py`, `agent_tools.py`, `agent_runtime/`, `evolve.py`, `selfrepair.py`, `engines/` |
+| Brain | Chat, memory, learning, agents, self-repair. See [AI.md](AI.md) | `brain.py`, `inference.py`, `llm.py`, `hexstore.py`, `learn.py`, `absorb.py`, `webmind.py`, `web_index.py`, `study*.py`, `agent_tools.py`, `agent_runtime/`, `evolve.py`, `selfrepair.py`, `engines/` |
 | Studio: media | Video, photo and audio editing, export | `editor.py`, `editlog.py`, `export_presets.py`, `timebase.py`, `hwenc.py`, media commands in `powertools.py` |
 | Studio: generation | Pictures, video, 3D models, the job queue | `create.py`, `videogen.py`, `model3d.py`, `jobs.py`, `job_panel.py`, `genclient.py`, `genworker.py`, `hwprofile.py`, `vramwatch.py` |
 | Studio: CS2 skins | Skin Studio | `skinstudio.py`, `skins.py`, `finish_library.py`, `weapon_library.py`, `valve_models.py` |
@@ -60,7 +58,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | `dev/git_workflow/` | Git branch previews and draft PR publishing, with focused tests |
 | `project-board/` | Live progress board and its data |
 | `Craft Patches/` | Optional patches for FilmCraft and PhotoCraft. UI patches were never compiled |
-| `archive/legacy/nova-ai/` | Old Nova placeholder menu module and test, kept for reference. Not part of the app; `kaiyou-app/nova/` remains the compatibility shim |
+| `dev/evaluations/` | Isolated answer, transcript, compute and raster evaluations |
 | `Samples/`, `Screenshots/` | Example files and pictures |
 
 Outside Git: `../test-runtime/` (Python for tests and packaging), `../release-candidates/` (built ZIPs),
@@ -69,15 +67,9 @@ data in `%LOCALAPPDATA%/KaiYou/Live`, `%LOCALAPPDATA%/KaiYou/Profiles/<name>` or
 
 ## Branches and working copies
 
-| Where | Purpose |
-| --- | --- |
-| `KaiYou-AI` on `main` | Stable checkout used by the updater |
-| Other worktrees | Check `git worktree list` and each worktree's status before retiring it |
-| `origin/...` | Last fetched state of a GitHub branch |
-| `development` and older work branches | Version and task history. Review T-11 before retiring anything |
+`main` is the working branch. `Kai-v1` has its own CI runs and moves only when explicitly updated. Remote-tracking references reflect the last fetch. Review unique changes on older branches before considering cleanup. See the [session checklist](../dev/NEXT_SESSION.md).
 
-See [the Git workflow](../dev/NEXT_SESSION.md) for publishing a batch and checking other worktrees.
-Never place a checkout inside another checkout's source folders. Preserve unique work before retiring copies.
+The `nova` compatibility files support older imports and updater checks. New code belongs in `kaiyou`. The legacy placeholder menu has been removed.
 
 ## Adding a feature
 

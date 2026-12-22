@@ -4,6 +4,10 @@ Use `/team run research,testing | How should I check a mix for clipping?` to que
 
 Plans start on request. Up to 15 unfinished tasks share four worker slots and one model lease per running service. Chat takes priority between calls. Workers may consult local Knowledge. Reviews are suggestions and cannot change files. Objectives and results stay under the profile in data/agent_tasks.json. A restart preserves results and marks unfinished tasks interrupted.
 
+## Choose the right workflow
+
+Use `/team` for review, `/jobs` for generation and the [project board](../../project-board/README.md) for externally reported work. A review can recommend an action. Its result does not grant permission to perform that action. The [NOCA proposal](../../docs/AI.md) is separate from this runtime.
+
 ## What exists today
 
 - `kaiyou.agent_tools` provides native Ollama tool calling for bounded, read-only tools in KaiYou chat.
@@ -19,7 +23,7 @@ The profile service provides the supervisor in addition to these components.
 | `kaiyou/agent_runtime/roles.py` | Logical supervisor and worker-role names and descriptions |
 | `kaiyou/agent_runtime/registry.py` | Static role catalog and lookup |
 | `kaiyou/agent_runtime/contracts.py` | Plans, user-added role selections, bounded task, outcome, status, budget, and shared-context reference records |
-| `kaiyou/agent_runtime/ports.py` | Future executor, shared-model-pool, and application-capability interfaces |
+| `kaiyou/agent_runtime/ports.py` | Executor, shared-model-pool and application-capability interfaces |
 | `kaiyou/agent_runtime/supervisor.py` | submit/cancel/snapshot protocol (implemented by `engine.py`) |
 
 The eight worker roles are Research, Learning, Developer, Creative, Optimization, Repair, Testing, and Deployment. KaiYou remains the primary intelligence and supervisor role. These are logical roles, not separate resident models.

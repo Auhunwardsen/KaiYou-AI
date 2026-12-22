@@ -1,25 +1,27 @@
-KAIYOU SUITE 1.5.1   |   WINDOWS 64-BIT (core app also on macOS and Linux)   |   QUICK START
+KAIYOU   |   QUICK START
 
-FOR ANYONE: KaiYou works on any hardware (NVIDIA, AMD, Intel, Apple, or CPU only).
-On first start it offers a short, skippable setup (type /setup any time): an
-optional name and interests, a hardware check and a model that fits your PC. It
-shows what would be downloaded and its size, and downloads nothing until you say
-yes. macOS or Linux: install Python 3.10+ with Tk, then in kaiyou-app run
-python3 -m kaiyou.app. Windows-only tools say so instead of failing.
+1. Choose your installation.
 
-1. Right-click the Windows Portable ZIP and select Extract All.
-   Use a short writable location such as your Downloads folder.
-   Move the entire KaiYou folder together. Never launch inside the ZIP.
-   The Windows Portable edition includes Python, Tk and the core libraries.
-   The Live Handoff edition is for developers and needs Python 3.12 with
-   Tk and kaiyou-app\setup_kaiyou.bat before launch.
+   Windows source checkout, GitHub source ZIP or Live Handoff
+   Extract if needed. Run kaiyou-app\setup_kaiyou.bat. Use Python 3.12
+   with Tcl/Tk. The installer downloads Python packages and offers extras.
 
-2. Open Verify files.bat once before editing the project board.
-   Wait for "Core libraries loaded". If any original files are missing,
-   extract again in a fresh folder. Project progress changes as you work.
+   Windows Portable ZIP
+   Extract All to a writable folder. Keep the runtime and launchers together.
+   Run Verify files.bat before using the board. If files are missing, compare
+   a fresh extraction. Do not start the app from inside the ZIP.
 
-3. Run Create desktop shortcut.bat for a KaiYou 1.5.1 icon. Keep the suite
-   in this location or recreate the shortcut after moving it.
+   macOS or Linux
+   Follow the Python and Tk instructions in START HERE.md. From kaiyou-app
+   run python3 -m kaiyou.app for the classic window. Skip the Windows launchers.
+
+2. Decide whether to set up a model.
+   Search and saved preferences work offline without a model. Generated chat
+   currently uses Ollama. The /setup interview is skippable. Use /model setup
+   to preview model requirements before agreeing to a download.
+
+3. Choose a Windows profile.
+
    Open KaiYou Hub.bat. Choose Existing KaiYou profile to use Live.
    A second person can type a new name and press Open KaiYou.
    Keep one hub per profile. If the hub is already open, switch to it.
@@ -79,10 +81,6 @@ python3 -m kaiyou.app. Windows-only tools say so instead of failing.
 
 See START HERE.md for screenshots and docs/reference/guides/KaiYou Project Guide.docx for the tour.
 
-
-
-
-
 To add your own commands see kaiyou-app\docs\EXTENDING.md. Try the optional
 Samples\Extensions\bartime.py plugin in a test profile.
 
@@ -94,4 +92,3 @@ Set Local learners in Hub settings. Choose Run team and then Shared notes.
 The same features work in Chat with /learn books, /learn book 1, /learn check,
 /learn answer followed by your response, /learn team and /learn shared.
 For the course template and storage details see kaiyou-app\docs\MARKDOWN.md.
-

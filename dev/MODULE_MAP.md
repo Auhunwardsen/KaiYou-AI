@@ -1,5 +1,7 @@
 # Module map and duplicates (T-02)
 
+The counts and duplicate groups below are historical. For current dependencies run `python dev/module_map.py` from the checkout root. It prints a report. For navigation see the [module reference](../docs/reference/MODULE_REFERENCE.md) and [source map](../.audit/repo-map.md).
+
 Made on 2026-12-19 from `development`. Refresh with `python dev/module_map.py`. It covers kaiyou-app, fl-companion,
 project-board and dev; it leaves out tests and the owner's Blackhole engine. It reads imports, so calls made
 through strings are not seen.

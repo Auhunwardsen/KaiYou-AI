@@ -1,12 +1,15 @@
 # Ideas and concepts
 
-Not commitments. When the owner says yes to one, move it to FEATURES.md.
+The first section records decisions. Later proposals need evidence and owner approval before implementation. Check [Features](FEATURES.md) for what ships.
 
-## Desktop performance decisions
+## Current design decisions
 
-Keep Tk callbacks in Python and limit each batch before changing the rendering backend.
-Measure long replies separately from the Skin Studio rasterizer. Consider Rust or C++ for the
-rasterizer only after profiling, with pixel parity, cancellation and a portable fallback.
+- **Keep knowledge independent of the model.** Preserve primary records, permissions and source history. Validate a procedure again when its inputs change. Evaluate recall and corrections after restart.
+- **Remove the Ollama dependency.** The current installation still uses it. Compare local inference and embedding options before selecting a replacement. NVIDIA Nemotron is a model candidate.
+- **Evaluate NOCA where direct control is missing.** First evaluate the [synthetic task](../dev/evaluations/noca/README.md). Prefer commands and APIs for repeatable operations. A saved procedure needs fresh permission and outcome checks.
+- **Measure desktop performance separately.** Test chat input latency during streaming, then measure the Skin Studio rasterizer independently. Keep UI callbacks bounded and confirm visual parity, cancellation and a portable fallback.
+
+See the [AI design](AI.md) for current limitations and the [roadmap](ROADMAP.md) for ordering.
 
 ## Language choices by subsystem
 
@@ -24,7 +27,7 @@ The native UI rule still excludes Electron and Tauri. See `docs/RULES.md`.
 - **One place for everything.** A personal command center instead of twenty separate tools.
 - **It grows with you.** It learns what works for this person on this PC and uses that everywhere.
 - **Invisible until needed.** Fast, light, and quiet while gaming or making music.
-- **Always reversible.** Safe to try anything, because it can be undone.
+- **Plan for recovery.** Prefer reversible changes and disclose the limits before acting.
 - **Build on good work.** Use open-source projects and official tools where their license allows it.
 
 ## Waiting for a decision
@@ -51,7 +54,7 @@ reference for what gets built and for what gets refused.
   assumed: NVIDIA, AMD, Intel, Apple or CPU only; Windows, macOS or Linux.
 - **Nothing is hard-coded to one job.** KaiYou is not a music tool, a game tool or a media tool. Gaming, music and
   creative work are *priorities* for when background work must stop (`polite.py`), not the only uses.
-- **The same three rules everywhere.** Anything that changes the PC is journaled and undoable (`journal.py`),
+- **The same three rules everywhere.** Design PC changes with journal and recovery support (`journal.py`),
   anything destructive needs a typed `yes`, and anything that touches files moves to quarantine instead of deleting.
 - **The model is not the app.** Chat and agent roles share one configured local model; every specialist tool
   (ffmpeg, Blender, Whisper, yt-dlp, Blender, FL Companion) is a feature backend, never a second assistant.
@@ -64,7 +67,7 @@ reference for what gets built and for what gets refused.
 | --- | --- | --- |
 | Hardware facts | `hwprofile.py`, `vramwatch.py`, `hwenc.py`, `pctools.py` | Detect, never assume. Every capability check asks this layer |
 | OS and settings | `pctools.py`, `optimize.py`, `journal.py`, `safemode.py` | Read freely; change only through the journal, and only after a yes |
-| Files | `powertools.py`, `disk_cache.py`, `safe_archive.py` | Quarantine, never delete; keep an undo entry |
+| Files | `powertools.py`, `diskcache.py`, `safe_archive.py` | Quarantine, never delete; keep an undo entry |
 | Media | `powertools.py`, `export_presets.py`, `editor.py`, `hwenc.py` | One ffmpeg path, GPU encoders when present, CPU always works |
 | Knowledge | `store.py`, `webmind.py`, `explorer.py`, `absorb.py`, `learn.py` | Learning stays intact and local; the web is budgeted and bounded |
 | Making things | `create.py`, `videogen.py`, `model3d.py`, `craft.py`, `skins.py` | A description in, a file out; workers and queues, never the chat loop |
@@ -72,8 +75,8 @@ reference for what gets built and for what gets refused.
 
 ### Decisions that shape it
 
-- **One checkout, branches only.** No worktrees: `KaiYou-AI/` is the one folder; `main` is what users get,
-  `development` is the active line.
+- **One checkout, branches only.** Work on `main` in `KaiYou-AI/`. `Kai-v1` remains separate. Secondary worktrees are retired.
+
 - **Tiers are derived, never declared.** A plugin cannot claim to be safe: the tier comes from the effect, and
   anything unproven is tier 3 (confirm).
 - **The gate asks only where the owner says so.** `commands.GATED_TIERS` is the list; it starts empty.
@@ -204,16 +207,7 @@ be answered and cannot be computed is refused, never invented.
 
 ### A video is the same idea, and that is the point
 
-`kaiyou/video_plan.py` (`/videoplan`) is the proof that the whole stack is general: **a clip is a job of atoms, one
-per frame**, so nothing new was needed - ask first (the same prompt, settings and seed is a memo hit), cut the
-clip into frames, place each on the cheapest tier, run one frame per leased slice and give the slice back, and
-resume at the first frame still left after a stop. Peak load is *one frame*, not ten seconds of video.
-
-The honest part: this module does not run a diffusion model. It is the **plan** - the frame list, the price of
-each frame, the placement, the resume point - and it hands each frame to whatever renders it (`render_frame`),
-which is the existing `videogen` pipeline, an ffmpeg call, or a test double. So a clip rendered "extremely fast"
-is fast for the same reason everything else is: it is not rendered twice, not rendered at full blast, and not
-rendered while the machine is busy.
+`/videoplan` estimates work and proposes settings. The planning code models frames as individual units and can simulate checkpoint recovery with a renderer callback. A compatible plan can suggest `/makevideo`. The user reviews and submits it separately. One-frame peak memory and per-frame resume remain goals for the actual generation pipeline.
 
 ### What would make it more universal (not committed)
 
@@ -252,7 +246,7 @@ rendered while the machine is busy.
 | Area | Current position |
 | --- | --- |
 | Python | 3.12 or 3.13. 3.14 is tested in CI but optional |
-| Ollama and models | Probe features when running; never hard-code versions. Re-test the default models |
+| Inference providers and models | Probe supported operations and test the selected defaults. Keep existing Ollama behavior covered through migration. |
 | Video models | Only through the worker, behind the memory step-down, after checking the license |
 | Packaging | Try Nuitka against the portable ZIP |
 
@@ -269,9 +263,8 @@ Everything built this session is one idea with four faces, and each face is a fi
 
 Two consequences worth stating plainly, because they are the invention and not a side effect:
 
-1. **A video is the same job.** Every frame is an atom (`video_plan.py`), so a clip is asked first, cut into
-   frames, run one frame per leased slice, remembered, and resumed at the first frame still left. The peak load
-   is one frame.
+1. **Frame scheduling is a prototype.** The planning layer can assign and resume individual frames. Check the real renderer before claiming end-to-end savings.
+
 2. **Nothing is invented.** A slice the real pools cannot back is `refused` with the number; an unknown request
    with no way to compute is `refused`, never faked; "quantum" is exact arithmetic on a superposition of
    candidates, never a claim about a physical quantum computer.

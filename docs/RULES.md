@@ -31,8 +31,8 @@ owner explicitly changes them.
 
 ## The rules that come first
 
-1. **Nothing is lost.** Every change to the PC is recorded and `/revert` undoes it. Anything destructive needs a
-   typed "yes". Move to quarantine, do not delete.
+1. **Protect user data.** Record changes and provide undo wherever possible. Require a typed "yes" for destructive actions. Prefer quarantine. Clearly identify irreversible operations before execution. See [known undo gaps](FEATURES.md).
+
 2. **Never get in the way.** Games, fullscreen apps and audio work come first. Background work pauses and frees
    graphics memory.
 3. **Learning stays intact.** The self-learning system is never removed or bypassed, and learning applies across the
@@ -104,18 +104,10 @@ owner explicitly changes them.
 
 ## Git
 
-- Work lands on the development branch for its target app version. The current `development` branch is the active
-  1.6 line; start each later version from updated `main`.
-- Promote a finished version to `main` through a PR with owner approval. GitHub Auto-Merge waits for required CI; no
-  manual merge is needed. Local checkouts still need to pull remote updates. Never force-push.
-- One branch per piece of work, merged and deleted when done. Unfinished work is committed and pushed, marked WIP.
-- **Save first:** commit and push after every finished step, even unfinished work on a `work-*` branch. The full rule
-  for every AI and helper is in [AGENTS.md](../AGENTS.md).
-- Use the repository's no-reply identity.
-
-Before merging to `main`: the full test suite and GUI tests pass, `python verify.py` passes after
-`python dev/update_manifest.py`, `evolve.validate_install()` and `dev/check_command_inputs.py` pass, CI is green for
-that exact commit, and the changelog, FEATURES.md and `KAIYOU_SELF.md` are current.
+- Use the single `KaiYou-AI` checkout and work on `main` for this phase. Keep `Kai-v1` separate unless synchronization is requested. Preserve existing changes and never force-push.
+- Follow [AGENTS.md](../AGENTS.md) and the [session checklist](../dev/NEXT_SESSION.md) for scoped commits, the shared handoff and verification. Use the repository's no-reply identity.
+- Check the diff, run targeted tests and `python verify.py`, and confirm the command checks. The local pre-commit hook refreshes `SHA256SUMS.txt` via `.audit/update_manifest.py`. Recheck the manifest after committing.
+- Watch CI on the pushed commit. Both `main` and `Kai-v1` run the full configured matrix. A green workflow establishes automated test results only. Publishing builds and promoting releases are separate decisions.
 
 ## Docs must evolve with the code (always on)
 
@@ -133,5 +125,4 @@ commit**, and says so in the commit message:
 
 A doc that contradicts the code is a bug. When a decision changes, the old wording is **replaced**, not left to
 argue with the new one; when something is dropped, it is moved to "Declined" or "Parked" with the reason, never
-silently deleted. The manifest (`python dev/update_manifest.py`) is regenerated before the commit, and
-`python verify.py` must pass. Docs are not a report written at the end; they are part of the change.
+silently deleted. Review added and removed files before rebuilding manifest membership with `python dev/update_manifest.py`. It also includes eligible untracked files. For edits to existing entries use `python .audit/update_manifest.py`. Run `python verify.py` before committing. Docs are not a report written at the end; they are part of the change.

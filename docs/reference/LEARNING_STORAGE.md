@@ -1,4 +1,18 @@
-# Behavioral learning storage
+# Knowledge and learning storage
+
+## Which record do I need?
+
+| Question | Start with | Limit |
+| --- | --- | --- |
+| What preference did I save? | `/preferences` in this profile | Removing the preference leaves earlier chat messages intact. |
+| What was in a file? | `/research local <topic>` and the original document | Reimport edits or enable the appropriate watcher. Indexing makes a copy. |
+| What informed the last reply? | `/sources` in the conversation | References show supplied context. They do not establish which sentence came from which source. |
+| Which setting worked? | `/learned` and behavioral events | Results describe a past workload. Recheck current hardware and inputs. |
+| What did a review produce? | `/team status <id>` | The plan record and a HexStore outcome have different lifetimes and purposes. |
+
+Each profile can hold multiple kinds of records. [AI and knowledge](../AI.md) describes how retrieval is intended to evolve. Check source age, permission and the current task before reusing any stored procedure.
+
+## Behavioral learning
 
 KaiYou and its companion tools share `data/learn.sqlite` under the current KaiYou profile. Each recording commits one SQLite transaction. Indexed time and event columns support filtered reads, and the same transaction removes entries outside the newest 2,000. Recent preferences, failure streaks, and timing insights use the same 60-day window as before.
 
@@ -19,7 +33,7 @@ Automatic learning applies user-selected or configured source text to the profil
 ## How memory works (plain language)
 
 KaiYou never retrains the model. It saves what it learns as small rows in a local database and puts the most
-relevant rows into every prompt. The whole loop, in order:
+relevant rows into a prompt when retrieval finds matches. The whole loop, in order:
 
 1. You chat. When the answer is finished the exchange is queued (`Brain.queue_exchange`) and the queue is saved to
    the database, so a crash does not lose it.
@@ -39,11 +53,13 @@ relevant rows into every prompt. The whole loop, in order:
 
 ## Data layout
 
-Everything lives under the KaiYou home folder (`KAIYOU_HOME`, default `~/KaiYou`):
+Paths below are relative to the selected [profile home](PROFILES.md). The classic app defaults to `~/KaiYou`. A named Hub profile uses a separate folder.
 
 | Path | What |
 |---|---|
 | `data/nova.db` | Chats, facts, ideas, notes, to-dos, liked answers, corrections, preferences, taught-file passages, study progress, alerts, small key/value settings (profile text, learner queue) |
+| `data/agent_tasks.json` | Saved review plans and task status. Restart interrupts unfinished work. |
+| `data/hexstore.khs` | Versioned records used by the agent runtime and other consumers. Export and verify before testing restore. |
 | `data/learn.sqlite` | Behaviour layer: what you pick and what fails (names and timings only) |
 | `data/config.json` | Settings (`memory_max_mb` caps the size of `nova.db`, default 2048 MB, 0 = no cap) |
 | `data/nova.db.pre-migration-v<N>.bak` | Copy kept before the first migration of an older database |
@@ -77,6 +93,9 @@ drops dismissed alerts older than 30 days, and returns free space to the OS. If 
 facts and preferences are never dropped for size. Run it by hand with `/memory tidy`.
 
 ### Backup and move to another PC
+
+For a full backup, close the profile and copy its entire directory, including HexStore, configuration, behavioral history and review records. Preserve original documents separately. Test restoration into a disposable copy before replacing a working profile.
+
 `/memory export [file] [--chats]` writes one JSON file (format `kaiyou-memory`, version 1) with facts, ideas, notes,
 to-dos, liked answers, corrections, preferences and the profile text. `/memory import <file>` merges it: entries
 that already exist are skipped, so importing twice changes nothing. Vectors are not exported; the learner rebuilds

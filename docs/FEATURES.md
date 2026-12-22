@@ -1,8 +1,19 @@
-# Features
+# Features and evidence
 
-Everything the owner asked for, with its state. Statuses come from reading the code on 2026-12-19, plus the recorded
-hardware checks. **Built** has code and a test. **Simulated** was tested without the real model or hardware.
-**Partial** works in part. **Missing** has no code. A name in `code` is the command.
+**Built** means there is an implementation and a test. **Simulated** means a stand-in was used. **Partial** identifies an available subset. **Planned** and **Missing** indicate work outside the current product. Hardware reports describe the tested devices only.
+
+## Knowledge, models and integration
+
+| Capability | Status | Evidence or remaining work |
+| --- | --- | --- |
+| Local inference interface | Partial | `inference.py` defines the provider and `service.py` accepts one. The standard installation still uses Ollama. |
+| Remove Ollama from the standard installation | Planned | Select and validate local chat and embedding support, migrate profiles, and test without Ollama installed. |
+| NVIDIA Nemotron as a reasoning model | Evaluation pending | Compare model quality, tool accuracy, latency and memory before selecting defaults. |
+| NOCA for unfamiliar applications | Planned evaluation | The [fixture](../dev/evaluations/noca/README.md) tests text layouts. A live agent has not been integrated. |
+| Recall across sessions | Partial | Profile records, preferences and imported sources persist. `/sources` is session-scoped. Claim-level attribution remains open. |
+| Reuse a verified procedure | Partial | HexStore and recipe records exist. Validate permissions and freshness before expanding automatic retrieval. |
+| Native acceleration for Skin Studio | Experimental | The [Rust benchmark](../dev/evaluations/raster/README.md) compares raster output with NumPy outside the app. |
+| Shared project assets | Partial | [Versioned contracts](reference/SHARED_CONTRACTS.md) have fixture tests. Live delivery and recovery across applications remain open. |
 
 ## Core
 
@@ -33,19 +44,19 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Compute fabric (`/fabric`, `compute_fabric.py`) | Built | The algorithm: split a job into atoms, price each (remembered after the first run), place each on the cheapest tier that can hold it, run one slice per atom and give it back. Peak load is the largest atom, not the sum; a refused atom fails with its reason; a deferred one waits; an atom already done is skipped (reuse, not recompute) |
 | Virtual compute (`/virtual`, `virtual_compute.py`) | Built | Answers before it computes: a learned derivation rule (`height = width * 0.5625`) answers a missing parameter with its chain and no run; a memo keyed by a fingerprint of what was asked (op + sorted params + quality) answers a repeat with the seconds it saved; only an unknown request reaches a real leased slice, and an unknown one with no way to compute is refused, never invented |
 | One entry point (`/work`, `dispatch.py`) | Built | `work(request, run, atoms)` asks the virtual machine first (derived, then memo), falls to the compute fabric with a lease per atom, remembers what it computed, and returns a **Chain** that says what answered, what ran and what was saved; `/work recent` reads the last chains |
-| Video as atoms (`/videoplan`, `video_plan.py`) | Built | A clip is a job of one atom per frame: ask first (the same prompt, settings and seed is a memo hit), cut the clip into frames, place each on the cheapest tier, run **one frame per leased slice** and give the slice back, remember the finished clip, and resume at the first frame still left after a stop. Peak load is one frame, not ten seconds of video |
+| Video planning (`/videoplan`) | Partial | The planner estimates frame work and can suggest a separate `/makevideo` command. Per-frame resume in the real renderer remains open. |
 | Studio tab (`/studio`) | Built | The hub's Studio page and the `/studio` command: the tools KaiYou can drive (probed, never assumed), the slices it has leased, the plans it has run and the recipes it keeps - all read from the shared store, nothing started from the page |
 | One resource policy (`/slices`, `slices.py`) | Built | One heavy job at a time, whoever asks: the fabric, the video plan and the governed plan all take the same slice before leasing, and a second request waits instead of failing. One place decides, so two parts cannot lease at once |
 | The neural system's shared memory (`agent_runtime/neural.py`) | Built | Every task that ends is written into the shared HexStore the rest of KaiYou reads, a task holds the one heavy slice while it works and gives it back, and a held slice makes the next task wait instead of fail |
 | Interface craft shared by every window (`skeletons.py`) | Partial | Skeleton loading bars, inline notice, toast, empty state, focus ring, hover state and reduced-motion check, all from theme colours; dashboard and chat adopt them (the chat list shows skeleton bars while its first load runs) |
-| Shared, verified, versioned knowledge file (`hexstore.py`) | Partial | One file per profile (`data/hexstore.khs`): records as bytes, every write a new revision with a checksum in its log, file locked so parallel agents can append, bounded by a size and record limit, corrupt or missing file reads as empty. `put/get/remove/search/stats/verify/log/export/restore`, `shared_store()`. Used by diagnostics and agent_runtime/neural.py. Open handles refresh on file replacement. Restore metadata still needs review |
+| Shared, verified, versioned knowledge file (`hexstore.py`) | Partial | One file per profile (`data/hexstore.khs`): records as bytes, every write a new revision with a checksum in its log, file locked so parallel agents can append, bounded by a size and record limit, corrupt or missing file reads as empty. `put/get/remove/search/stats/verify/log/export/restore`, `shared_store()`. Used by diagnostics and agent_runtime/neural.py. Open handles refresh on file replacement. Restore preserves exported metadata. Lock recovery needs separate review |
 | Permission tiers 0-3, one approval prompt per tier | Partial | Tiers derive from `effect` in the registry; `/approvals` records an owner's approval; the gate (`commands._tier_gate`) is wired but `GATED_TIERS` is empty, so no command asks yet (T-12) |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
 | Light and dark theme, text size, accent colors | Built | |
 | Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |
 | Tray icon | Partial | Tested, Windows only |
 | Collapsible right-hand panel | Partial | Hub details panel is resizable, remembers its state and shows selected chat/item details; other windows still need context-specific panels |
-| Closing, or crashing, stops everything KaiYou started | Built | Tried with stand-in processes, not a real Ollama. Not tried on macOS |
+| Owned process shutdown | Built (simulated) | Check actual model lifetime and macOS behavior. Preserve independently started services |
 | Works on any GPU or none | Built | Real AMD and Intel checks |
 
 ## Brain
@@ -82,7 +93,7 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | Own lightweight Blender-like editor | Missing | Decide: simple viewer and editor, or Blender only |
 | Generation queue and panel, `/jobs` | Built | |
 | CS2 Skin Studio | Built | |
-| CS2 pattern seed preview | Built | Material Generator has a Seed slider that re-renders the 2D/3D preview and four random-seed thumbnails to adopt; smoother per-vertex normals shade the 3D preview. The 3D preview worker is polled every 2 ms (now 200 ms), so orbiting no longer waits a tick per frame |
+| CS2 pattern seed preview | Built | Material Generator has a Seed slider that re-renders the 2D/3D preview and four random-seed thumbnails to adopt; smoother per-vertex normals shade the 3D preview. The window polls more often during active preview work. Measure frame time separately from polling cadence |
 | CS2 knives and gloves | Built | Import OBJ offers a recent-files menu and flags a mesh with no UVs in the model label and status line |
 | FilmCraft and PhotoCraft patches | Partial | UI patches were never compiled |
 
@@ -121,7 +132,6 @@ hardware checks. **Built** has code and a test. **Simulated** was tested without
 | --- | --- | --- |
 | Command center with live agent progress | Partial | Shows state and age, not percent. Workers must report |
 | Docs that explain the project to other AIs | Built | This folder |
-
 
 ### Video plan handoff
 

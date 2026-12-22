@@ -1,5 +1,8 @@
-# KaiYou Core
+# KaiYou application package
 
-- [Blackhole engine](engines/blackhole/README.md)
-- [User interface](ui/README.md)
-- [KaiYou app](../README.md)
+The Hub starts through `profiles.py` and `live_center.py`. The classic window starts in `app.py`.
+`service.py` connects a profile to commands, model calls and the indexed knowledge store.
+The UI consumes events from that service. Worker results, preferences and learning records belong to the selected profile.
+Use the [module reference](../../docs/reference/MODULE_REFERENCE.md) to trace a change to its tests.
+
+[Desktop UI](ui/README.md) · [Blackhole engine](engines/blackhole/README.md) · [User guide](../README.md)

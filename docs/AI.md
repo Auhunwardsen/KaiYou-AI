@@ -1,8 +1,10 @@
-# AI structure
+# How KaiYou uses models, knowledge and tools
 
-KaiYou is one AI. The roles, learners and tools below are parts of it, not separate assistants. Chat and every runtime
-agent role use the same configured local reasoning model through one shared pool; roles never launch or select
-separate models. Image, video and other specialist generation backends are feature tools, not worker agents.
+KaiYou should be able to pick up a project later, explain what it remembers, carry out authorized work and check the result. Changing the model should preserve the user's notes, preferences and verified procedures. This page separates what runs today from the proposed design.
+
+## What runs today
+
+Chat and in-app review roles share a configured reasoning model. A shared pool gives foreground chat priority between calls. Image, video and 3D generation use separate specialist tools. Commands, saved preferences and local search can still be useful when the model is unavailable.
 
 ```mermaid
 flowchart TD
@@ -15,37 +17,50 @@ flowchart TD
   SUP --> W[Roles: research, learning, developer, creative,<br/>optimization, repair, testing, deployment]
   W --> G{Permission gate}
   G -->|read-only| RO
-  G -->|changes something| Y[Blocked: needs the user's yes]
+  G -->|changes something| Y[Blocked by the read-only gateway]
   K --> L[Local model<br/>Ollama, one shared lease]
   W --> L
 ```
 
-## NVIDIA NOCA evaluation
+## Removing the Ollama dependency
 
-[NVIDIA Labs Open Computer Agent](https://github.com/NVIDIA/NOCA) runs computer-use experiments.
-Its Go CLI manages a Python agent in OpenShell and a separate desktop target. It needs a model
-endpoint. Keep the existing Ollama pool and use NOCA only as an optional external test harness.
-No agent services are installed by KaiYou.
+**Current implementation.** [KaiYouService](../kaiyou-app/kaiyou/service.py) accepts an [InferenceProvider](../kaiyou-app/kaiyou/inference.py). It defaults to [LLM](../kaiyou-app/kaiyou/llm.py), which speaks Ollama's API. The default configuration uses `qwen3.5:9b`, `qwen3.5:4b` in lite mode and `nomic-embed-text` for embeddings. Hardware recommendations and saved profiles may differ. See [current model setup](reference/LOCAL_AGENT.md).
 
-A first trial could use a disposable VM with a fake service, synthetic chat data and no personal
-credentials. Ask the agent to inspect a streaming table at two window widths. Compare the visible
-headings and row cards against test_transcript.py. Review approvals and recorded actions before
-discarding the VM. Keep terminal access and live desktop control out of this trial.
+**Agreed direction.** Remove the requirement to install or run Ollama. The local inference runtime, model distribution method and embedding replacement remain open. NVIDIA Nemotron 3 Nano 4B is a candidate for comparison. Model selection and computer interaction are separate decisions.
 
-## Local model evaluation
+| Responsibility | What needs to survive migration |
+| --- | --- |
+| Chat and reviews | Stream tokens, cancel during load and generation, handle structured output and tool calls, and share one reasoning lease. |
+| Knowledge | Preserve original records and source IDs. Check embedding identity and dimensions before reuse. Rebuild incompatible vectors from source and verify recall. |
+| Setup and diagnostics | Replace provider-specific discovery, downloads, settings, health probes, errors and status keys. Check first run, upgrades, offline startup and older clients. |
+| Resource management | Release owned resources, respect games and audio work, and recover from insufficient memory. Keep useful paths for CPU and non-NVIDIA systems. |
+| Evaluation | Use identical prompts, documents and disposable profiles. Compare correct answers, unsupported claims, tool refusals, first-token delay, peak RAM/VRAM and cancellation. Record failures and a rollback procedure. |
 
-[NVIDIA Nemotron 3 Nano 4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16)
-is an open-weight text model under the NVIDIA Nemotron Open Model License.
-[Ollama lists the local 4B tag](https://ollama.com/library/nemotron-3-nano:4b).
-In a disposable profile, record the original model and lite setting. With download approval,
-use `/model pull nemotron-3-nano:4b` and then `/model nemotron-3-nano:4b`.
-Switching writes the chat setting and clears lite mode. Keep embeddings and graphics backends unchanged.
+The interface alone does not complete the migration. `brain.py` still handles `OllamaError`, `service.py` exposes an `ollama` status field and `pctools.py` probes the local server directly. The [six-case answer evaluation](../dev/evaluations/README.md) currently exercises the existing provider. Repeat it with a candidate before changing defaults.
 
-Compare first-token delay, peak memory and tool-call accuracy with the current model on the same
-prompts. Check cancellation during load, shared access from /team, offline use, permission prompts
-and fallback under memory pressure. Restore the original profile after testing. Live evaluation is pending.
+## NVIDIA NOCA and application interaction
 
-## The idea: one connected network
+[NVIDIA Open Computer Agent](https://github.com/NVIDIA/NOCA) is a possible way to operate an application that lacks a usable API. It needs a configured model endpoint. KaiYou currently has no live NOCA integration.
+
+Prefer a direct command or API when available. For an unfamiliar interface, the proposed flow is to identify the goal, check permission, try a bounded interaction, verify the resulting application state, then record a reusable procedure with its prerequisites. Check the application version and permissions each time. A successful run never grants future authority.
+
+The [synthetic transcript fixture](../dev/evaluations/noca/README.md) exercises KaiYou rendering only. A first computer-use trial would inspect wide and narrow tables in a disposable VM with fabricated data, no personal credentials or shared drives, and no shell or live desktop access. Compare observations with the expected rows and review the action log. No trial result is claimed.
+
+## What it means to remember a task
+
+Suppose a user asks KaiYou to improve video generation while a music project is playing. A useful answer needs the user's priority, the current audio workload, earlier timings and the outcome of a comparable job. A saved benchmark alone cannot establish current free memory.
+
+| Information | Current evidence | Next check |
+| --- | --- | --- |
+| Preferences and facts | `/teach`, `/preferences` and profile records | Correct a preference, relaunch and check another profile cannot retrieve it through the app. |
+| Project history and sources | Stored conversations, indexed files, references and `/sources` | Distinguish a cited passage from a model inference. Replace or remove a source and retest. |
+| Procedures and results | Recipes, behavioral events and versioned HexStore records | Check freshness, input versions, scope and successful output before reuse. |
+| Live conditions | Hardware probes, resource checks and job status | Recheck before starting work. Defer or stop if the foreground workload changes. |
+| Mistakes and uncertainty | Corrections, recorded failures and missing-evidence evaluation cases | Reject stale advice, report unknowns and verify a correction on a repeat task. |
+
+The longer-term goal is to connect these records across authorized tasks. Preserve origin, revision, scope, timestamp and verification evidence. A retrieved note can inform a decision. It cannot authorize a command. See the [storage guide](reference/LEARNING_STORAGE.md) and [integration roadmap](ROADMAP.md).
+
+## Connecting records across tasks
 
 The owner's goal is for KaiYou to work like a neural network: every part is connected, what one part learns helps the
 others, and useful connections get stronger. In KaiYou that means:
@@ -76,6 +91,7 @@ The owner's engine is the network's long-term memory, not an extra. New parts bu
 | --- | --- | --- |
 | Blackhole (`absorb.py`) | Takes in inbox files, stores each once, compressed and checked, and keeps tested recipes for this PC | Runs by itself when idle, while the Hub is open |
 | HexBin (`webmind.py`) | Fetches approved pages within the daily limit and keeps verified monthly files | Runs when web learning is on |
+| HexStore (`hexstore.py`) | Stores versioned records, including agent outcomes. `agent_runtime/neural.py` can return references to related records. | Implemented. Verify access and freshness before expanding automatic context. |
 | Links table | Connects items by their Blackhole or HexBin source, so a link always leads back to stored, checked content | Planned |
 
 Rule for the links: they point to what the engine stores and never copy it. The engine files stay unedited; KaiYou adds
@@ -87,7 +103,7 @@ to them from `absorb.py` and `webmind.py`.
 | --- | --- |
 | Open and in use | Chat first. Background work waits |
 | Open and idle | One learning step at a time, if the PC is free |
-| Game, audio work, battery or busy PC | Learning pauses and the model leaves graphics memory |
+| Game, audio work, battery or busy PC | Background work can defer. The app can request a model unload. Actual resource release depends on the backend. |
 | Closed | The Hub stops its workers and starts no learner, including for older profiles. |
 
 ## Who decides what
@@ -96,7 +112,7 @@ to them from `absorb.py` and `webmind.py`.
 2. **KaiYou** answers, picks tools and supervises. Chat goes before background work.
 3. **Roles** are bounded workers started by `/team`. They can read and advise. They cannot change files or start more
    work without limits: at most 15 tasks, 3 levels, and a budget of calls, context and time.
-4. **Learners** run when the PC is idle and only add knowledge.
+4. **Learners** can index approved sources during idle time. Candidate code changes have a separate review process.
 
 ## What it remembers
 
@@ -106,6 +122,7 @@ to them from `absorb.py` and `webmind.py`.
 | Knowledge | Chats, facts, notes, imported files, saved web articles | `store.py`, `absorb.py`, `web_index.py` |
 | Behavior | Which settings worked or failed on this PC | `learn.py` |
 | Archive | Compressed reference store | `engines/` (Blackhole / HexBin) |
+| Agent results | Review status and shared outcome records | `data/agent_tasks.json` and `data/hexstore.khs` |
 
 Learning adds reference material and preferences. It does not retrain the model, and the docs must not claim it does.
 
@@ -115,10 +132,10 @@ Learning adds reference material and preferences. It does not retrain the model,
 | --- | --- | --- |
 | Conversation and corrections | During chat | Stays in the profile |
 | Files and folders the user adds | On request, watched files when idle | Text up to 32 MiB a file |
-| The web (subYous) | Idle and switched on, or `/learnweb focus` | 1% of the connection, daily cap, approved sources |
+| The web (subYous) | Idle and switched on, or `/learnweb focus` | Configured bandwidth limit, daily cap and approved sources |
 | Its own errors and slow commands | Idle | Testing copy only, applied on yes |
 
-## Known gaps, in order
+## Open knowledge questions
 
 1. **Trust.** Built: every passage is marked you, file, learned or web, in that order, and web text cannot push out the
    user's own. Next: check with a real model, and languages other than English.
@@ -136,7 +153,7 @@ the single-model rule for the app's runtime.
 | Who | Does | Does not |
 | --- | --- | --- |
 | Lead | Plans, reviews diffs, runs tests, integrates and approves releases | Hand over owner decisions |
-| Optional helpers | One bounded task each, own branch and tests, report evidence | Merge to a release branch or overlap another helper's files |
+| Optional helpers | One bounded task each, scoped files and tests, report evidence | Merge to a release branch or overlap another helper's files |
 
 A task for a helper states the goal, the files it may change, the check that proves it and what to report. Development
 helpers are not bundled with or started by KaiYou. Details:

@@ -13,7 +13,7 @@ slow spot justifies native code, so those stay ideas until a measurement says ot
 | v5 section | Idea | KaiYou today | Where it belongs |
 | --- | --- | --- | --- |
 | 2 Release sequence | 1.5.3 … 2.0 milestones | Not followed. KaiYou is on 1.6 now | [ROADMAP.md](../ROADMAP.md) owns order |
-| 3 Polyglot stack | Rust `kai_core`, PyO3, wgpu, MaterialX, FunDSP | None of it is built. Measured: Python is not the bottleneck for chat, generation or export | [LANGUAGE.md](LANGUAGE.md) decides |
+| 3 Polyglot stack | Rust `kai_core`, PyO3, wgpu, MaterialX, FunDSP | No Rust core ships. A [standalone Rust raster pilot](../../dev/evaluations/raster/README.md) compares one CPU stage with NumPy | [LANGUAGE.md](LANGUAGE.md) decides |
 | 4A 3D studio | Parametric shapes, CSG, MaterialX node editor | Skin Studio does 2D/3D previews; `/model3d` drives Blender | Idea. Blender already does this |
 | 4B Audio studio | Lock-free audio, FunDSP, MIDI timeline | `music.py` bridges to FL Companion | Idea. FL Studio already does this |
 | 4C Video/VFX studio | Zero-copy GPU decode, node compositor, OCIO | Editor + FFmpeg + hwenc (NVENC/AMF/QSV) | Partial. Craft apps own the GPU pipeline |
