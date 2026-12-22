@@ -33,7 +33,7 @@ Dashboard and chat use shared loading indicators. Dashboard also uses notificati
 | Rule | Status |
 |---|---|
 | Tab moves between controls, arrows move in lists, Esc closes dialogs | To check window by window |
-| Searchable command palette on Ctrl/Cmd+K | Partial: Ctrl/Cmd+Shift+P opens the palette; Ctrl/Cmd+K puts the cursor in the message box |
+| Searchable action palette with a distinct input shortcut | In chat, Ctrl/Cmd+Shift+P opens the palette and Ctrl/Cmd+K focuses the message box. Preserve both bindings unless an explicit migration is tested. |
 | Right-click menus on items | Partial: conversation and item lists |
 | Tooltips on icon-only buttons with the action and its shortcut, e.g. "Export (Ctrl+E)" | Done for the main window |
 
@@ -54,12 +54,27 @@ Dashboard and chat use shared loading indicators. Dashboard also uses notificati
 5. No emojis. Use the icon set in `kaiyou/icons.py`.
 6. Check at 100%, 125% and 150% scaling and at the smallest allowed window size.
 
-## 6. Build order
+## Command simplification and visual overhaul
 
-The Hub uses the T-06 command registry. Windows checks cover first-use monitor navigation, repeated menu population, tray registration and Skin Studio pane saving. Check physical monitor transfers, OS notification delivery and other platforms separately.
+T-61 sets the new design for the entire KaiYou Hub, including the main shell and Home. T-56 simplifies command discovery and T-57 extends the redesign across all applications. T-22 covers adoption of existing controls. Record each surface’s current behavior and follow a complete task before changing the layout.
 
-1. Shortcut helper (Ctrl/Cmd), tooltips with shortcuts, dialog button order. Small, and everything else uses them.
-2. Splitters, saved pane widths, off-screen window recovery.
-3. Menu bar built from the capability registry (T-06), so menus, palette and help never disagree.
-4. Light theme and following the system theme.
-5. Hub right-hand details panel, then the tray icon. Extend the same layout to other windows as their workflows need it.
+| Surface | Proposed layout and navigation | End-to-end check |
+| --- | --- | --- |
+| First run, profiles, settings and help | Group setup by need. Show the active profile, optional dependencies and return path. | Start without a model, change a preference and return to the same project. |
+| Main Hub shell and Home | Redesign branding, global navigation, project switcher, workspace launcher, recent work, status and recovery. Keep frequent actions visible and advanced controls searchable. | Start fresh or resume work, switch tools, return home and reopen the right project after restart. |
+| Chat, knowledge and study | Stable destinations, focused work area and optional details. Keep recent items, search, sources and Back within reach. | Find a note, review its source and return to a draft without losing selection or scroll position. |
+| Dashboard, World Tree, agents, jobs and monitors | Group by project and status. Separate observations, pending approvals, failures and completed outputs. | Follow a review to its evidence, stop a job and locate partial work. Keep the browser board and native viewers consistent about status. |
+| Editor, Create, Skin Studio, 3D and Craft integration | Prioritize preview space, contextual tools, timeline where appropriate and collapsible properties. | Open, revise, preview and export without hunting through unrelated commands. Preserve unsaved edits during a failed export. |
+| FL Companion and music tools | Prioritize transport, patterns, audition and export. Show the active output destination. | Preview a pattern, adjust it and export MIDI via keyboard and mouse. |
+| PC tools, diagnostics, plugins and repair | Separate inspection from changes. Show affected items, consent and recovery before applying. | Inspect a proposed change and cancel without side effects. |
+| Game Maker within the Hub | Connect a design brief, asset library, scene preview, play test and build results. | Trace an object back to its material and sound, replace one asset and return to the same scene. |
+
+Apply the review to all owned windows, dialogs and companion surfaces. For external applications, redesign the KaiYou controls and handoff. Keep third-party editors under their own control.
+
+1. Inventory commands, aliases and competing UI paths. For each intent record the current entry points, canonical action, permissions, arguments, help and compatibility tests. Surface a small set of relevant actions in context. Keep advanced actions discoverable through search and keyboard shortcuts.
+2. Prototype navigation and primary tasks before styling. Define typography, spacing, icon meanings, contrast, focus, hover, motion preferences, feedback and error recovery. Make compact layouts usable with panels collapsed.
+3. Compare current and proposed screens on the same tasks. Record steps, first-try success, wrong turns, keyboard-only completion, clipping and input latency. Test light and dark modes, minimum window sizes and 100%, 125% and 150% scaling. Capture synthetic screenshots and record unresolved gaps before accepting a surface.
+
+## 6. Rollout
+
+The Hub already uses the T-06 registry. Reuse existing shortcut helpers, splitters, saved dimensions, theme handling and window recovery where they work. Begin with the Hub and a complete chat-to-tool journey. Validate one creative workflow and one companion workflow before expanding. Track each remaining surface against the same criteria. Verify physical monitor transfers, OS notifications and platform-specific behavior separately.

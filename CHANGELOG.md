@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recorded the Hub-wide redesign, command simplification, application layouts, Game Maker inside the Hub, Unreal scene verification and Blackhole resource experiments as pending objectives. Existing Godot commands are unchanged.
+
 - Separated Windows GUI tests from background service tests and added a required Tk startup check.
 
 - Refreshed the project overview, vision, capability register, roadmap and user guides around current workflows, installation requirements and verification limits. Distinguished runtime reviews, local workers, development agents and the operational board.

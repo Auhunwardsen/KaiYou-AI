@@ -23,3 +23,15 @@ The [scope report](dev/README.md) shows the current checkpoint, unfinished work 
 - [ ] T-48 Measure streaming at 125% and 150% scaling, foreground audio under load and full-frame raster performance including transfer costs. Compare with the [Rust pilot](dev/evaluations/raster/README.md).
 - [ ] T-43 Evaluate a unified long-running job queue separately from the existing shared resource policy.
 - [ ] T-19 Define platform adapters for hardware and process controls.
+
+## Navigation and visual design
+
+- [ ] T-61 Redesign the entire KaiYou Hub shell, home, visual identity, navigation and shared project context. Validate the first complete journey.
+- [ ] T-56 Consolidate commands by user goal. Test discoverability, old spellings, shortcuts, permissions and help.
+- [ ] T-57 Redesign graphics, navigation and responsive layouts across the suite. Verify complete workflows on each surface.
+
+## Game Maker inside KaiYou Hub and resource use
+
+- [ ] T-58 In the Hub’s Game Maker workspace, generate and review an original game's designs, audio, materials, models, animation, visuals and UI as versioned assets.
+- [ ] T-59 Assemble approved assets and gameplay in Unreal Engine. Play, reopen, revise, roll back and verify a packaged scene.
+- [ ] T-60 Benchmark Blackhole storage savings, virtual compute reuse and safe concurrency against serial execution under foreground load.

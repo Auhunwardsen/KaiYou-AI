@@ -13,6 +13,10 @@ File search and preferences work locally without a model. Generated answers curr
 - **Create and inspect.** Use `/videoplan` to estimate a clip, `/makevideo` to request generation and `/video` to operate on an existing file. Check `/jobs` and inspect the output.
 - **Check project direction.** [Current capabilities](../FEATURES.md) describe this checkout. Full NOCA computer interaction and independent inference are [planned](../ROADMAP.md).
 
+## Game projects today
+
+Use `/game list` to inspect starter projects. `/game new` creates a Godot 4 starter. `/studio tools` checks for external applications and `/studio ops unreal` lists defined Unreal operations. The only bundled Unreal script is for material creation. The planned [Hub redesign and Game Maker workspace](../ROADMAP.md) are still pending.
+
 ## Live Command Center
 
 Type /center or press Ctrl+D. The dashboard shows current work, worker reports and recent events. Open What I learned for local export preferences. See [the suite guide](../START%20HERE.md) for worker reporting and screenshots.
@@ -299,7 +303,7 @@ Use `/help <command>` to check the installed version. This list covers 149 servi
 - `/plan <title> | <tool>:<op> [out=path] ... | status [id] | pause|resume|stop <id>` — Run heavy creative work step by step, only when the machine has room (governed plan)
 - `/quantum <param>=<v1>,<v2>,... | show` — Compare weighted candidate values using a simulated selection step
 - `/recipe list | show <name> | use <name> [out=<path>] | forget <name>` — Proven step sequences that worked once, ready to adapt and run again
-- `/studio tools | ops <tool> | run <tool> <op> [out=<path>] | recent` — Detect Blender / Unreal / Godot / GIMP and drive them headless for models, PBR materials, renders
+- `/studio tools | ops <tool> | run <tool> <op> [out=<path>] | recent` — Detect Blender / Unreal / Godot / GIMP and inspect named operations. Available scripts vary by tool. Detection alone does not verify a production workflow.
 - `/virtual ask <op> [param=value ...] | rule <op> <param>=<source>*<factor> | stats` — Virtual compute: answer from what is derived or remembered before anything is computed
 - `/work <op> [param=value ...] [atoms=<n>] | recent` — One entry point: derived or remembered first, otherwise atoms on leased slices, with the chain recorded
 

@@ -97,6 +97,12 @@ The owner's engine is the network's long-term memory, not an extra. New parts bu
 Rule for the links: they point to what the engine stores and never copy it. The engine files stay unedited; KaiYou adds
 to them from `absorb.py` and `webmind.py`.
 
+## Experimental objective for imaginary compute
+
+T-60 tests how much real work can be avoided. Blackhole can deduplicate stored input. HexStore can retain versioned results. Virtual compute can derive or retrieve some answers before dispatch. The shared slices policy currently permits one heavy lease across participating paths. These are distinct mechanisms.
+
+For Game Maker, start with a dependency graph for each scene. When a texture changes, invalidate derived material previews and affected builds while retaining unrelated audio. Check origin, permission, version, settings and output integrity before reuse. Reserve actual resources for each runnable step, prioritize foreground input and audio, and pause or serialize work under pressure. The [roadmap comparison](../../ROADMAP.md) must show whether overlap helps after accounting for storage, retrieval, compression and transfer costs.
+
 ## When it runs
 
 | State | What runs |

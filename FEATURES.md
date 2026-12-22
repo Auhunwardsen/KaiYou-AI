@@ -130,7 +130,10 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 
 | Feature | Status | What is left |
 | --- | --- | --- |
-| Game maker, `/game` | Partial | Creates starter projects only |
+| Game Maker, `/game` | Partial | `labs.py` creates Godot 4 starters for a 2D platformer, top-down game or 3D project. Existing commands list and open projects. |
+| Unreal Engine bridge | Partial | `studio_bridge.py` has detection and named operations. Only `make_material` has a bundled Unreal script. No verified end-to-end Unreal scene or build pipeline. |
+
+The [Game Maker objectives](ROADMAP.md) cover asset generation, playable Unreal scenes and measured resource use. Blackhole compression and virtual compute reuse do not establish that two heavy jobs can safely run at once.
 
 ## Project
 

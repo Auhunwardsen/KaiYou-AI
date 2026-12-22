@@ -58,6 +58,10 @@ KaiYou will own reasoning, memory, model management and orchestration. The plan 
 
 Knowledge should survive model changes. [The AI design](docs/architecture/AI.md) explains the current boundaries. [Language choices](docs/architecture/LANGUAGE.md) depend on measured workload, output quality and portability.
 
+### Design and creative goals
+
+The [development roadmap](ROADMAP.md) starts the visual overhaul with the entire KaiYou Hub, including Home, project navigation and the shared layout. It extends to every tool and companion with fewer overlapping commands. Game Maker is planned as a workspace inside the Hub. It aims to bring original designs, sound, materials, models, animation and visuals together in a playable Unreal Engine project. Today `/game` creates Godot 4 starter projects. Blackhole storage reuse and virtual compute will be evaluated for reducing redundant work and keeping the desktop responsive under load.
+
 ## Work on the project
 
 Contributors start with [AGENTS.md](AGENTS.md) and `python dev/agent_scope.py`. Review the [source map](docs/development/STRUCTURE.md), [development workflow](dev/README.md), [current tasks](TODO.md) and [task evidence](task_ledger.json).

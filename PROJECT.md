@@ -18,6 +18,16 @@ KaiYou is a personal desktop assistant and a set of connected applications. The 
 
 The [feature register](FEATURES.md) describes the current limits. The [roadmap](ROADMAP.md) defines which gaps have approved work. A research note, saved recipe or successful demonstration cannot authorize execution.
 
+## A workspace organized around the task
+
+The whole KaiYou Hub is the starting point for the graphical redesign. Its home screen should help people resume a project, see work in progress and choose the next action. Someone who wants to create a scene should be able to start with that goal, see relevant tools and keep their place when switching between them. Common actions should be visible without memorizing commands. The graphical overhaul spans the entire suite. Navigation, visual hierarchy and keyboard behavior should feel familiar while a timeline, a mixer and a 3D viewport each keep the space they need.
+
+### Game Maker as a connected project
+
+Game Maker will be a workspace inside KaiYou Hub. The long-term goal is to take an original game from a brief to a playable Unreal Engine project. Imagine a small exploration game set in a flooded observatory. The user approves a layout, visual style and gameplay loop. KaiYou coordinates level designs, meshes, materials, textures, lighting, animation, effects, interface artwork, music and spatial sound. The user can audition the ambience or change a surface without rebuilding unrelated assets. A play test verifies that the player can move, interact, complete the objective and restart.
+
+Blackhole can help identify repeated content. Versioned records can connect each output to its sources. Virtual compute can avoid repeated work when inputs, permissions and results still match. The [roadmap](ROADMAP.md) calls for measuring whether this leaves enough resources to overlap preparation, generation and review without disturbing gameplay, editing or audio. Extra disk space alone cannot supply RAM, GPU memory or execution time.
+
 ## How a request should move through KaiYou
 
 1. Establish the selected profile, goal, inputs, constraints and what counts as done. Identify missing information before making a consequential change.

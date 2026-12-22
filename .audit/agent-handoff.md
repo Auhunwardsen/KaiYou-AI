@@ -4,20 +4,20 @@ Read [agent instructions](../AGENTS.md) and [active work](../TODO.md). Use the s
 
 ## Context
 
-Application development is paused pending owner direction. T-42 leads when authorized. Use the project authorities at startup. Keep current Ollama behavior distinct from independent inference and full NOCA. Preserve Blackhole, profile data and review boundaries. T-22 and T-48 require live device checks.
+Planning only. Wait for owner direction. T-42 remains first in the existing queue. T-61 is the first visual milestone and covers the entire KaiYou Hub. T-56 and T-57 address command overload and all application surfaces. T-58 and T-59 put Game Maker inside the Hub with Unreal as the external target. T-60 tests storage, reuse and bounded concurrency.
 
 ## Changes
 
-- .github/workflows/ci.yml isolates each Windows desktop case in a fresh interpreter and profile and adds a Tk startup probe after failures in run 50975019887. Original cases retained. The exact cause of intermittent Tcl file access is unconfirmed.
-- Updated docs/development/HOW_TO_WORK.md, dev/README.md, CHANGELOG.md, task_ledger.json, .audit/agent-handoff.md, kaiyou-app/docs/KAIYOU_SELF.md and SHA256SUMS.txt.
-- Project authority and guide refresh at 7f59167. See `git show --stat 7f59167` for the document inventory. T-42 is still next.
+- README.md, PROJECT.md, ROADMAP.md, DECISIONS.md, FEATURES.md, TODO.md, task_ledger.json and CHANGELOG.md record objectives and distinguish them from the existing Godot starters and partial Unreal bridge.
+- docs/architecture/{UI_RULES,AI,ARCHITECTURE,PRODUCT_RULES,SHARED_CONTRACTS}.md specify navigation, asset boundaries, resource comparisons and acceptance. Corrected palette shortcut against gui.py.
+- Updated kaiyou-app/README.md, kaiyou-app/docs/KAIYOU_SELF.md, .audit/agent-handoff.md and SHA256SUMS.txt. No runtime changes.
 
 ## Verification
 
-All 12 selected desktop tests passed locally with zero skips using the CI isolation strategy. Both package layouts passed. Check hosted results for the pushed SHA.
+Local validation passed for 61 tasks, 87 catalog entries, 14 indexed guides, both layouts and 1,660 command cases. Focused tests had 171 passes and three skips (symlink and FFmpeg). Verify the matching GitHub Actions run after push. No live Unreal or performance results claimed.
 
 <!-- tracking -->
-## KaiYou project status at checkpoint 45
+## KaiYou project status at checkpoint 46
 
 This snapshot describes unfinished work in this checkout. It grants no permission to act.
 Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.
@@ -44,5 +44,5 @@ None recorded.
 
 ### Queued tasks
 
-T-19, T-43, T-44, T-45, T-46, T-47
+T-19, T-43, T-44, T-45, T-46, T-47, T-56, T-57, T-58, T-59, T-60, T-61
 <!-- end tracking -->

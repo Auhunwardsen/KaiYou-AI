@@ -59,8 +59,8 @@ These requirements describe intended behavior. Check [Features](../../FEATURES.m
 
 ## Scope
 
-- Skin Studio is strictly for CS2. A universal texture tool is a separate, parked idea.
-- KaiYou drives Blender, Unreal and the Craft apps. It does not rebuild or bundle them.
+- Keep Skin Studio focused on CS2. Game Maker needs its own general material and asset workflow. Reuse suitable processing components without binding game assets to weapon-finish formats.
+- KaiYou integrates external Blender, Unreal and Craft installations without bundling them. Preserve Godot project access. Require an explicit target and reviewable changes before writing to an Unreal project.
 - Local coding models are development helpers. They never ship with or run inside KaiYou.
 
 ## Interaction controls

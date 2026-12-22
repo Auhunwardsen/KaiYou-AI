@@ -34,6 +34,10 @@ The local API and [shared asset contracts](SHARED_CONTRACTS.md) have different r
 
 The [target design](../../PROJECT.md) places independent inference and full NOCA behind KaiYou’s decisions. No live NOCA edge belongs in the current request diagram. For ownership and retention see [learning storage](LEARNING_STORAGE.md).
 
+### Planned Hub workspace boundary
+
+Under [D-07](../../DECISIONS.md), the redesigned Hub owns navigation, selected project and visible job state. Game Maker is a workspace within that shell. It coordinates asset generation and review through KaiYou’s tools. An approved project operation targets a selected external Unreal installation. The Hub must reconcile the observed output before showing success. Current `/game` templates use Godot. No live Unreal project lifecycle is verified here.
+
 ## 2. Command routing example
 ```mermaid
 sequenceDiagram

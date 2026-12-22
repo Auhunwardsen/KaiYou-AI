@@ -19,3 +19,9 @@ A producer records the originating app and operation, then publishes a manifest 
 Asset paths are slash-delimited and relative to a project root. The registry requires unique asset IDs and case-insensitive paths. Before opening a file, the consumer resolves the path against its chosen root and checks that the result stays within that root, including symlinks.
 
 These definitions cover the exchange boundary. Existing formats keep their own readers. App discovery, durable delivery, workflow execution, and transaction recovery belong to the apps or their transport. The interoperability test exchanges a MIDI record using FL Companion and KaiYou descriptors. Live app adoption remains part of the shared infrastructure roadmap.
+
+## Planned Game Maker exchange
+
+T-58 and T-59 need more detail than the v1 fields above. Before extending the contract, test an asset record and a separate versioned description of its source, usage rights, content digest, generator settings, units, scale, dependencies, approved revision and intended Unreal destination. Keep project identity and permission checks outside content-based reuse. A digest match alone grants no access.
+
+For the first trial use a mesh, its material, an interaction sound and a visual effect. Resolve each dependency in a disposable project. Repeat the import, update only the material, interrupt a later import and recover the previous approved scene. Preserve user edits and report missing or stale inputs. Test v1 readers separately before changing any wire format.

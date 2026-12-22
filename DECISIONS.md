@@ -33,3 +33,9 @@ Keep orchestration and desktop behavior stable while profiling. Evaluate native 
 ## D-06 — One authority for each kind of information
 
 Use the [documentation index](docs/README.md) to locate the owner of each subject. Only [AGENTS.md](AGENTS.md) governs contributors. The [ledger](task_ledger.json) owns task state, [TODO](TODO.md) gives the active order and the [changelog](CHANGELOG.md) records changes. Preserve superseded work on [retired](https://github.com/Auhunwardsen/KaiYou-AI/blob/retired/RETIREMENT.md) before removal.
+
+## D-07 — Make KaiYou Hub the shared project workspace
+
+The visual redesign starts with the entire Hub and extends across KaiYou-owned applications. Organize navigation around user goals and active projects. Preserve advanced command access, legacy behavior and approval checks while reducing competing entry points.
+
+Game Maker belongs in the Hub. Unreal Engine is the intended external editor and runtime target. Keep project context, asset approval, progress and recovery in KaiYou. Preserve the current Godot starter path. Blackhole-backed reuse and virtual compute are optimization candidates. Compare them with serial execution under real hardware limits before expanding heavy concurrency. See [rollout and acceptance](ROADMAP.md).

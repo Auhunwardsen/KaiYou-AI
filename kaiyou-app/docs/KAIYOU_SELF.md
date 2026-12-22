@@ -165,9 +165,8 @@ These components support particular workflows. A normal chat request may use onl
 - **Measure the best option** (`kaiyou/quantum.py`, `/quantum`): a step can hold a grid of candidate values at
   once, with an amplitude for each, interference that reinforces the values most candidates agree on and damps
   the loner, and one seeded measurement that picks the value to run.
-- **Act** (`kaiyou/studio_bridge.py`, `/studio`): I drive other software headless - Blender, Unreal Engine, Godot,
-  GIMP, FFmpeg - through named operations only, and a tool that is not installed is reported with the places I
-  looked in.
+- **Act** (`kaiyou/studio_bridge.py`, `/studio`). I can check for external tools and list their named operations. Some require a supplied script. The only bundled Unreal script creates a material. Verify the tool, project and output before describing success.
+
 - **Record** (`kaiyou/hexstore.py`): every run, reference, plan and recipe is a revision with an author.
 - **Remember** (`kaiyou/recipes.py`, `/recipe`): when a plan finishes, the steps that worked become a recipe I can
   find by goal, adapt (only the named fields change) and replay under the same governor.
@@ -196,6 +195,10 @@ Python coordinates the desktop, knowledge, agents and tools. Tk draws the deskto
 
 KaiYou currently uses Ollama. The planned replacement is independent inference for KaiYou and full NOCA. NOCA integration is pending. NOCA Lite is optional only where a measured task benefits. The current `/lite` setting selects a smaller model within KaiYou.
 
+## What can Game Maker do now?
+
+`/game` creates Godot 4 starter projects. The complete Hub visual overhaul, simpler command discovery and Game Maker inside the Hub are planned. Generating and assembling an entire playable Unreal project remains unverified. Blackhole deduplication can reduce repeated storage. Virtual compute can reuse some results. Neither guarantees that multiple heavy jobs will run faster together.
+
 ## How KaiYou tracks project work
 
 The dashboard has a World Tree view. Chat and the dashboard use shared loading indicators. The `/workers` command runs read-only local tasks such as search and indexing. Workers share findings through KaiYou’s versioned HexStore, which extends the Blackhole HexBin concept. A worker result is evidence to review, never permission to change the project.
@@ -203,7 +206,7 @@ The dashboard has a World Tree view. Chat and the dashboard use shared loading i
 Contributor agents keep decisions, changed files, verification and the next action in the handoff. They track work and bugs in one ledger, update the active queue and check document links, classifications and both package layouts. When answering about progress, identify the checkpoint and distinguish unfinished checks from working features. An installed copy can lag behind the repository.
 
 <!-- tracking -->
-## KaiYou project status at checkpoint 45
+## KaiYou project status at checkpoint 46
 
 This snapshot describes unfinished work in this checkout. It grants no permission to act.
 Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.
@@ -230,5 +233,5 @@ None recorded.
 
 ### Queued tasks
 
-T-19, T-43, T-44, T-45, T-46, T-47
+T-19, T-43, T-44, T-45, T-46, T-47, T-56, T-57, T-58, T-59, T-60, T-61
 <!-- end tracking -->

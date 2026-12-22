@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 45,
+ "checkpoint": 46,
  "resume_task": "T-42",
  "provenance": "Evidence carried forward from checkpoint 37. Status applies to the recorded scope only. Historical R-series planning and original IDs are preserved on retired at cdf2ae8. ROADMAP.md governs direction.",
  "evaluation_tools": "dev/evaluations/README.md",
@@ -463,6 +463,54 @@
    "reproduction": "Run 50975019887 failed twice in the combined Windows process while loading different Tcl/Tk files.",
    "evidence": "The two failing GUI cases passed locally in a fresh process. Added a Tk startup probe and a dedicated profile and interpreter for each desktop case. Both suites retain JUnit output.",
    "regression": "All 12 selected desktop cases passed locally in separate processes with zero skips. CI checks the per-case JUnit reports."
+  },
+  {
+   "task_id": "T-56",
+   "priority": "P1",
+   "owner": "Commands",
+   "status": "queued",
+   "objective": "Simplify discovery and consolidate overlapping actions without breaking aliases or permissions.",
+   "evidence": "Command registry, command input checks and Hub menus exist. Workflow inventory and user comparison pending. Acceptance criteria in ROADMAP.md."
+  },
+  {
+   "task_id": "T-57",
+   "priority": "P1",
+   "owner": "Desktop UI",
+   "status": "queued",
+   "objective": "Overhaul graphics, navigation and layouts across every KaiYou application and supporting interface.",
+   "evidence": "T-22 covers shared controls and scaling. Cross-application journeys and visual redesign remain unverified. Acceptance criteria in ROADMAP.md."
+  },
+  {
+   "task_id": "T-58",
+   "priority": "P1",
+   "owner": "Game Maker",
+   "status": "queued",
+   "objective": "Inside KaiYou Hub, turn a design brief into reviewable game audio, materials, designs, models, animation, effects and interface assets.",
+   "evidence": "Individual creative tools exist. No verified unified game asset pipeline. Acceptance criteria in ROADMAP.md."
+  },
+  {
+   "task_id": "T-59",
+   "priority": "P1",
+   "owner": "Game Maker",
+   "status": "queued",
+   "objective": "Connect Hub Game Maker to an Unreal Engine project, assemble gameplay and verify a playable, recoverable scene and build.",
+   "evidence": "labs.py provides Godot starters. studio_bridge.py includes one Unreal material script. End-to-end Unreal execution pending. Acceptance criteria in ROADMAP.md."
+  },
+  {
+   "task_id": "T-60",
+   "priority": "P1",
+   "owner": "Performance",
+   "status": "queued",
+   "objective": "Measure Blackhole storage efficiency and virtual compute reuse, then evaluate bounded concurrency under load.",
+   "evidence": "slices.py limits participating heavy work to one lease. Net storage and concurrent performance gains remain unproven. Acceptance criteria in ROADMAP.md."
+  },
+  {
+   "task_id": "T-61",
+   "priority": "P1",
+   "owner": "Hub",
+   "status": "queued",
+   "objective": "Redesign the entire KaiYou Hub, including home, visual identity, navigation and shared project state across workspaces.",
+   "evidence": "Hub menus and some shared controls exist. Full visual and workflow redesign is pending. See ROADMAP.md and docs/architecture/UI_RULES.md."
   }
  ]
 }
