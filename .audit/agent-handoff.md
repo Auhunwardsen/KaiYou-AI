@@ -63,3 +63,8 @@ Work only in D:/Austin/Projects/KaiYou/KaiYou-AI. Use branches, no worktrees.
 - `kaiyou-app/docs/AGENT_RUNTIME.md`
 - `kaiyou-app/docs/KAIYOU_SELF.md`
 - `kaiyou-app/kaiyou/README.md`
+
+## Retirement archive
+- RETIREMENT.md records the baseline and all 16 unique unmerged tips. Original handoff is in the first parent. No runtime changes.
+- Baseline CI passed at 88d7dd6. Verify remote tree and ancestry before reorganizing main. Next TODO on main remains T-42.
+
