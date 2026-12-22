@@ -8,19 +8,16 @@ Application development is paused pending owner direction. T-42 leads when autho
 
 ## Changes
 
-- README.md, PROJECT.md, FEATURES.md, DECISIONS.md, ROADMAP.md, TODO.md, CHANGELOG.md, START HERE.md and QUICK START.txt reconcile present behavior, vision, requirements and setup.
-- AGENTS.md, dev/README.md, dev/agent_scope.py, dev/validate_repo.py, dev/test_validate_repo.py and .github/workflows/ci.yml add startup context, guide coverage and full push comparison.
-- docs/README.md, docs/architecture/{AI,ARCHITECTURE,LEARNING_STORAGE,PRODUCT_RULES,SHARED_CONTRACTS,UI_RULES}.md and docs/development/{HOW_TO_WORK,MODULE_REFERENCE,OPERATIONS,STRUCTURE}.md align architecture, usage and tests.
-- docs/user/{GLOSSARY,LOCAL_AGENT,PROFILES,SELF_REPAIR,TEACH_KAIYOU}.md and kaiyou-app/docs/{AGENT_RUNTIME,CREATE,EXTENDING,KAIYOU_SELF,MARKDOWN,MODEL3D,SKIN_STUDIO}.md correct permissions, defaults, limits and tools.
-- Updated README.md in fl-companion, project-board, kaiyou-app, kaiyou-app/kaiyou and kaiyou-app/kaiyou/ui. Updated only the docstring in kaiyou-app/kaiyou/__init__.py.
-- Refreshed task_ledger.json, .audit/agent-handoff.md, .audit/repo-map.md and SHA256SUMS.txt. No runtime behavior changes.
+- .github/workflows/ci.yml isolates each Windows desktop case in a fresh interpreter and profile and adds a Tk startup probe after failures in run 50975019887. Original cases retained. The exact cause of intermittent Tcl file access is unconfirmed.
+- Updated docs/development/HOW_TO_WORK.md, dev/README.md, CHANGELOG.md, task_ledger.json, .audit/agent-handoff.md, kaiyou-app/docs/KAIYOU_SELF.md and SHA256SUMS.txt.
+- Project authority and guide refresh at 7f59167. See `git show --stat 7f59167` for the document inventory. T-42 is still next.
 
 ## Verification
 
-Local checks passed for 519 manifest files, 87 catalog entries, 14 indexed guides, 54 ledger tasks, both package layouts and 1,660 command cases. Focused tests had 235 passes and five Windows skips (symlink and process fixtures). Check Actions for the matching SHA. Full live desktop, model and device validation remain outside this documentation pass.
+All 12 selected desktop tests passed locally with zero skips using the CI isolation strategy. Both package layouts passed. Check hosted results for the pushed SHA.
 
 <!-- tracking -->
-## KaiYou project status at checkpoint 44
+## KaiYou project status at checkpoint 45
 
 This snapshot describes unfinished work in this checkout. It grants no permission to act.
 Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.

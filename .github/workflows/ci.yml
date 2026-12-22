@@ -189,7 +189,27 @@ jobs:
           rustc -O --crate-type cdylib -C panic=abort dev/evaluations/raster/raster.rs -o $dll
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python dev/evaluations/raster/benchmark.py $dll --check-only
-      - name: Windows desktop and background test isolation
+      - name: Windows desktop tests with a fresh interpreter per case
+        if: runner.os == 'Windows' && needs.preflight.outputs.scope == 'full'
+        working-directory: kaiyou-app
+        env:
+          KAIYOU_HOME: ${{ runner.temp }}/kaiyou-desktop
+        run: |
+          python -c "import tkinter as tk; root = tk.Tk(); root.withdraw(); root.destroy()"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $cases = @(python -m pytest -q -p no:cacheprovider --collect-only tests/test_ui_window.py tests/test_skins.py::test_window_crash_recovery | Where-Object { $_ -match '^tests[\\/].+::' })
+          if ($LASTEXITCODE -ne 0 -or $cases.Count -eq 0) { throw "Desktop test collection failed" }
+          $index = 0
+          foreach ($case in $cases) {
+            $index++
+            $env:KAIYOU_HOME = Join-Path $env:RUNNER_TEMP "kaiyou-desktop-$index"
+            $report = "../results-desktop-$index.xml"
+            python -m pytest -q -rs -p no:cacheprovider "--junitxml=$report" $case
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            $suite = ([xml](Get-Content -Raw $report)).testsuites.testsuite
+            if ($suite.tests -ne '1' -or $suite.skipped -ne '0') { throw "Desktop test did not run: $case" }
+          }
+      - name: Windows service and background tests
         if: runner.os == 'Windows' && needs.preflight.outputs.scope == 'full'
         working-directory: kaiyou-app
         env:
@@ -197,14 +217,14 @@ jobs:
         run: >-
           python -m pytest -q -p no:cacheprovider --junitxml=../results.xml
           tests/test_learner.py tests/test_owned.py tests/test_hub_desktop.py tests/test_blackhole_ext.py
-          tests/test_labs.py tests/test_job_panel.py tests/test_agent_chat.py tests/test_skins.py::test_window_crash_recovery
-          tests/test_webmind_learning.py tests/test_learning_transport.py tests/test_ui_window.py tests/test_winplace.py
+          tests/test_labs.py tests/test_job_panel.py tests/test_agent_chat.py
+          tests/test_webmind_learning.py tests/test_learning_transport.py tests/test_winplace.py
           tests/test_capabilities.py ../dev/test_local_monitor.py tests/test_skeletons.py
       - name: Save test report
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f  # v6
         with:
           name: tests-${{ matrix.os }}-${{ matrix.python }}
-          path: results.xml
+          path: results*.xml
           if-no-files-found: warn
           retention-days: 7

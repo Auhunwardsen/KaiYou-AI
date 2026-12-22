@@ -34,7 +34,7 @@ Use [evaluation fixtures](../../dev/evaluations/README.md) for reproducible comp
 The [workflow](https://github.com/Auhunwardsen/KaiYou-AI/blob/main/.github/workflows/ci.yml) checks installation, the manifest, command handling, UI links and targeted regressions. Pushes to `main` and `Kai-v1` and pull requests targeting either branch select full coverage.
 
 - Linux uses a virtual display and runs the app, project board and developer tests on Python 3.12, 3.13 and 3.14. The 3.14 job is allowed to fail. Inspect its result separately.
-- Windows checks exact output parity between the experimental Rust raster stage and NumPy, then runs selected desktop and background tests. macOS runs a headless smoke suite. Both use Python 3.12.
+- Windows checks exact Rust raster parity against NumPy and requires a working Tk installation. Each selected desktop case must run without skipping in its own fresh interpreter and profile before the service and background suite. Check the per-case desktop reports and the service JUnit report. macOS runs a headless smoke suite. Both use Python 3.12.
 - For a Linux reproduction from `kaiyou-app` with a disposable `KAIYOU_HOME` and Xvfb installed, run `xvfb-run -a python -m pytest -q -p no:cacheprovider tests ../project-board ../dev` when full coverage is warranted.
 
 Use [operations](OPERATIONS.md) for packaging and [device reports](../evidence/ON_DEVICE.md) for measured coverage. CI does not install the full generation stack, publish releases or synchronize branches.

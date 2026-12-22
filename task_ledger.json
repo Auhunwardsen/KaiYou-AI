@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 44,
+ "checkpoint": 45,
  "resume_task": "T-42",
  "provenance": "Evidence carried forward from checkpoint 37. Status applies to the recorded scope only. Historical R-series planning and original IDs are preserved on retired at cdf2ae8. ROADMAP.md governs direction.",
  "evaluation_tools": "dev/evaluations/README.md",
@@ -451,6 +451,18 @@
    "owner": "Repository",
    "objective": "Reconcile the product description, current behavior and approved direction across project authorities and guides. Require project-wide context before contributor changes.",
    "evidence": "AGENTS.md, dev/agent_scope.py and dev/validate_repo.py connect startup to project authorities. dev/test_validate_repo.py checks guide routing, web-learning defaults and runtime plan limits. CI compares the complete pushed range."
+  },
+  {
+   "task_id": "T-55",
+   "priority": "P1",
+   "kind": "bug",
+   "owner": "Repository",
+   "status": "done",
+   "objective": "Isolate Windows desktop checks from service and background tests.",
+   "impact": "Windows CI stopped during Tcl/Tk initialization.",
+   "reproduction": "Run 50975019887 failed twice in the combined Windows process while loading different Tcl/Tk files.",
+   "evidence": "The two failing GUI cases passed locally in a fresh process. Added a Tk startup probe and a dedicated profile and interpreter for each desktop case. Both suites retain JUnit output.",
+   "regression": "All 12 selected desktop cases passed locally in separate processes with zero skips. CI checks the per-case JUnit reports."
   }
  ]
 }

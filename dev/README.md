@@ -11,7 +11,7 @@ For each affected code area, `python dev/validate_repo.py --base HEAD` checks fo
 
 If a check only refactors code and guide content remains correct, add a fresh line under Changes in the handoff with the reported area and a concrete reason. For example, `- Reviewed skins - Renamed a private helper. Preview controls and export formats are unchanged.` An old line cannot satisfy a new review. Validate after staging and inspect the actual diff. This check detects missing reviews but cannot determine whether a change is accurately described.
 
-Full Windows CI builds the [Rust raster pilot](evaluations/raster/README.md) with standard MSVC linkage. Local LLVM-only builds use the separate minimal runtime command. Both must match the same NumPy outputs.
+Full Windows CI builds the [Rust raster pilot](evaluations/raster/README.md) with standard MSVC linkage. Local LLVM-only builds use the separate minimal runtime command. Both must match the same NumPy outputs. Windows CI also probes Tk and runs the main window and Skin Studio recovery tests with a fresh interpreter per desktop case. A skipped desktop case fails the check. The background service suite runs separately. See [test coverage](../docs/development/HOW_TO_WORK.md).
 
 ## Where to look
 

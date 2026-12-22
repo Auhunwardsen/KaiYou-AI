@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Separated Windows GUI tests from background service tests and added a required Tk startup check.
+
 - Refreshed the project overview, vision, capability register, roadmap and user guides around current workflows, installation requirements and verification limits. Distinguished runtime reviews, local workers, development agents and the operational board.
 - Corrected the documented plan limit, web-learning default, model tool permissions and self-repair boundaries. Added project context and more guide mappings to contributor scope reports. CI reviews the full pushed range.
 
