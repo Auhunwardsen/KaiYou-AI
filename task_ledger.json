@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 40,
+ "checkpoint": 41,
  "resume_task": "T-42",
  "provenance": "Evidence carried forward from checkpoint 37. Status applies to the recorded scope only. Historical R-series planning and original IDs are preserved on retired at cdf2ae8. ROADMAP.md governs direction.",
  "evaluation_tools": "dev/evaluations/README.md",
@@ -423,6 +423,14 @@
    "owner": "Architecture",
    "objective": "Align language choices with measured subsystem needs and clarify full NOCA scope.",
    "evidence": "docs/architecture/LANGUAGE.md maps boundaries and acceptance checks. The Windows raster pilot passed all 30 local comparisons in timed and check-only modes. D-03 records optional Lite scope."
+  },
+  {
+   "task_id": "T-52",
+   "priority": "P1",
+   "status": "done",
+   "owner": "Repository",
+   "objective": "Require startup scope gathering and detect missing documentation reviews as the project grows.",
+   "evidence": "AGENTS.md and dev/agent_scope.py define the workflow. dev/test_validate_repo.py covers mixed areas, new paths, generated files and stale review notes."
   }
  ]
 }

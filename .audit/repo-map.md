@@ -36,6 +36,17 @@ Paths are relative to the project root. * marks files over 300 lines.
 ### dev/Claude Monitor.bat (18)
 ### dev/Local Monitor.bat (18)
 ### dev/OpenCode.bat (4)
+### dev/agent_scope.py (99)
+2: import argparse
+3: from fnmatch import fnmatchcase
+4: import json
+5: from pathlib import Path
+6: import subprocess
+31: git
+35: changes
+41: areas
+53: review_errors
+65: report
 ### dev/ask_local.py (66)
 8: import argparse
 9: import json
@@ -517,7 +528,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 159: test_only_one_runner
 168: test_high_load_lowers_the_limit
 172: after
-### dev/test_validate_repo.py (108)
+### dev/test_validate_repo.py (129)
 2: import json
 3: import pytest
 4: import validate_repo as check
@@ -531,6 +542,8 @@ Paths are relative to the project root. * marks files over 300 lines.
 84: test_checkpoint_needs_task_and_human_update
 94: test_sync_both_views
 97: read
+111: test_scope_routes_changes_and_requires_review_per_area
+124: test_scope_growth_and_derived_files
 ### dev/update_manifest.py (33)
 5: import hashlib
 6: import os
@@ -538,33 +551,34 @@ Paths are relative to the project root. * marks files over 300 lines.
 13: tracked
 19: content
 24: write
-### dev/validate_repo.py (286)
+### dev/validate_repo.py (294)
 2: import argparse
-3: import ast
-4: from collections import defaultdict
-5: from difflib import SequenceMatcher
-6: import hashlib
-7: import json
-8: import posixpath
-9: from pathlib import Path
-10: import re
-11: import subprocess
-12: import sys
-13: from urllib.parse import unquote
-17: from kaiyou import guide_catalog  # noqa: E402
-30: unique
-39: ledger_errors
-74: catalog_errors
-93: link_errors
-117: duplicate_errors
-138: package_errors
-158: summary
-179: progress_errors
-181: records
-193: tracking_errors
-215: old
-221: check
-224: read
+3: import agent_scope
+4: import ast
+5: from collections import defaultdict
+6: from difflib import SequenceMatcher
+7: import hashlib
+8: import json
+9: import posixpath
+10: from pathlib import Path
+11: import re
+12: import subprocess
+13: import sys
+14: from urllib.parse import unquote
+18: from kaiyou import guide_catalog  # noqa: E402
+31: unique
+40: ledger_errors
+75: catalog_errors
+94: link_errors
+118: duplicate_errors
+139: package_errors
+159: summary
+180: progress_errors
+182: records
+194: tracking_errors
+216: old
+222: check
+225: read
 ### dev/work_log.py (118)
 8: import argparse
 9: import json

@@ -1,5 +1,6 @@
 """Repository invariants, using tracked paths rather than a recursive workspace scan."""
 import argparse
+import agent_scope
 import ast
 from collections import defaultdict
 from difflib import SequenceMatcher
@@ -233,6 +234,13 @@ def check(sync=False, base=None):
         errors.append("keep the project summary in Knowledge")
     if not errors:
         errors.extend(tracking_errors(ledger, read, sync, base))
+    for area, (_, guides) in agent_scope.AREAS.items():
+        for name in guides.split():
+            if name not in docs or name not in names:
+                errors.append(f"missing {area} guide {name}")
+    if base:
+        previous = agent_scope.git("show", f"{base}:{HANDOFF}")
+        errors.extend(agent_scope.review_errors(agent_scope.changes(base), read(HANDOFF), previous))
     manifest = {line[66:] for line in read("SHA256SUMS.txt").splitlines() if line}
     expected = {p for p in names if p != "SHA256SUMS.txt" and not p.startswith(".github/")}
     errors.extend(f"manifest membership: {p}" for p in sorted(expected ^ manifest))

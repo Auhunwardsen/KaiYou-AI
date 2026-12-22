@@ -2,6 +2,13 @@
 
 This is the single repository policy for coding agents. Follow explicit owner directions for the current task. The application behavior requirements live in [Product rules](docs/architecture/PRODUCT_RULES.md).
 
+## Required scope review for every agent
+
+1. At startup, after a handoff or context reset, and whenever the request changes, read the handoff and source map. Run `python dev/agent_scope.py` before editing. Compare the branch, latest commit, local changes, decisions, last verification, queue, ownership, bugs and blockers against the current request. A queued task does not authorize development.
+2. Pass planned paths before editing, for example `python dev/agent_scope.py kaiyou-app/kaiyou/skins.py`. Read the suggested guides, then trace callers, tests and shared contracts. Check the current code and distinguish shipped behavior, experiments and approved plans. Report uncertainties and protect existing work.
+3. At each milestone rerun the report. Update affected user instructions, features, architecture, setup, tests, evidence and roadmap as appropriate. For a new subsystem extend `AREAS` in `dev/agent_scope.py` with its maintained guides and test its mapping. Check the catalog and both packages. Never ask the user to keep routine records synchronized.
+4. Before handoff or commit, refresh the ledger, TODO and shared notes, run `python dev/validate_repo.py --sync` and review the report again. The [developer guide](dev/README.md) covers the review check. Verify accuracy even when CI passes. Read-only agents return scope and findings to the coordinating agent.
+
 ## Start with the checkout
 
 - Use the single `KaiYou-AI` checkout. On the owner's Windows machine it is `D:\Austin\Projects\KaiYou\KaiYou-AI`. The parent is a workspace container. Never remove the checkout or create secondary worktrees.

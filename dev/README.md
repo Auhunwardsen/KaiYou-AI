@@ -3,6 +3,14 @@
 Work on `main` inside the single `KaiYou-AI` checkout. Follow [AGENTS.md](../AGENTS.md) and read the [shared handoff](../.audit/agent-handoff.md).
 The [project docs](../docs/README.md) describe the product. This directory contains developer tools and evidence.
 
+## Automatic scope and documentation review
+
+Run `python dev/agent_scope.py` from the repository root. It reads local Git state, the latest handoff, TODO and the ledger without changing files. Add planned paths to preview affected documentation. The default comparison includes staged, unstaged and nonignored untracked files relative to HEAD. Use `--base HEAD^1` to review the latest commit.
+
+For each affected code area, `python dev/validate_repo.py --base HEAD` checks for a change to at least one listed guide. Full review follows [AGENTS.md](../AGENTS.md). The first matching path rule wins. Unknown source paths default to application review. Add more specific rules as the repository grows. Markdown edits and generated summaries do not trigger extra review areas.
+
+If a check only refactors code and guide content remains correct, add a fresh line under Changes in the handoff with the reported area and a concrete reason. For example, `- Reviewed skins - Renamed a private helper. Preview controls and export formats are unchanged.` An old line cannot satisfy a new review. Validate after staging and inspect the actual diff. This check detects missing reviews but cannot determine whether a change is accurately described.
+
 ## Where to look
 
 | Question | Starting point |

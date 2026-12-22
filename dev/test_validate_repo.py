@@ -106,3 +106,24 @@ def test_sync_both_views(tmp_path, monkeypatch):
     assert not check.tracking_errors(ledger, read, False, None)
     assert read(check.GUIDE).endswith("Keep this.")
     assert "checkpoint 1" in read(check.HANDOFF)
+
+
+def test_scope_routes_changes_and_requires_review_per_area():
+    scope = check.agent_scope
+    paths = {"kaiyou-app/kaiyou/skins.py", "project-board/board.js", "project-board/README.md",
+             ".audit/agent-handoff.md", "kaiyou-app/docs/KAIYOU_SELF.md", "SHA256SUMS.txt"}
+    assert set(scope.areas(paths)) == {"skins", "board"}
+    assert len(scope.review_errors(paths, "", "")) == 1
+    note = "- Reviewed skins - Private helper rename only."
+    assert not scope.review_errors(paths, note, "")
+    assert scope.review_errors(paths, note, note)
+    assert scope.review_errors(paths, "- Reviewed skins - ", "")
+    assert not scope.review_errors(paths | {"kaiyou-app/docs/SKIN_STUDIO.md"}, "", "")
+
+
+def test_scope_growth_and_derived_files():
+    scope = check.agent_scope
+    assert not scope.areas(scope.DERIVED | {"TODO.md", "README.md"})
+    assert set(scope.areas({"new/module.py", "new/fast.rs", "dev/evaluations/raster/raster.rs",
+                            "kaiyou-app/tests/test_guide_workers.py"})) == {
+        "application", "languages", "raster", "knowledge"}
