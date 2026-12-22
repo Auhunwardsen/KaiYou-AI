@@ -173,6 +173,14 @@ jobs:
           XDG_CONFIG_HOME: ${{ runner.temp }}/kaiyou-config
           XDG_DATA_HOME: ${{ runner.temp }}/kaiyou-data
         run: xvfb-run --auto-servernum python -m pytest -q -p no:cacheprovider --junitxml=../results.xml tests ../project-board ../dev
+      - name: Compare the Rust raster pilot with NumPy
+        if: runner.os == 'Windows' && needs.preflight.outputs.scope == 'full'
+        shell: pwsh
+        run: |
+          $dll = Join-Path $env:RUNNER_TEMP 'kaiyou-raster-benchmark.dll'
+          rustc -O --crate-type cdylib -C panic=abort -C link-arg=/noentry -C link-arg=/nodefaultlib -C link-arg=msvcrt.lib dev/evaluations/raster/raster.rs -o $dll
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python dev/evaluations/raster/benchmark.py $dll --check-only
       - name: Windows desktop and background test isolation
         if: runner.os == 'Windows' && needs.preflight.outputs.scope == 'full'
         working-directory: kaiyou-app

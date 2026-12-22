@@ -14,7 +14,9 @@ Model weights, inference engines and application control have different roles. T
 
 ## D-03 — NVIDIA NOCA is a core execution component
 
-Use NOCA for authorized computer interaction and execution alongside direct APIs. KaiYou selects the route, scopes observations and actions, supplies access to independent inference and checks resulting state. A prior success never grants fresh permission. Begin with synthetic tasks on an isolated target. Retain usable local tools when an interaction target is unavailable. No live NOCA integration ships today.
+Target full NOCA for authorized computer interaction and execution alongside direct APIs. KaiYou selects the route, scopes observations and actions, supplies access to independent inference and checks resulting state. A prior success never grants fresh permission. Begin with synthetic tasks on an isolated target. Retain usable local tools when an interaction target is unavailable. No live NOCA integration ships today.
+
+NOCA Lite is optional. Consider it only for a bounded task where it improves latency, resource use or reliability over the available routes under the same permission and verification rules. Require no Lite installation, startup dependency or automatic fallback. KaiYou’s current `/lite` model setting is separate.
 
 ## D-04 — Knowledge survives provider changes
 

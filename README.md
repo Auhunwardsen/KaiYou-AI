@@ -1,7 +1,7 @@
 # KaiYou
 
 [![Main CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml?query=branch%3Amain)
-[First session](START%20HERE.md) · [User guide](kaiyou-app/README.md) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md)
+[First session](START%20HERE.md) · [User guide](kaiyou-app/README.md) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md) · [Language choices](docs/architecture/LANGUAGE.md)
 
 KaiYou is a local desktop assistant for working with your files, remembering preferences and using creative tools.
 The Hub brings chat, searchable notes, media editing, Skin Studio and optional FL Studio tools into one workspace.
@@ -43,7 +43,7 @@ Web learning starts off in a new profile. [Profiles](docs/user/PROFILES.md) sepa
 
 ## Approved direction
 
-KaiYou will own reasoning, memory, model management and orchestration. The plan is to retire Ollama completely, supply independent inference to KaiYou and NVIDIA NOCA, and make NOCA a core computer-interaction and execution component. Existing installations still use Ollama. NOCA currently has a synthetic display fixture only.
+KaiYou will own reasoning, memory, model management and orchestration. The plan is to retire Ollama completely, supply independent inference to KaiYou and full NVIDIA NOCA, and make NOCA a core computer-interaction and execution component. Existing installations still use Ollama. NOCA currently has a synthetic display fixture only. NOCA Lite is optional if a specific task benefits.
 
 [Project vision](PROJECT.md) · [Verified capabilities](FEATURES.md) · [Decisions](DECISIONS.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md)
 

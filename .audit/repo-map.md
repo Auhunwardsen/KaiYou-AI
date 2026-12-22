@@ -14,7 +14,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 2: import os
 
 ## .github/workflows
-### .github/workflows/ci.yml (194)
+### .github/workflows/ci.yml (202)
 74: from kaiyou import evolve
 
 ## .
@@ -169,7 +169,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 73: from kaiyou.ui.transcript import render_md
 
 ## dev/evaluations/raster
-### dev/evaluations/raster/benchmark.py (217)
+### dev/evaluations/raster/benchmark.py (220)
 3: import argparse
 4: import ctypes
 5: import itertools
@@ -190,7 +190,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 152: depth_ties
 161: peak_mib
 170: main
-178: run_native
+179: run_native
 ### dev/evaluations/raster/raster.rs (148)
 4: fn panic(_info: &core::panic::PanicInfo) -> ! {
 6: fn abort() -> !;

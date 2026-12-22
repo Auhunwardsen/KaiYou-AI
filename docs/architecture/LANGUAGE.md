@@ -2,13 +2,27 @@
 
 Choose the smallest change that improves a real task. Measure the current implementation first. Keep the Python entry point stable when moving computation behind a native library or worker.
 
-| Workload | Current approach | When to consider an alternative |
+## Implementation and candidate boundaries
+
+Paths below are relative to `kaiyou-app/kaiyou/` unless marked otherwise. The middle column describes this checkout. The last column guides experiments under [D-05](../../DECISIONS.md). Candidate languages add no installation requirements.
+
+| Area and task | Current code | Decision and measurement |
 | --- | --- | --- |
-| Chat, learning, commands and plugins | Python orchestrates local services and SQLite | Separate provider latency, indexing and Python overhead. Preserve plugin and self-repair access to source. |
-| Desktop windows | Python and Tk with bounded callbacks | Measure input delay and redraws first. Consider C#/.NET for a dedicated native tool if platform support and maintenance justify it. The desktop UI remains native. |
-| Skin Studio rasterization | NumPy and Pillow | Compare a small Rust or C++ kernel, or GPU drawing, with the CPU path. Keep a fallback when a binary or driver is missing. |
-| Video, audio and generation | FFmpeg, library kernels and worker processes | Profile decoding, transfer, encoding and cancellation. Use CUDA only where supported. Keep CPU and other hardware paths available. |
-| Developer tools and external agents | Python scripts, JavaScript checks and external tools | Consider TypeScript for tooling or an existing Go CLI for an integration when it reduces maintenance. Keep application permissions in KaiYou. |
+| Reasoning, permissions and sub-agents (T-12, T-42) | Python in `service.py`, `agent_runtime/`, `workers.py` and `approvals.py` | Keep routing, budgets, approvals and verification in KaiYou. Separate scheduler wait from inference time. Check cancellation and plan isolation. |
+| Knowledge and Blackhole (T-42, T-44) | Python, SQLite and the versioned `hexstore.py` alongside the vendored Blackhole engine | Measure lookup and write latency, recall and memory before changing storage. Preserve record versions and profile isolation. Rebuild derived indexes independently of model changes. |
+| Inference (T-45) | Python `inference.py` provider contract and current Ollama adapter in `llm.py` | Compare independent engines behind the provider, including a C++ backend candidate. Measure cold and warm first token, streaming, embeddings, cancellation and release of memory. Retire Ollama completely. |
+| Computer interaction (T-46, T-47) | Python application bridges such as `studio_bridge.py`. NOCA has only a synthetic transcript fixture here. | Prefer reliable direct APIs. Use full NOCA as the planned computer agent behind a bounded interface. Keep upstream Go or Python work external. Follow [D-03](../../DECISIONS.md) for optional Lite evaluation. |
+| Desktop graphics (T-22, T-48) | Python/Tk, `ui/event_pump.py`, `skeletons.py` and `worldtree.py` | Profile input-to-paint latency and dropped frames during streaming at 125% and 150% scaling. Keep UI updates on the Tk thread. |
+| Skin Studio (T-09, T-48) | Python, NumPy and Pillow in `skins.py` and `skinstudio.py` | Test Rust for pixel selection first. Compare C++ or GPU paths only if whole-frame results justify another implementation. Keep NumPy as the reference and fallback. |
+| Audio, video and generation (T-09, T-47, T-48) | Python workers, FFmpeg and native library kernels. FL Companion uses Python and `.pyw` launchers. | Separate decode, device transfer, generation and encode time. Count foreground audio underruns. Check CPU fallback and device loss before preferring CUDA on supported hardware. |
+| Platform tools (T-19) | Python adapters such as `winplace.py` and Windows batch launchers. `tools/KaiYouDecompile.java` is a Ghidra script. | Keep platform dependencies behind capability checks. Evaluate C#/.NET only for a measured Windows integration gap. Keep analysis tools isolated. |
+| Project board and automation | Repository `project-board/` uses Python, HTML, CSS and JavaScript. Node checks browser behavior. | Keep browser code in the board. Consider TypeScript only for a demonstrated maintainability gain. Keep development toolchains out of application startup. |
+
+## Cross-language contract
+
+Keep stable Python callers. Specify a versioned request and result for a worker, including job identity, timeouts, cancellation, error mapping and resource cleanup. KaiYou checks permissions before dispatch and verifies results before recording success. A timeout after an external action requires checking state before retrying.
+
+For a native array kernel, document shape, element width, strides, ownership and bounds. The experimental `ctypes` bridge passes contiguous arrays and caller-owned output. Validate sizes before crossing the boundary. Test malformed input in isolation. A missing or incompatible library must leave the reference path usable. Exercise both package layouts without developer toolchains.
 
 ## How a pilot earns integration
 
@@ -42,4 +56,4 @@ The larger operations already delegate work to native libraries. Measure the rem
 
 ## Next measurements
 
-Measure complete frames during orbit and stationary previews, then compare those measurements with the raster pilot. For chat, separate first-token latency from GUI redraw and keystroke delays. Use the [evaluation guide](../../dev/evaluations/README.md) to reproduce the relevant checks. Keep experimental build products outside the source tree.
+Under T-48, record p50, p95 and p99 frame times, input delay, dropped frames and total process memory on identical scenes. Measure complete frames during orbit and stationary previews, then compare those measurements with the raster pilot. For chat, separate first-token latency from GUI redraw and keystroke delays. Use the [evaluation guide](../../dev/evaluations/README.md) to reproduce the relevant checks. Keep experimental build products outside the source tree.

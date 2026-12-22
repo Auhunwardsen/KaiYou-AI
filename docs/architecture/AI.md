@@ -40,7 +40,7 @@ The interface alone does not complete the migration. `brain.py` still handles `O
 
 ## NVIDIA NOCA and application interaction
 
-[NVIDIA Open Computer Agent](https://github.com/NVIDIA/NOCA) is the approved core computer-interaction and execution component. It needs a configured model endpoint. KaiYou currently has no live NOCA integration.
+[NVIDIA Open Computer Agent](https://github.com/NVIDIA/NOCA) is the approved core computer-interaction and execution component. The full integration will use KaiYou’s independent model endpoint. NOCA Lite is optional under [D-03](../../DECISIONS.md). KaiYou currently has no live NOCA integration.
 
 Prefer a direct command or API when available. For an unfamiliar interface, the proposed flow is to identify the goal, check permission, try a bounded interaction, verify the resulting application state, then record a reusable procedure with its prerequisites. Check the application version and permissions each time. A successful run never grants future authority.
 

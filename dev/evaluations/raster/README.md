@@ -8,3 +8,17 @@ Run from the repository root on 64-bit Windows with KaiYou's Python dependencies
     python dev/evaluations/raster/benchmark.py $rasterDll
 
 If using LLVM and MinGW on Windows, add `-C linker=lld-link` and replace `-C link-arg=msvcrt.lib` with `-C link-arg=C:/msys64/mingw64/lib/libmsvcrt.a`.
+
+## Local pilot evidence
+
+On 2026-12-22 the benchmark at `c17be73` ran on an Intel Core i7-13700K, Windows x64 build 26300, Python 3.11.9, NumPy 2.2.3 and Rust 1.80.1. The build used the LLVM and MinGW fallback above. The reference and Rust outputs matched across five synthetic meshes, three views and both culling settings (30 cases).
+
+| Input | NumPy median | Rust median | Stage speedup |
+| --- | ---: | ---: | ---: |
+| 400 × 300, 288 faces | 6.02 ms | 2.47 ms | 2.44× |
+| 400 × 300, 3,200 faces | 9.26 ms | 3.31 ms | 2.80× |
+| 600 × 450, 4,608 overlapping faces | 64.67 ms | 11.73 ms | 5.52× |
+
+Each path ran 15 times per timed input after parity checks, alternating which ran first. These are single-machine results for projected geometry. `tracemalloc` misses some native allocations and cannot establish total RAM or VRAM use. T-48 still needs full-frame and input measurements under the [language policy](../../../docs/architecture/LANGUAGE.md).
+
+Pass `--check-only` after the DLL path to run only the exact comparisons. Full Windows CI builds into the runner temporary directory and checks correctness without enforcing machine-specific timings. The application does not load this DLL.

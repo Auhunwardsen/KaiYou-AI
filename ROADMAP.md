@@ -12,11 +12,11 @@ Define the model capabilities required by KaiYou and NOCA. Compare local runtime
 
 ## 3. Integrate NVIDIA NOCA as a core execution path
 
-Start on a disposable target with synthetic data. Route inference through KaiYou, validate permissions before each consequential action and support cancellation. Compare the observed output with the requested result. Test failure recovery, stale UI state and attempts to exceed authorization. Verify when an API can perform the same work more reliably.
+Evaluate full NOCA without requiring Lite. Start on a disposable target with synthetic data. Route inference through KaiYou, validate permissions before each consequential action and support cancellation. Compare the observed output with the requested result. Test failure recovery, stale UI state and attempts to exceed authorization. Verify when an API can perform the same work more reliably.
 
 ## 4. Integrate applications and improve measured performance
 
-Test asset exchange, duplicate events and recovery in two real applications. Profile streaming latency, guide indexing, preview rendering and media generation during foreground audio work. Compare language candidates on end-to-end performance and correctness. Retain portable paths and test device loss, interrupted exports and shutdown.
+Test asset exchange, duplicate events and recovery in two real applications. Profile streaming latency, guide indexing, preview rendering and media generation during foreground audio work. Use the [subsystem language guide](docs/architecture/LANGUAGE.md) to compare language candidates on end-to-end performance and correctness. Retain portable paths and test device loss, interrupted exports and shutdown.
 
 ## Release evidence
 

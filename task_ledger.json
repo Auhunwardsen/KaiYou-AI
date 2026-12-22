@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 39,
+ "checkpoint": 40,
  "resume_task": "T-42",
  "provenance": "Evidence carried forward from checkpoint 37. Status applies to the recorded scope only. Historical R-series planning and original IDs are preserved on retired at cdf2ae8. ROADMAP.md governs direction.",
  "evaluation_tools": "dev/evaluations/README.md",
@@ -376,7 +376,7 @@
    "priority": "P0",
    "owner": null,
    "status": "queued",
-   "objective": "Integrate NOCA as a core execution component with permission and result checks.",
+   "objective": "Integrate full NOCA with independent inference, permissions and result checks. Lite is optional only for demonstrated benefits.",
    "evidence": "Approved scope in ROADMAP.md. Implementation and acceptance checks pending."
   },
   {
@@ -390,10 +390,11 @@
   {
    "task_id": "T-48",
    "priority": "P1",
-   "owner": null,
-   "status": "queued",
+   "owner": "Performance",
+   "status": "in_progress",
    "objective": "Compare profiling and native acceleration candidates with portable paths.",
-   "evidence": "Approved scope in ROADMAP.md. Implementation and acceptance checks pending."
+   "evidence": "dev/evaluations/raster/README.md records exact parity in 30 synthetic comparisons. Rust was 2.44–5.52 times faster for pixel selection alone.",
+   "next_action": "Measure full-frame performance including transfer, input delay at 125% and 150% scaling, memory and foreground audio under load."
   },
   {
    "task_id": "T-49",
@@ -414,6 +415,14 @@
    "reproduction": "Validate an empty TODO with all tasks done and resume_task null.",
    "regression": "test_completed_queue passed with a null pointer and rejected a stale task ID.",
    "evidence": "dev/test_validate_repo.py and dev/validate_repo.py at checkpoint 39."
+  },
+  {
+   "task_id": "T-51",
+   "priority": "P1",
+   "status": "done",
+   "owner": "Architecture",
+   "objective": "Align language choices with measured subsystem needs and clarify full NOCA scope.",
+   "evidence": "docs/architecture/LANGUAGE.md maps boundaries and acceptance checks. The Windows raster pilot passed all 30 local comparisons in timed and check-only modes. D-03 records optional Lite scope."
   }
  ]
 }

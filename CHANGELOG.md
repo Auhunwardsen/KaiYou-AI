@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Mapped subsystem languages and integration boundaries. Recorded the Rust pixel selection comparison and added Windows CI parity checks. Clarified that full NOCA is the integration target and Lite is optional.
+
 - Added checkpoint checks for agent handoffs, unfinished work and bug records. KaiYou’s indexed self-guide now includes the current project checkpoint. Fixed validation when the last task closes.
 
 - Consolidated the project authorities at the repository root and grouped supporting documents by purpose. Preserved the original layout and unmerged branch tips on [retired](https://github.com/Auhunwardsen/KaiYou-AI/blob/retired/RETIREMENT.md).

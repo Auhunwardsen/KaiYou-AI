@@ -170,6 +170,7 @@ def peak_mib(run, geometry):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("dll", type=Path, help="path to the compiled Rust pilot DLL")
+    parser.add_argument("--check-only", action="store_true", help="verify exact parity without timing")
     args = parser.parse_args()
     if sys.platform != "win32" or ctypes.sizeof(ctypes.c_void_p) != 8:
         parser.error("this pilot requires 64-bit Windows")
@@ -198,6 +199,8 @@ def main():
                                           err_msg=name)
             count += 1
     print(f"PASS: exact pixels, face indices, quantized depth, and weight bits across {count} configurations.")
+    if args.check_only:
+        return
     paths = (numpy_winners, run_native)
     for name, mesh, width, height in fixtures[:3]:
         geometry = projected_geometry(mesh, width, height, 0.6, 0.3, False)
