@@ -38,7 +38,7 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
             BEFORE=$(git rev-parse HEAD^1)
           fi
-          if [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF" != refs/heads/main && "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == pull_request && "$BASE" != main ]]; then
+          if [[ "$GITHUB_REF" == refs/heads/* && "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/heads/Kai-v1 && "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == pull_request && "$BASE" != main && "$BASE" != Kai-v1 ]]; then
             if git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
               if git diff --quiet "$BEFORE" HEAD -- . ':(exclude)*.md' ':(exclude)SHA256SUMS.txt'; then
                 scope=docs

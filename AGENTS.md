@@ -209,3 +209,13 @@ Always read and follow existing project documentation and rules before modifying
 - **Checksums:** `SHA256SUMS.txt` is auto-updated by `.git/hooks/pre-commit`. Always run `python D:\Austin\Projects\KaiYou\KaiYou-AI\verify.py` and targeted tests before pushing.
 - **TODO Queue:** Process unchecked `[ ]` items one at a time, mark `[x]` and commit after each passing item, or revert (`git checkout -- .`) and mark `[!] Blocked: <reason>` after 3 failed attempts.
 - **CI/CD Verification:** After pushing `main`, check `gh run list --repo Auhunwardsen/KaiYou-AI --branch main --limit 3` and fix any failure shown in `gh run view <run-id> --log-failed`.
+
+### 6. Cross-Agent Context & Handoff Protocol
+- **Read Before Acting:** At the start of every session or sub-agent task, read `D:\Austin\Projects\KaiYou\KaiYou-AI\.audit\agent-handoff.md` alongside `.audit/repo-map.md` so you inherit context from previous agents without re-discovering the repo.
+- **Write Before Finishing:** Before completing any task, sub-agent turn, or commit, update `D:\Austin\Projects\KaiYou\KaiYou-AI\.audit\agent-handoff.md` (keep it concise, under 120 lines) with:
+  1. **What Changed:** Exact files moved, split, created, or fixed.
+  2. **Why / Decisions:** Key architectural or dependency choices made.
+  3. **Current Verification Status:** Result of `python verify.py` and targeted tests.
+  4. **Next Up / Blockers:** Exact next `TODO` item or unresolved issue for the next agent.
+
+- **Mandatory CI/CD Gate:** After every `git push` to `main`, run `gh run watch --repo Auhunwardsen/KaiYou-AI --exit-status`. If any job fails, inspect `gh run view <run-id> --repo Auhunwardsen/KaiYou-AI --log-failed`, fix the root cause, and re-push until all CI checks pass.

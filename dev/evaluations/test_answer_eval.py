@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from answer_eval import run_case, score
+from .answer_eval import run_case, score
 
 
 @pytest.mark.parametrize(("case", "answer", "expected"), [

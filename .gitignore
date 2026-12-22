@@ -1,8 +1,7 @@
-<<<<<<< HEAD
 # .gitignore for KaiYou project
 
 # Build artifacts
-__pycache__/\
+__pycache__/
 *.pyc
 *.pyo
 *.pyd
@@ -31,6 +30,5 @@ Thumbs.db
 # Test files
 *.test
 
-# Manifest files
-SHA256SUMS.txt
-<<<<<<< HEAD
+.venv/
+.pytest_cache/

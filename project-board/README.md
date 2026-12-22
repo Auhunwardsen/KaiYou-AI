@@ -38,3 +38,5 @@ Run the tests with `python -B -m unittest discover -s project-board`.
 ## Production limit
 
 The board accepts up to 15 running entries on the production board. Keep additional tasks queued until a running task finishes. Existing entries can still be updated. The board tracks reported work. It cannot stop external applications or enforce another provider’s concurrency rules.
+
+[KaiYou app](../kaiyou-app/README.md)

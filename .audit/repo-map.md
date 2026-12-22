@@ -36,6 +36,23 @@ Paths are relative to the project root. * marks files over 300 lines.
 ### dev/Claude Monitor.bat (18)
 ### dev/Local Monitor.bat (18)
 ### dev/OpenCode.bat (4)
+### dev/answer_eval.py (185)
+7: import json
+8: import logging
+9: import os
+10: from pathlib import Path
+11: import re
+12: import sys
+13: import tempfile
+14: import time
+39: score
+63: run_case
+74: observe_stream
+114: index_reference
+127: emit
+131: evaluate
+152: main
+154: from kaiyou.service import KaiYouService
 ### dev/ask_local.py (66)
 8: import argparse
 9: import json
@@ -56,7 +73,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 11: from unittest.mock import patch
 28: check
 29: from kaiyou import capabilities, commands
-### dev/claude_log.py (247)
+### dev/claude_log.py (248)
 6: import glob
 7: import json
 8: import os
@@ -67,21 +84,21 @@ Paths are relative to the project root. * marks files over 300 lines.
 25: newest_log
 35: _time
 42: step_text
-62: friendly_model
-69: Session
-74: __init__
-83: read
-108: _event
-129: _finish
-135: _begin
-139: _user
-169: _asked
-174: _assistant
-200: status
-214: Team
-217: __init__
-222: read
-243: listed
+63: friendly_model
+70: Session
+75: __init__
+84: read
+109: _event
+130: _finish
+136: _begin
+140: _user
+170: _asked
+175: _assistant
+201: status
+215: Team
+218: __init__
+223: read
+244: listed
 ### dev/claude_monitor.py (314*)
 7: import json
 8: import os
@@ -122,6 +139,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 303: close
 
 ## dev/evaluations
+### dev/evaluations/__init__.py (1)
 ### dev/evaluations/answer_eval.py (185)
 7: import json
 8: import logging
@@ -202,7 +220,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 ### dev/evaluations/test_answer_eval.py (64)
 1: from types import SimpleNamespace
 3: import pytest
-5: from answer_eval import run_case, score
+5: from .answer_eval import run_case, score
 24: test_answer_check
 29: test_tool_refusal_requires_the_requested_tool_call
 38: test_service_events_require_a_successful_model_stream
@@ -358,6 +376,22 @@ Paths are relative to the project root. * marks files over 300 lines.
 99: from kaiyou.config import Config
 100: from kaiyou.llm import LLM
 109: stop_check
+### dev/measure_compute.py (112)
+8: import json
+9: import os
+10: import sys
+11: import tempfile
+12: import time
+19: from kaiyou import hexstore, slices, video_plan, virtual_compute   # noqa: E402
+20: from kaiyou.compute_fabric import Atom, Fabric                     # noqa: E402
+23: _store
+27: measure_memo
+32: work
+47: measure_derived
+61: measure_peak_load
+70: measure_resume
+75: render_frame
+96: main
 ### dev/module_map.py (163)
 6: import ast
 7: import collections
@@ -413,6 +447,15 @@ Paths are relative to the project root. * marks files over 300 lines.
 266: take_over
 279: run_all
 320: main
+### dev/test_answer_eval.py (64)
+1: from types import SimpleNamespace
+3: import pytest
+5: from answer_eval import run_case, score
+24: test_answer_check
+29: test_tool_refusal_requires_the_requested_tool_call
+38: test_service_events_require_a_successful_model_stream
+39: chat_stream
+46: chat
 ### dev/test_board_refresh.js (38)
 2: const assert = require("node:assert/strict");
 3: const fs = require("node:fs");
@@ -1385,7 +1428,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 130: Meter
 131: open
 150: from kaiyou import explorer
-### kaiyou-app/kaiyou/brain.py (1323*)
+### kaiyou-app/kaiyou/brain.py (1325*)
 9: import json
 10: import logging
 11: import os
@@ -1433,61 +1476,61 @@ Paths are relative to the project root. * marks files over 300 lines.
 486: from . import brief
 506: respond
 510: from . import brief
-556: _explorer
-559: from . import explorer
-564: _stream_answer
-604: _plain_answer
-613: _model_name
-620: _tools_unsupported
-624: offline_answer
-658: ask
-689: feedback
-714: queue_size
-718: queue_exchange
-735: forget_request
-752: _save_queue
-759: _load_queue
-766: log_activity
-776: working_on
-783: waiting_for
-787: _work_loop
-788: from . import polite
-828: _idle_ok
-831: from . import polite
-844: _idle_llm_ok
-853: _every
-861: _idle_cycle
-880: _idle_rescan
-894: consolidate
-903: import numpy as np
-926: _idle_consolidate
-933: _idle_maintain
-942: _idle_profile
-948: _idle_reflect
-974: _idle_inner_prompt
-985: from . import inner_prompt
-991: _polite_unload
-999: _go
-1008: _process_queue
-1038: _learn_batch
-1058: _parse_ops
-1070: apply_ops
-1100: _supersede
-1113: _maybe_refresh_profile
-1122: refresh_profile
-1136: summarize_conversation
-1160: _reembed_missing
-1183: norm_path
-1186: _walk
-1198: from .markdown_import import EXTENSIONS
-1209: learn
-1221: _ingest
-1237: from .markdown_import import EXTENSIONS, read_passages
-1238: from . import web_index
-1243: from pathlib import Path
-1282: rescan_folders
-1287: _rescan_watch_folders
-1302: reflect
+558: _explorer
+561: from . import explorer
+566: _stream_answer
+606: _plain_answer
+615: _model_name
+622: _tools_unsupported
+626: offline_answer
+660: ask
+691: feedback
+716: queue_size
+720: queue_exchange
+737: forget_request
+754: _save_queue
+761: _load_queue
+768: log_activity
+778: working_on
+785: waiting_for
+789: _work_loop
+790: from . import polite
+830: _idle_ok
+833: from . import polite
+846: _idle_llm_ok
+855: _every
+863: _idle_cycle
+882: _idle_rescan
+896: consolidate
+905: import numpy as np
+928: _idle_consolidate
+935: _idle_maintain
+944: _idle_profile
+950: _idle_reflect
+976: _idle_inner_prompt
+987: from . import inner_prompt
+993: _polite_unload
+1001: _go
+1010: _process_queue
+1040: _learn_batch
+1060: _parse_ops
+1072: apply_ops
+1102: _supersede
+1115: _maybe_refresh_profile
+1124: refresh_profile
+1138: summarize_conversation
+1162: _reembed_missing
+1185: norm_path
+1188: _walk
+1200: from .markdown_import import EXTENSIONS
+1211: learn
+1223: _ingest
+1239: from .markdown_import import EXTENSIONS, read_passages
+1240: from . import web_index
+1245: from pathlib import Path
+1284: rescan_folders
+1289: _rescan_watch_folders
+1304: reflect
 ### kaiyou-app/kaiyou/brief.py (99)
 2: from pathlib import Path
 3: import json
@@ -2816,7 +2859,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 213: main
 214: from . import polite
 220: send
-### kaiyou-app/kaiyou/gui.py (2738*)
+### kaiyou-app/kaiyou/gui.py (2767*)
 3: from kaiyou.gui import KaiYouWindow
 22: from __future__ import annotations
 24: from bisect import bisect_right
@@ -2894,175 +2937,177 @@ Paths are relative to the project root. * marks files over 300 lines.
 736: F
 743: _style
 768: _build
-963: _sidebar_default
-966: _sidebar_width
-970: _build_splitter
-978: paint
-981: drag
-984: press
-989: release
-993: step
-997: reset
-1014: _build_right_panel
-1041: paint
-1044: drag
-1047: press
-1054: release
-1058: step
-1062: reset
-1082: _right_panel_width
-1091: _right_panel_min_width
-1097: _set_right_panel_width
-1106: _apply_right_panel_width
-1112: _sync_right_panel_visibility
-1130: _set_details
-1137: _show_conversation_details
-1147: _show_item_details
-1160: _item_selected
-1163: _set_sidebar_width
-1169: _apply_sidebar_width
-1174: _set_chat_title
-1178: _fit_chat_title
-1187: _layout_composer
-1207: _listbox
-1218: _bind_keys
-1232: _input_binds
-1244: _worker_loop
-1256: bg
-1261: _task_error
-1264: _chat_thread
-1275: _poll
-1278: _handle
-1297: _tk_error
-1307: _input_text
-1310: _set_input
-1316: fill_input
-1321: _focus_input
-1325: _send_or_stop
-1331: send
-1407: _on_event
-1422: _finish_reply
-1445: stop
-1456: new_chat
-1467: show_welcome
-1471: load_conversation
-1476: _show_conv
-1497: rate
-1510: save_note
-1514: copy_text
-1520: _on_return
-1527: _on_tab
-1532: _on_arrow
-1561: _on_input_change
-1567: _autogrow
-1580: _update_palette
-1606: _hide_palette
-1611: open_palette_button
-1617: _pal_accept
-1638: _set_commands
-1648: _escape
-1653: toggle_sidebar
-1663: toggle_right_panel
-1676: _on_root_resize
-1701: show_tab
-1731: _conv_loading_placeholder
-1735: from kaiyou import skeletons
-1748: refresh_convs
-1756: _list_note
-1762: _fill_convs
-1780: _sel
-1784: _conv_clicked
-1796: _conv_menu
-1808: _conv_delete
-1822: _reload_if
-1826: reload_items
-1835: _items_failed
-1840: _fill_items
-1866: _item_hint_text
-1870: _cur_item
-1876: add_item
-1884: edit_item
-1894: delete_item
-1900: undo
-1901: readd
-1910: toggle_item
-1917: _item_click
-1922: _item_menu
-1943: refresh_status
-1947: _status_tick
-1957: _apply_status
-1999: show_alerts
-2000: fn = getattr(self.svc, "alerts", None)
-2005: shown
-2017: dismiss_alert
-2018: fn = getattr(self.svc, "dismiss_alert", None)
-2023: toast
-2030: _toast_clear
-2035: _toast_click
-2042: open_settings
-2058: label
-2062: entry
-2070: box
-2093: add_folder
-2125: pick_accent
-2165: hw_report
-2166: from kaiyou import hwenc
-2172: from kaiyou import hwprofile
-2178: show_hw
-2183: save
-2205: from kaiyou import learn
-2214: done
-2235: analyze_file
-2240: import_files
-2247: from kaiyou import brief, markdown_import
-2249: go
-2256: parse_duration
-2287: _build_rail
-2288: from kaiyou import icons
-2299: make
-2310: _fit_rail
-2327: _button_tip
-2330: show
-2339: _rail_action
-2341: from kaiyou import learn
-2361: _show_tip
-2374: _hide_tip
-2382: open_editor
-2386: from kaiyou.editor import QuickEditor
-2391: open_skins
-2395: from kaiyou.skinstudio import SkinStudio
-2400: open_dashboard
-2404: from kaiyou.dashboard import LearningDashboard
-2409: timer_cmd
-2459: _fmt_left
-2464: _timer_tick
-2484: _timer_done
-2490: _timer_alert
-2493: beep
-2495: import winsound
-2509: summon
-2518: import ctypes
-2530: _debounce
-2535: rescale
-2545: gui_state
-2573: close
-2576: _host_destroyed
-2580: _close
-2611: run
-2615: _win_extras
-2617: from kaiyou import winstyle
-2625: _start_hotkey
-2630: loop
-2632: import ctypes
-2633: from ctypes import wintypes
-2649: _enable_dnd
-2656: import ctypes
-2657: from ctypes import wintypes
-2677: proc
-2707: _win_cleanup
-2711: import ctypes
-2720: mount_workspace
-2733: from kaiyou.service import KaiYouService  # type: ignore
+966: _sidebar_default
+969: _sidebar_width
+973: _build_splitter
+981: paint
+984: drag
+987: press
+992: release
+996: step
+1000: reset
+1017: _build_right_panel
+1044: paint
+1047: drag
+1050: press
+1057: release
+1061: step
+1065: reset
+1085: _right_panel_width
+1094: _right_panel_min_width
+1100: _set_right_panel_width
+1109: _apply_right_panel_width
+1115: _sync_right_panel_visibility
+1133: _set_details
+1140: _show_conversation_details
+1150: _show_item_details
+1163: _item_selected
+1166: _set_sidebar_width
+1172: _apply_sidebar_width
+1177: _set_chat_title
+1181: _fit_chat_title
+1197: _refit_chat_title
+1202: _fit_chat_title_now
+1212: _layout_composer
+1236: _listbox
+1247: _bind_keys
+1261: _input_binds
+1273: _worker_loop
+1285: bg
+1290: _task_error
+1293: _chat_thread
+1304: _poll
+1307: _handle
+1326: _tk_error
+1336: _input_text
+1339: _set_input
+1345: fill_input
+1350: _focus_input
+1354: _send_or_stop
+1360: send
+1436: _on_event
+1451: _finish_reply
+1474: stop
+1485: new_chat
+1496: show_welcome
+1500: load_conversation
+1505: _show_conv
+1526: rate
+1539: save_note
+1543: copy_text
+1549: _on_return
+1556: _on_tab
+1561: _on_arrow
+1590: _on_input_change
+1596: _autogrow
+1609: _update_palette
+1635: _hide_palette
+1640: open_palette_button
+1646: _pal_accept
+1667: _set_commands
+1677: _escape
+1682: toggle_sidebar
+1692: toggle_right_panel
+1705: _on_root_resize
+1730: show_tab
+1760: _conv_loading_placeholder
+1764: from kaiyou import skeletons
+1777: refresh_convs
+1785: _list_note
+1791: _fill_convs
+1809: _sel
+1813: _conv_clicked
+1825: _conv_menu
+1837: _conv_delete
+1851: _reload_if
+1855: reload_items
+1864: _items_failed
+1869: _fill_items
+1895: _item_hint_text
+1899: _cur_item
+1905: add_item
+1913: edit_item
+1923: delete_item
+1929: undo
+1930: readd
+1939: toggle_item
+1946: _item_click
+1951: _item_menu
+1972: refresh_status
+1976: _status_tick
+1986: _apply_status
+2028: show_alerts
+2029: fn = getattr(self.svc, "alerts", None)
+2034: shown
+2046: dismiss_alert
+2047: fn = getattr(self.svc, "dismiss_alert", None)
+2052: toast
+2059: _toast_clear
+2064: _toast_click
+2071: open_settings
+2087: label
+2091: entry
+2099: box
+2122: add_folder
+2154: pick_accent
+2194: hw_report
+2195: from kaiyou import hwenc
+2201: from kaiyou import hwprofile
+2207: show_hw
+2212: save
+2234: from kaiyou import learn
+2243: done
+2264: analyze_file
+2269: import_files
+2276: from kaiyou import brief, markdown_import
+2278: go
+2285: parse_duration
+2316: _build_rail
+2317: from kaiyou import icons
+2328: make
+2339: _fit_rail
+2356: _button_tip
+2359: show
+2368: _rail_action
+2370: from kaiyou import learn
+2390: _show_tip
+2403: _hide_tip
+2411: open_editor
+2415: from kaiyou.editor import QuickEditor
+2420: open_skins
+2424: from kaiyou.skinstudio import SkinStudio
+2429: open_dashboard
+2433: from kaiyou.dashboard import LearningDashboard
+2438: timer_cmd
+2488: _fmt_left
+2493: _timer_tick
+2513: _timer_done
+2519: _timer_alert
+2522: beep
+2524: import winsound
+2538: summon
+2547: import ctypes
+2559: _debounce
+2564: rescale
+2574: gui_state
+2602: close
+2605: _host_destroyed
+2609: _close
+2640: run
+2644: _win_extras
+2646: from kaiyou import winstyle
+2654: _start_hotkey
+2659: loop
+2661: import ctypes
+2662: from ctypes import wintypes
+2678: _enable_dnd
+2685: import ctypes
+2686: from ctypes import wintypes
+2706: proc
+2736: _win_cleanup
+2740: import ctypes
+2749: mount_workspace
+2762: from kaiyou.service import KaiYouService  # type: ignore
 ### kaiyou-app/kaiyou/guide_index.py (233)
 3: from collections import deque
 4: from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
@@ -6078,6 +6123,16 @@ Paths are relative to the project root. * marks files over 300 lines.
 164: dismiss_alert
 167: activity
 174: working_on
+
+## kaiyou-app/tests/fixtures
+### kaiyou-app/tests/fixtures/launcher.ps1 (2)
+### kaiyou-app/tests/fixtures/sample_mod.py (10)
+1: import json, os
+5: Synth
+6: play
+9: tempo
+
+## kaiyou-app/tests
 ### kaiyou-app/tests/mock_ollama.py (154)
 2: import hashlib
 3: import json
@@ -7557,7 +7612,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 107: from kaiyou.agent_runtime import AgentResult, TaskOutcome
 111: Exec
 112: execute
-### kaiyou-app/tests/test_offline_prompts.py (71)
+### kaiyou-app/tests/test_offline_prompts.py (72)
 1: import threading
 2: from unittest.mock import Mock
 4: import pytest
@@ -7570,7 +7625,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 44: test_offline_ask_preserves_missing_model_status
 53: test_offline_fallback_does_not_replace_partial_model_answer
 54: interrupted
-66: test_cancelled_prompt_does_not_return_local_match
+67: test_cancelled_prompt_does_not_return_local_match
 ### kaiyou-app/tests/test_old_name.py (65)
 2: import json
 3: import os

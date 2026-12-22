@@ -58,3 +58,5 @@ Drop `.py` files in `Documents\FL Companion\plugins`. There's an example inside.
 **1.2:** New app icon (taskbar and window), no-emoji icon set shared with KaiYou, small text raised to at least 9 pt.
 Settings has text size, accent color (same choices as KaiYou) and an exports folder. Text size applies after reopening.
 Nothing about your PC hardware is needed: FL Companion only uses Python.
+
+[KaiYou app](../kaiyou-app/README.md)

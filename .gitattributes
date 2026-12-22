@@ -1,20 +1,8 @@
-<<<<<<< HEAD
-# .gitattributes for KaiYou project
+# Preserve the exact bytes covered by SHA256SUMS.txt on every checkout.
+* -text
 
-# Text files
-*.txt text
-
-# Binary files
 *.bin binary
 *.dll binary
 *.exe binary
 *.so binary
 *.pyd binary
-
-# Line endings
-*.txt eol=lf
-*.py eol=lf
-
-# Merge strategy
-merge.tool=ours
-<<<<<<< HEAD

@@ -375,3 +375,4 @@ Make your own: drop a `.py` in `%USERPROFILE%\KaiYou\plugins` or run `/plugin ne
 - **Nothing opens** → see `%USERPROFILE%\KaiYou\data\kaiyou.log`, or run `py -m kaiyou.app` in a terminal.
 - **Something broke after an update** → `/selfcheck`, then `/versions` and `/rollback <n> yes`.
 
+[Core modules](kaiyou/README.md)

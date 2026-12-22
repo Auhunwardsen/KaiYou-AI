@@ -47,7 +47,8 @@ def step_text(name, args):
     path = args.get("file_path") or args.get("notebook_path")
     verb = {"Read": "Reading", "Edit": "Editing", "Write": "Writing", "NotebookEdit": "Editing"}.get(name)
     if path and verb:
-        return f"{verb} {re.split(r'[\\/]', str(path))[-1]}"
+        filename = re.split(r'[\\/]', str(path))[-1]
+        return f"{verb} {filename}"
     if name == "WebSearch":
         return f"Searching the web: {args.get('query', '')}"
     if name in ("Grep", "Glob"):
