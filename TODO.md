@@ -1,6 +1,8 @@
 # Active work
 
-Application development is paused until the organizational checks pass. This list orders the next work. The [ledger](task_ledger.json) owns task status and evidence. See the [roadmap](ROADMAP.md) for acceptance criteria. Do not start a feature simply because it appears here.
+Application development is paused until the owner resumes it. This list orders the next work. The [ledger](task_ledger.json) owns task status and evidence. See the [roadmap](ROADMAP.md) for acceptance criteria. Do not start a feature simply because it appears here.
+
+Open bugs share this queue. The [handoff](.audit/agent-handoff.md) summarizes unfinished work, blockers and the next action. Follow [agent instructions](AGENTS.md) when changing status.
 
 ## Knowledge and inference
 

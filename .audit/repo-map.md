@@ -14,8 +14,8 @@ Paths are relative to the project root. * marks files over 300 lines.
 2: import os
 
 ## .github/workflows
-### .github/workflows/ci.yml (190)
-70: from kaiyou import evolve
+### .github/workflows/ci.yml (194)
+74: from kaiyou import evolve
 
 ## .
 ### Compare melody.bat (17)
@@ -517,7 +517,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 159: test_only_one_runner
 168: test_high_load_lowers_the_limit
 172: after
-### dev/test_validate_repo.py (54)
+### dev/test_validate_repo.py (108)
 2: import json
 3: import pytest
 4: import validate_repo as check
@@ -526,6 +526,11 @@ Paths are relative to the project root. * marks files over 300 lines.
 29: test_orphans_missing_targets_and_anchors
 40: test_near_and_exact_duplicates
 47: test_package_must_include_guides_and_exclude_private_reports
+57: test_completed_queue
+64: test_bug_lifecycle_and_public_summary
+84: test_checkpoint_needs_task_and_human_update
+94: test_sync_both_views
+97: read
 ### dev/update_manifest.py (33)
 5: import hashlib
 6: import os
@@ -533,27 +538,33 @@ Paths are relative to the project root. * marks files over 300 lines.
 13: tracked
 19: content
 24: write
-### dev/validate_repo.py (192)
-2: import ast
-3: from collections import defaultdict
-4: from difflib import SequenceMatcher
-5: import hashlib
-6: import json
-7: import posixpath
-8: from pathlib import Path
-9: import re
-10: import subprocess
-11: import sys
-12: from urllib.parse import unquote
-16: from kaiyou import guide_catalog  # noqa: E402
-29: unique
-38: ledger_errors
-59: catalog_errors
-78: link_errors
-102: duplicate_errors
-123: package_errors
-137: check
-140: read
+### dev/validate_repo.py (286)
+2: import argparse
+3: import ast
+4: from collections import defaultdict
+5: from difflib import SequenceMatcher
+6: import hashlib
+7: import json
+8: import posixpath
+9: from pathlib import Path
+10: import re
+11: import subprocess
+12: import sys
+13: from urllib.parse import unquote
+17: from kaiyou import guide_catalog  # noqa: E402
+30: unique
+39: ledger_errors
+74: catalog_errors
+93: link_errors
+117: duplicate_errors
+138: package_errors
+158: summary
+179: progress_errors
+181: records
+193: tracking_errors
+215: old
+221: check
+224: read
 ### dev/work_log.py (118)
 8: import argparse
 9: import json
@@ -7007,7 +7018,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 298: import pytest
 301: import PIL  # noqa: F401
 303: import pytest
-### kaiyou-app/tests/test_guide_workers.py (269)
+### kaiyou-app/tests/test_guide_workers.py (286)
 1: import json
 2: import os
 3: import subprocess
@@ -7036,6 +7047,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 227: test_retire_exact_sources_once_preserving_manual_imports
 249: test_bad_catalog_does_not_discard_previous_chunks
 261: test_symlinked_guide_is_not_read
+272: test_repository_checkpoint_is_searchable_without_handoff
 ### kaiyou-app/tests/test_hardware_layer.py (121)
 2: import pytest
 4: from kaiyou import hardware_layer as H

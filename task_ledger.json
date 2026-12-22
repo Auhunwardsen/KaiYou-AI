@@ -1,7 +1,7 @@
 {
  "project": "KaiYou Suite",
  "source_baseline": "1.5.1",
- "checkpoint": 38,
+ "checkpoint": 39,
  "resume_task": "T-42",
  "provenance": "Evidence carried forward from checkpoint 37. Status applies to the recorded scope only. Historical R-series planning and original IDs are preserved on retired at cdf2ae8. ROADMAP.md governs direction.",
  "evaluation_tools": "dev/evaluations/README.md",
@@ -74,9 +74,10 @@
    "task_id": "T-09",
    "priority": "P1",
    "status": "in_progress",
-   "owner": null,
+   "owner": "Rendering",
    "objective": "Move Skin Studio and Editor rendering to the isolated worker. Test recovery and fallback before switching.",
-   "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Headless test_skins.py covers save, launch and export exceptions, seed thumbnail failures and scene resend after simulated loss. Physical mid-render faults and partial disk writes remain open. See ROADMAP.md. Verified against main: task_ledger.json checkpoint 3, 2026-12-20."
+   "evidence": "Skin Studio 2D and 3D preview processes recovered after termination between requests. Startup fallback and timeout exercised by simulation. Editor retains its FFmpeg subprocess and preserves a prior frame on failure. Real 320x180 FFmpeg check passed. Headless test_skins.py covers save, launch and export exceptions, seed thumbnail failures and scene resend after simulated loss. Physical mid-render faults and partial disk writes remain open. See ROADMAP.md. Verified against main: task_ledger.json checkpoint 3, 2026-12-20.",
+   "next_action": "Test real device loss and interrupted exports."
   },
   {
    "task_id": "T-10",
@@ -90,17 +91,19 @@
    "task_id": "T-11",
    "priority": "P1",
    "status": "in_progress",
-   "owner": null,
+   "owner": "Repository",
    "objective": "Review unique older patches before considering branch cleanup.",
-   "evidence": "Remote retired commit cdf2ae8 preserves 16 distinct unmerged local and remote tips. No branches removed. Review changes individually before adoption."
+   "evidence": "Remote retired commit cdf2ae8 preserves 16 distinct unmerged local and remote tips. No branches removed. Review changes individually before adoption.",
+   "next_action": "Review preserved lock recovery changes before any branch cleanup."
   },
   {
    "task_id": "T-12",
    "priority": "P0",
    "status": "in_progress",
-   "owner": null,
+   "owner": "Permissions",
    "objective": "Permission tiers 0-3: add a tier field to the capability registry and one approval prompt per tier, keeping the existing effect field.",
-   "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py (approve/revoke/approved/pending/listing/allow_once/clear_expired) and the /approvals command; commands.GATED_TIERS + commands._tier_gate wired into _dispatch, with Ctx.tier_gate=False for the CLI/tests. GATED_TIERS is empty on purpose: gating all tier-3 commands broke 8 existing tests (calc, plugin install, learn, export...), so the owner picks which commands ask first. Left: put names in GATED_TIERS, and a GUI prompt for the question."
+   "evidence": "Built: capabilities.TIERS/TIER_NAMES, Capability.tier derived from effect only (read 0, change 1, system 2, unknown 3), Registry.by_tier/tier_of/needs_approval, validate() checks the tier; kaiyou/approvals.py (approve/revoke/approved/pending/listing/allow_once/clear_expired) and the /approvals command; commands.GATED_TIERS + commands._tier_gate wired into _dispatch, with Ctx.tier_gate=False for the CLI/tests. GATED_TIERS is empty on purpose: gating all tier-3 commands broke 8 existing tests (calc, plugin install, learn, export...), so the owner picks which commands ask first. Left: put names in GATED_TIERS, and a GUI prompt for the question.",
+   "next_action": "Review which commands need approval and how to prompt in the desktop UI."
   },
   {
    "task_id": "T-13",
@@ -178,10 +181,10 @@
    "task_id": "T-22",
    "priority": "P1",
    "status": "in_progress",
-   "owner": null,
+   "owner": "Desktop UI",
    "objective": "GUI craft pass: shared interface pieces (skeleton loading, inline notice, toast, empty state, focus ring, hover, reduced motion) built once and adopted across the app.",
-   "evidence": "kaiyou/skeletons.py written (pure helpers + Skeleton, Notice, Toast, EmptyState, focus_ring, hover); adoption in dashboard/chat next.",
-   "note": "skeletons.py built and adopted in dashboard.py only; the chat window and the other windows still to adopt."
+   "evidence": "Shared loading indicators from skeletons.py are used in dashboard.py and gui.py. Dashboard toasts are integrated. Visual checks and broader adoption remain open.",
+   "next_action": "Check themes and 125% and 150% scaling before expanding shared components."
   },
   {
    "task_id": "T-23",
@@ -341,7 +344,8 @@
    "status": "in_progress",
    "owner": "Knowledge",
    "objective": "Use verified local context before inference and restrict agent results to the current plan.",
-   "evidence": "Handover 07 and 08. Indexed exact preference recall and source isolation passed 12 tests. Same-plan dependency filtering and prompt budgets passed 51 tests. Recipe freshness and indexed agent memory permissions remain open."
+   "evidence": "Handover 07 and 08. Indexed exact preference recall and source isolation passed 12 tests. Same-plan dependency filtering and prompt budgets passed 51 tests. Recipe freshness and indexed agent memory permissions remain open.",
+   "next_action": "Verify recipe freshness and access to indexed agent memory across plans."
   },
   {
    "task_id": "T-43",
@@ -390,6 +394,26 @@
    "status": "queued",
    "objective": "Compare profiling and native acceleration candidates with portable paths.",
    "evidence": "Approved scope in ROADMAP.md. Implementation and acceptance checks pending."
+  },
+  {
+   "task_id": "T-49",
+   "priority": "P0",
+   "status": "done",
+   "owner": "Repository",
+   "objective": "Keep contributor handoffs and the indexed project summary synchronized with the ledger.",
+   "evidence": "dev/test_validate_repo.py covers stale checkpoints, open work, bug records and empty queues. CI checks the handoff and indexed guide against the ledger."
+  },
+  {
+   "task_id": "T-50",
+   "kind": "bug",
+   "priority": "P2",
+   "status": "done",
+   "owner": "Repository",
+   "objective": "Accept a completed queue with a null resume task.",
+   "impact": "The validator rejected the last task closure.",
+   "reproduction": "Validate an empty TODO with all tasks done and resume_task null.",
+   "regression": "test_completed_queue passed with a null pointer and rejected a stale task ID.",
+   "evidence": "dev/test_validate_repo.py and dev/validate_repo.py at checkpoint 39."
   }
  ]
 }

@@ -61,7 +61,11 @@ jobs:
         run: python verify.py
       - name: Check document ownership, guide selection, ledger and package contents
         run: |
-          python dev/validate_repo.py
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            python dev/validate_repo.py
+          else
+            python dev/validate_repo.py --base HEAD^1
+          fi
           python -m pytest -q -p no:cacheprovider dev/test_validate_repo.py
       - name: Check installation and command registry
         working-directory: kaiyou-app

@@ -52,3 +52,57 @@ def test_package_must_include_guides_and_exclude_private_reports():
     assert check.package_errors(contents, {"docs/user/MISSING.md"}, True)
     assert check.package_errors(contents | {"dev/LIVE_HANDOFF.md"}, set(), True)
     assert check.package_errors(contents | {"dev/evaluations/tool.py"}, set(), True)
+
+
+def test_completed_queue():
+    task = dict(task_id="T-10", status="done", objective="Verify", evidence="Passed")
+    ledger = dict(resume_task=None, tasks=[task])
+    assert not check.ledger_errors(ledger, "")
+    assert check.ledger_errors(dict(ledger, resume_task="T-10"), "")
+
+
+def test_bug_lifecycle_and_public_summary():
+    task = dict(task_id="T-10", status="blocked", kind="bug", objective="Fix", evidence="private trace",
+                owner="UI", impact="lost view", reproduction="private steps", blocker="private log",
+                next_action="Check scaling.")
+    ledger = dict(checkpoint=2, resume_task="T-10", tasks=[task])
+    todo = "- [ ] T-10 Fix"
+    assert not check.ledger_errors(ledger, todo)
+    for field in ("owner", "impact", "reproduction", "blocker", "next_action"):
+        assert check.ledger_errors(dict(ledger, tasks=[dict(task, **{field: " "})]), todo)
+    snapshot = check.summary(ledger)
+    assert "private" not in snapshot
+    assert "### Open bugs\n\n- T-10" in snapshot and "### Blocked work\n\n- T-10" in snapshot
+    ledger["resume_task"] = None
+    task["status"] = "done"
+    assert check.ledger_errors(ledger, "")
+    task["regression"] = "Scaling test passed"
+    assert not check.ledger_errors(ledger, "")
+    assert "T-10" not in check.summary(ledger)
+
+
+def test_checkpoint_needs_task_and_human_update():
+    old = dict(checkpoint=1, tasks=[dict(task_id="T-10", evidence="Started")])
+    new = dict(checkpoint=2, tasks=[dict(task_id="T-10", evidence="Tested")])
+    assert not check.progress_errors(new, "updated", old, "old")
+    assert check.progress_errors(dict(new, checkpoint=1), "updated", old, "old")
+    assert check.progress_errors(dict(old, checkpoint=2), "updated", old, "old")
+    assert check.progress_errors(dict(new, tasks=[]), "updated", old, "old")
+    assert check.progress_errors(new, "same" + check.START + "new", old, "same" + check.START)
+
+
+def test_sync_both_views(tmp_path, monkeypatch):
+    monkeypatch.setattr(check, "ROOT", tmp_path)
+    ledger = dict(checkpoint=1, resume_task=None, tasks=[])
+    def read(name):
+        return (tmp_path / name).read_text(encoding="utf8")
+    for name in (check.HANDOFF, check.GUIDE):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True)
+        path.write_text("## Context\na\n## Changes\nb\n## Verification\nc\n" +
+                        check.START + check.END + "\nKeep this.", encoding="utf8")
+    assert len(check.tracking_errors(ledger, read, False, None)) == 2
+    assert not check.tracking_errors(ledger, read, True, None)
+    assert not check.tracking_errors(ledger, read, False, None)
+    assert read(check.GUIDE).endswith("Keep this.")
+    assert "checkpoint 1" in read(check.HANDOFF)

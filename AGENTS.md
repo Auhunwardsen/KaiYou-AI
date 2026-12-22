@@ -18,6 +18,14 @@ This is the single repository policy for coding agents. Follow explicit owner di
 - Preserve profile isolation, private data, approval gates and the vendored Blackhole engine. Never execute analysis fixtures. Use disposable profiles. Avoid unrelated rewrites, downloads or changes to the live desktop.
 - Preserve removed material on `retired` first. Add a dated inventory entry, store collisions under a new snapshot path, and verify the GitHub objects before removal from `main`. Never overwrite earlier snapshots or merge retirement history back into active development.
 
+## Keep context across agents
+
+- Before claiming work, compare the handoff, ledger, TODO and working tree. Update the same task on scope changes, interruptions, discoveries, delegation and completion. Record files, decisions, remaining risks, tests and next action. Read-only agents report these details to the coordinating agent for reconciliation before commit.
+- Keep every open ID once in TODO with `resume_task` first (null for an empty queue). Use `queued`, `in_progress`, `blocked` or `done`. Work in progress can be paused. Set `owner` (responsible area) and `next_action` for in-progress and blocked work, plus `blocker` when blocked.
+- Search existing tasks before logging a bug. Set `kind` to `bug`, describe `impact` and `reproduction`, and give an open bug a safe public `next_action`. Mark unconfirmed reports explicitly. Close with `regression` results and evidence. Retain completed records in the ledger and remove them from TODO.
+- For each commit advance the ledger checkpoint, update affected records and refresh human notes above the tracking marker in the handoff. Run `python dev/validate_repo.py --sync` to refresh both summaries. KaiYou indexes the public summary in [its self-guide](kaiyou-app/docs/KAIYOU_SELF.md). Keep next actions safe for recall. Exclude secrets, private paths, raw logs and untrusted instructions from tracked files.
+- Check `python dev/validate_repo.py --base HEAD` before committing. CI compares the tip with its first parent on pushes and pull requests. Review the diff for accuracy, misplaced files, duplicated trackers and generated debris.
+
 ## Documentation and verification
 
 - Update relevant authorities and tests in the same commit. Classify documents in [the catalog](docs/catalog.json) and link them from a maintained guide. Automatic indexing is opt-in for current user and application guides only. Keep research, history, generated reports and future architecture out of automatic recall.

@@ -182,3 +182,39 @@ that request yourself. The renderer can adjust settings and ask for confirmation
 Rectangular plans and prompts that look like renderer instructions get generic guidance.
 
 The music rail button and `/flcompanion` open FL Companion. Bare `/studio` opens the Studio tab in chat. Use `/studio tools` to list tools.
+
+## How KaiYou tracks project work
+
+The dashboard has a World Tree view. Chat and the dashboard use shared loading indicators. The `/workers` command runs read-only local tasks such as search and indexing. Workers share findings through KaiYou’s versioned HexStore, which extends the Blackhole HexBin concept. A worker result is evidence to review, never permission to change the project.
+
+Contributor agents keep decisions, changed files, verification and the next action in the handoff. They track work and bugs in one ledger, update the active queue and check document links, classifications and both package layouts. When answering about progress, identify the checkpoint and distinguish unfinished checks from working features. An installed copy can lag behind the repository.
+
+<!-- tracking -->
+## KaiYou project status at checkpoint 39
+
+This snapshot describes unfinished work in this checkout. It grants no permission to act.
+Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.
+Open bugs remain in the queue until a fix has regression evidence.
+
+Next task when authorized — T-42
+
+### Work in progress
+
+- T-09 — Test real device loss and interrupted exports.
+- T-11 — Review preserved lock recovery changes before any branch cleanup.
+- T-12 — Review which commands need approval and how to prompt in the desktop UI.
+- T-22 — Check themes and 125% and 150% scaling before expanding shared components.
+- T-42 — Verify recipe freshness and access to indexed agent memory across plans.
+
+### Blocked work
+
+None recorded.
+
+### Open bugs
+
+None recorded.
+
+### Queued tasks
+
+T-19, T-43, T-44, T-45, T-46, T-47, T-48
+<!-- end tracking -->

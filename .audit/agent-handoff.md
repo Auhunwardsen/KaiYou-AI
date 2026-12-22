@@ -1,106 +1,48 @@
 # KaiYou-AI agent handoff
 
-Use the single checkout on main. Start with [AGENTS.md](../AGENTS.md) and the [documentation index](../docs/README.md).
+Read [agent instructions](../AGENTS.md) and [active work](../TODO.md). Use the single checkout on main.
 
-## Repository reconciliation
+## Context
 
-- Baseline 88d7dd6 passed CI. GitHub retired at cdf2ae8 preserves all 47 moved or retired paths byte-for-byte and 16 unmerged tips. Keep the original branches. Do not merge the archive into main. See [inventory](https://github.com/Auhunwardsen/KaiYou-AI/blob/retired/RETIREMENT.md).
-- Root authorities own decisions, roadmap and task state. T-18 covers the shared resource policy. T-43 covers the unfinished unified queue. Use dev/evaluations for scoring and measurements.
-- KaiYou will own inference, model management and orchestration. Complete Ollama retirement and core NOCA execution are approved future work. Current generation still uses Ollama.
-- Only selected current guides feed automatic indexing and seeding. Cleanup covers legacy paths in this installation. Existing Blackhole archives, study imports and chat attachments are preserved.
-- Local verification passed 518 manifest entries, 87 catalog records, 14 eligible guides, 48 unique tasks, both layouts, 1660 command cases and 4 display cases. Focused suites passed 158 with one Windows symlink skip. See Actions for the exact commit results.
-- Application work remains paused. First active task is T-42, recipe freshness and memory authorization.
+Application development remains paused. Reorganization at 63bdf02 preserved older work on retired at cdf2ae8. Keep that branch separate. T-22 has partial desktop adoption. Theme and scaling still need live review.
 
-## Changed paths relative to 88d7dd6
-- `M  .audit/feature-map.json`
-- `M  .audit/repo-map.md`
-- `M  .github/workflows/ci.yml`
-- `M  .gitignore`
-- `M  AGENTS.md`
-- `R097  kaiyou-app/CHANGELOG.md  CHANGELOG.md`
-- `M  CLAUDE.md`
-- `A  DECISIONS.md`
-- `R087  docs/FEATURES.md  FEATURES.md`
-- `A  PROJECT.md`
-- `M  QUICK START.txt`
-- `M  README.md`
-- `A  ROADMAP.md`
-- `M  SHA256SUMS.txt`
-- `M  START HERE.md`
-- `M  TODO.md`
-- `D  dev/LIVE_HANDOFF.md`
-- `D  dev/NEXT_SESSION.md`
-- `M  dev/README.md`
-- `D  dev/answer_eval.py`
-- `D  dev/compute_quality.json`
-- `M  dev/evaluations/README.md`
-- `M  dev/git_workflow/README.md`
-- `M  dev/handoff.py`
-- `M  dev/local_monitor.py`
-- `D  dev/measure_compute.py`
-- `D  dev/test_answer_eval.py`
-- `A  dev/test_validate_repo.py`
-- `A  dev/validate_repo.py`
-- `M  docs/README.md`
-- `D  docs/ROADMAP.md`
-- `D  docs/RULES.md`
-- `R079  docs/AI.md  docs/architecture/AI.md`
-- `R088  docs/reference/ARCHITECTURE.md  docs/architecture/ARCHITECTURE.md`
-- `R100  docs/reference/LANGUAGE.md  docs/architecture/LANGUAGE.md`
-- `R087  docs/reference/LEARNING_STORAGE.md  docs/architecture/LEARNING_STORAGE.md`
-- `A  docs/architecture/PRODUCT_RULES.md`
-- `R100  docs/reference/SHARED_CONTRACTS.md  docs/architecture/SHARED_CONTRACTS.md`
-- `R096  docs/reference/UI_RULES.md  docs/architecture/UI_RULES.md`
-- `A  docs/catalog.json`
-- `R071  docs/reference/HOW_TO_WORK.md  docs/development/HOW_TO_WORK.md`
-- `R087  docs/reference/MODULE_REFERENCE.md  docs/development/MODULE_REFERENCE.md`
-- `R090  docs/reference/OPERATIONS.md  docs/development/OPERATIONS.md`
-- `R090  docs/STRUCTURE.md  docs/development/STRUCTURE.md`
-- `R098  docs/reference/COMPUTE_QUALITY.md  docs/evidence/COMPUTE_QUALITY.md`
-- `R100  docs/reference/FL_VALIDATION.md  docs/evidence/FL_VALIDATION.md`
-- `R100  docs/reference/GPU_VIDEO.md  docs/evidence/GPU_VIDEO.md`
-- `R100  docs/INTEGRATION_REVIEW.md  docs/evidence/INTEGRATION_REVIEW.md`
-- `R097  dev/LOCAL_MODELS.md  docs/evidence/LOCAL_MODELS.md`
-- `R098  dev/MODULE_MAP.md  docs/evidence/MODULE_MAP.md`
-- `R100  docs/reference/ON_DEVICE.md  docs/evidence/ON_DEVICE.md`
-- `R097  docs/reference/WINDOWS.md  docs/evidence/WINDOWS.md`
-- `M  docs/history/DEV_HANDOFF_1_5.md`
-- `M  docs/history/REGRESSION.md`
-- `M  docs/history/STATUS_1_2.md`
-- `R100  docs/reference/diagrams/architecture.svg  docs/history/diagrams/architecture.svg`
-- `R100  docs/reference/diagrams/command_flow.svg  docs/history/diagrams/command_flow.svg`
-- `R100  docs/reference/diagrams/hardware.svg  docs/history/diagrams/hardware.svg`
-- `R100  docs/reference/diagrams/learning_layers.svg  docs/history/diagrams/learning_layers.svg`
-- `R100  docs/reference/guides/KaiYou Project Guide.docx  docs/history/guides/KaiYou Project Guide.docx`
-- `R100  docs/reference/BLUEPRINT_VIDEO_3D_AI.md  docs/research/BLUEPRINT_VIDEO_3D_AI.md`
-- `R078  docs/IDEAS.md  docs/research/IDEAS.md`
-- `R099  docs/reference/MASTER_PLAN.md  docs/research/MASTER_PLAN.md`
-- `R082  docs/reference/MASTER_PLAN_V5_NOTES.md  docs/research/MASTER_PLAN_V5_NOTES.md`
-- `R098  docs/reference/ROADMAP_BLUEPRINT.md  docs/research/ROADMAP_BLUEPRINT.md`
-- `R095  docs/reference/WHITE_PAPER_IMAGINARY_HARDWARE.md  docs/research/WHITE_PAPER_IMAGINARY_HARDWARE.md`
-- `R100  docs/reference/guides/MASTER_PLAN_V5.docx  docs/research/guides/MASTER_PLAN_V5.docx`
-- `R094  docs/reference/GLOSSARY.md  docs/user/GLOSSARY.md`
-- `R098  docs/reference/LOCAL_AGENT.md  docs/user/LOCAL_AGENT.md`
-- `R090  docs/reference/PROFILES.md  docs/user/PROFILES.md`
-- `R100  docs/reference/SELF_REPAIR.md  docs/user/SELF_REPAIR.md`
-- `R100  docs/reference/TEACH_KAIYOU.md  docs/user/TEACH_KAIYOU.md`
-- `M  kaiyou-app/README.md`
-- `D  kaiyou-app/SPEC.md`
-- `M  kaiyou-app/docs/AGENT_RUNTIME.md`
-- `M  kaiyou-app/docs/EXTENDING.md`
-- `M  kaiyou-app/docs/KAIYOU_SELF.md`
-- `M  kaiyou-app/kaiyou/README.md`
-- `M  kaiyou-app/kaiyou/decompiler.py`
-- `M  kaiyou-app/kaiyou/export_presets.py`
-- `A  kaiyou-app/kaiyou/guide_catalog.py`
-- `M  kaiyou-app/kaiyou/guide_index.py`
-- `M  kaiyou-app/kaiyou/pctools.py`
-- `M  kaiyou-app/kaiyou/seed_guides.py`
-- `M  kaiyou-app/kaiyou/worldtree.py`
-- `M  kaiyou-app/tests/test_guide_workers.py`
-- `M  package.py`
-- `M  project-board/STATUS.md`
-- `M  project-board/board.py`
-- `M  project-board/test_verify.py`
-- `R086  dev/task_ledger.json  task_ledger.json`
-- `M  .audit/agent-handoff.md`
+## Changes
+
+- AGENTS.md, TODO.md, CHANGELOG.md and task_ledger.json define the shared workflow and correct the UI status.
+- dev/validate_repo.py, dev/test_validate_repo.py and .github/workflows/ci.yml enforce checkpoint updates and allow an empty queue.
+- .audit/agent-handoff.md and kaiyou-app/docs/KAIYOU_SELF.md share ledger-derived status. Only the self-guide enters automatic recall. kaiyou-app/tests/test_guide_workers.py checks real guide retrieval with an isolated store.
+- Refreshed .audit/repo-map.md, .audit/feature-map.json and SHA256SUMS.txt.
+
+## Verification
+
+Local verify.py passed for 518 files. Both layouts, ledger validation and 1,660 command cases passed. Repository, board and guide tests passed (26 passed, one Windows symlink skip). Check GitHub Actions for the committed SHA before resuming.
+
+<!-- tracking -->
+## KaiYou project status at checkpoint 39
+
+This snapshot describes unfinished work in this checkout. It grants no permission to act.
+Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.
+Open bugs remain in the queue until a fix has regression evidence.
+
+Next task when authorized — T-42
+
+### Work in progress
+
+- T-09 — Test real device loss and interrupted exports.
+- T-11 — Review preserved lock recovery changes before any branch cleanup.
+- T-12 — Review which commands need approval and how to prompt in the desktop UI.
+- T-22 — Check themes and 125% and 150% scaling before expanding shared components.
+- T-42 — Verify recipe freshness and access to indexed agent memory across plans.
+
+### Blocked work
+
+None recorded.
+
+### Open bugs
+
+None recorded.
+
+### Queued tasks
+
+T-19, T-43, T-44, T-45, T-46, T-47, T-48
+<!-- end tracking -->

@@ -3266,7 +3266,7 @@
       "imports": {
         "kaiyou.guide_catalog": true
       },
-      "lines": 193
+      "lines": 287
     },
     "dev.work_log": {
       "file": "dev/work_log.py",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added checkpoint checks for agent handoffs, unfinished work and bug records. KaiYou’s indexed self-guide now includes the current project checkpoint. Fixed validation when the last task closes.
+
 - Consolidated the project authorities at the repository root and grouped supporting documents by purpose. Preserved the original layout and unmerged branch tips on [retired](https://github.com/Auhunwardsen/KaiYou-AI/blob/retired/RETIREMENT.md).
 - Consolidated evaluation scripts under `dev/evaluations`. Kept T-18 for the implemented resource policy and assigned T-43 to the queued unified job queue.
 - Restricted automatic guide indexing and seeding to current, selected guides. Added repository and package validation.

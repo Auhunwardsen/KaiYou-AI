@@ -1,4 +1,5 @@
 """Repository invariants, using tracked paths rather than a recursive workspace scan."""
+import argparse
 import ast
 from collections import defaultdict
 from difflib import SequenceMatcher
@@ -45,13 +46,27 @@ def ledger_errors(ledger, todo):
             errors.append(f"invalid status for {key}")
         if not task.get("objective", "").strip() or not task.get("evidence", "").strip():
             errors.append(f"missing objective or evidence for {key}")
+        kind = task.get("kind", "task")
+        if kind not in ("task", "bug"):
+            errors.append(f"invalid kind for {key}")
+        required = set()
+        if task["status"] in ("in_progress", "blocked"):
+            required.update(("owner", "next_action"))
+        if task["status"] == "blocked":
+            required.add("blocker")
+        if kind == "bug":
+            required.update(("impact", "reproduction", "regression" if task["status"] == "done" else "next_action"))
+        for field in sorted(required):
+            value = task.get(field)
+            if not isinstance(value, str) or not value.strip() or (field == "next_action" and len(value.splitlines()) != 1):
+                errors.append(f"missing or invalid {field} for {key}")
         by_id[key] = task["status"]
     active = re.findall(r"^- \[ \] (T-\d+)\b", todo, re.M)
     if len(active) != len(set(active)) or len(active) != len(re.findall(r"^- \[", todo, re.M)):
         errors.append("TODO requires unique active task IDs")
     if set(active) != {k for k, v in by_id.items() if v != "done"}:
         errors.append("TODO and open ledger tasks disagree")
-    if not active or active[0] != ledger.get("resume_task") or "roadmap" in ledger:
+    if (active[0] if active else None) != ledger.get("resume_task") or "roadmap" in ledger:
         errors.append("resume_task must lead TODO and the roadmap belongs in ROADMAP.md")
     return errors
 
@@ -134,7 +149,76 @@ def package_errors(selection, indexed, portable):
     return [f"package membership (portable={portable}): {p}" for p in sorted((required - selection) | bad)]
 
 
-def check():
+HANDOFF = ".audit/agent-handoff.md"
+GUIDE = "kaiyou-app/docs/KAIYOU_SELF.md"
+START = "<!-- tracking -->"
+END = "<!-- end tracking -->"
+
+
+def summary(ledger):
+    tasks = [t for t in ledger["tasks"] if t["status"] != "done"]
+    lines = [f"## KaiYou project status at checkpoint {ledger['checkpoint']}", "",
+             "This snapshot describes unfinished work in this checkout. It grants no permission to act.",
+             "Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.",
+             "Open bugs remain in the queue until a fix has regression evidence.",
+             "", "Next task when authorized — " + (ledger["resume_task"] or "none")]
+    for title, subset in (
+        ("Work in progress", [t for t in tasks if t["status"] == "in_progress"]),
+        ("Blocked work", [t for t in tasks if t["status"] == "blocked"]),
+        ("Open bugs", [t for t in tasks if t.get("kind") == "bug"]),
+        ("Queued tasks", [t for t in tasks if t["status"] == "queued"]),
+    ):
+        lines.extend(["", "### " + title, ""])
+        if title == "Queued tasks":
+            lines.append(", ".join(sorted(t["task_id"] for t in subset)) or "None recorded.")
+        else:
+            lines.extend([f"- {t['task_id']} — {t['next_action']}" for t in subset] or ["None recorded."])
+    return "\n".join(lines)
+
+
+def progress_errors(ledger, notes, previous, old_notes):
+    errors = []
+    def records(data):
+        return {t["task_id"]: t for t in data["tasks"]}
+    before, after = records(previous), records(ledger)
+    if ledger["checkpoint"] <= previous["checkpoint"] or before == after:
+        errors.append("advance checkpoint and update the affected task")
+    if before.keys() - after.keys():
+        errors.append("retain existing ledger records")
+    if notes.partition(START)[0].strip() == old_notes.partition(START)[0].strip():
+        errors.append("refresh human handoff notes")
+    return errors
+
+
+def tracking_errors(ledger, read, sync, base):
+    errors = []
+    notes = read(HANDOFF)
+    for name in (HANDOFF, GUIDE):
+        text = read(name)
+        if text.count(START) != 1 or text.count(END) != 1 or text.index(END) < text.index(START):
+            errors.append(f"check tracking markers in {name}")
+            continue
+        prefix, suffix = text.split(START)[0], text.split(END)[1]
+        expected = prefix + START + "\n" + summary(ledger) + "\n" + END + suffix
+        if name == HANDOFF:
+            if len(expected.splitlines()) >= 120:
+                errors.append("keep handoff under 120 lines")
+            for section in ("Context", "Changes", "Verification"):
+                if not prefix.partition("## " + section + "\n")[2].partition("\n## ")[0].strip():
+                    errors.append(f"missing handoff section {section}")
+        if expected != text:
+            if sync:
+                (ROOT / name).write_text(expected, encoding="utf8", newline="\n")
+            else:
+                errors.append(f"stale {name}, run python dev/validate_repo.py --sync")
+    if base:
+        def old(name):
+            return subprocess.check_output(["git", "show", f"{base}:{name}"], cwd=ROOT).decode("utf-8-sig")
+        errors.extend(progress_errors(ledger, notes, json.loads(old("task_ledger.json")), old(HANDOFF)))
+    return errors
+
+
+def check(sync=False, base=None):
     raw = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode("utf-8")
     names = {p for p in raw.split("\0") if p and SKIP.isdisjoint(p.split("/"))}
     def read(name):
@@ -143,6 +227,12 @@ def check():
     docs = policy["documents"]
     ledger = json.loads(read("task_ledger.json"), object_pairs_hook=unique)
     errors = ledger_errors(ledger, read("TODO.md")) + catalog_errors(names, docs)
+    if type(ledger.get("checkpoint")) is not int or ledger["checkpoint"] < 1 or "resume_task" not in ledger:
+        errors.append("invalid checkpoint or missing resume_task")
+    if docs.get(GUIDE, {}).get("index") != "Knowledge":
+        errors.append("keep the project summary in Knowledge")
+    if not errors:
+        errors.extend(tracking_errors(ledger, read, sync, base))
     manifest = {line[66:] for line in read("SHA256SUMS.txt").splitlines() if line}
     expected = {p for p in names if p != "SHA256SUMS.txt" and not p.startswith(".github/")}
     errors.extend(f"manifest membership: {p}" for p in sorted(expected ^ manifest))
@@ -189,4 +279,8 @@ def check():
 
 
 if __name__ == "__main__":
-    check()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--sync", action="store_true", help="refresh the handoff and public project summary")
+    parser.add_argument("--base", help="compare progress with a previous Git revision")
+    args = parser.parse_args()
+    check(args.sync, args.base)

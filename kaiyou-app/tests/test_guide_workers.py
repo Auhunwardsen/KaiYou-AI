@@ -267,3 +267,20 @@ def test_symlinked_guide_is_not_read(guides):
     except OSError:
         pytest.skip("symlinks unavailable")
     assert not GuideWorkers(suite, svc).plans()
+
+
+def test_repository_checkpoint_is_searchable_without_handoff(guides):
+    suite, svc, updates = guides
+    root = Path(__file__).resolve().parents[2]
+    guide = "kaiyou-app/docs/KAIYOU_SELF.md"
+    for name in ("docs/catalog.json", guide):
+        (suite / name).write_bytes((root / name).read_bytes())
+    (suite / ".audit").mkdir()
+    (suite / ".audit/agent-handoff.md").write_text("handoffprivatemarker", encoding="utf8")
+    worker = GuideWorkers(suite, svc)
+    worker.cycle()
+    assert len(updates) == 1
+    checkpoint = json.loads((root / "task_ledger.json").read_text(encoding="utf8"))["checkpoint"]
+    hits = svc.store.keyword_search_chunks("checkpoint")
+    assert any(f"checkpoint {checkpoint}" in str(hit) for hit in hits)
+    assert not svc.store.keyword_search_chunks("handoffprivatemarker")
