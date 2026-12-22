@@ -18,9 +18,21 @@ flowchart LR
   T --> E[(Behavioral events)]
 ```
 
-[service.py](../../kaiyou-app/kaiyou/service.py) connects the profile store, brain, command context and setup. [inference.py](../../kaiyou-app/kaiyou/inference.py) defines the provider contract. [llm.py](../../kaiyou-app/kaiyou/llm.py) implements the current transport. See [AI and knowledge](AI.md) for planned Ollama removal and optional NOCA evaluation.
+[service.py](../../kaiyou-app/kaiyou/service.py) connects the profile store, brain, command context and setup. [inference.py](../../kaiyou-app/kaiyou/inference.py) defines the provider contract. [llm.py](../../kaiyou-app/kaiyou/llm.py) implements the current transport. See [AI and knowledge](AI.md) for planned Ollama removal and full NOCA integration. Only the Lite variant is optional.
 
 The local API and [shared asset contracts](SHARED_CONTRACTS.md) have different responsibilities. A command can request work today. Versioned asset records describe what applications exchange. Reliable delivery between live applications still needs testing.
+
+### Execution and storage boundaries
+
+| Path | Runs today | Limit |
+| --- | --- | --- |
+| `/workers` | Local threads inspect sources and save findings in HexStore | These workers do not call the chat model or modify source documents. |
+| `/team` | The profile supervisor schedules read-only roles under task and model budgets | A review cannot deploy changes. A busy model call may delay foreground work. |
+| `/jobs` | Specialist generation workers report progress | The project board and team supervisor have separate state and lifecycles. |
+| `/absorb` and `/recall` | The Blackhole adapter indexes inbox content and media evidence | Imported material is untrusted. Verify a recipe before relying on it. |
+| Suite guides | Catalog selection determines automatic search and seeding | The public self-guide has a checkpoint snapshot. The contributor handoff and research are excluded. |
+
+The [target design](../../PROJECT.md) places independent inference and full NOCA behind KaiYou’s decisions. No live NOCA edge belongs in the current request diagram. For ownership and retention see [learning storage](LEARNING_STORAGE.md).
 
 ## 2. Command routing example
 ```mermaid

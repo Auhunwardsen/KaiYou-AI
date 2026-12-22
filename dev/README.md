@@ -5,9 +5,9 @@ The [project docs](../docs/README.md) describe the product. This directory conta
 
 ## Automatic scope and documentation review
 
-Run `python dev/agent_scope.py` from the repository root. It reads local Git state, the latest handoff, TODO and the ledger without changing files. Add planned paths to preview affected documentation. The default comparison includes staged, unstaged and nonignored untracked files relative to HEAD. Use `--base HEAD^1` to review the latest commit.
+Run `python dev/agent_scope.py` from the repository root. It reads local Git state, the current product boundary, purpose, evidence definitions, decision headings, roadmap, handoff, TODO and ledger without changing files. Read the linked authorities in full. Review specific tests and source before claiming a feature works. Add planned paths to preview affected documentation. The default comparison includes staged, unstaged and nonignored untracked files relative to HEAD. Use `--base HEAD^1` to review the latest commit or specify the pre-push SHA to check a complete range. Push CI uses the previous branch tip, including earlier changes in a multi-commit push. Pull requests use the merge first parent. New branches use the first parent when available. Manual runs validate the checkout without a diff.
 
-For each affected code area, `python dev/validate_repo.py --base HEAD` checks for a change to at least one listed guide. Full review follows [AGENTS.md](../AGENTS.md). The first matching path rule wins. Unknown source paths default to application review. Add more specific rules as the repository grows. Markdown edits and generated summaries do not trigger extra review areas.
+For each affected code area, `python dev/validate_repo.py --base HEAD` checks for a change to at least one listed guide. Full review follows [AGENTS.md](../AGENTS.md). The first matching path rule wins. Unknown source paths default to application review. Add more specific rules as the repository grows. Editing a mapped guide suggests its companion guides in the report. Markdown edits and generated summaries do not trigger extra review areas.
 
 If a check only refactors code and guide content remains correct, add a fresh line under Changes in the handoff with the reported area and a concrete reason. For example, `- Reviewed skins - Renamed a private helper. Preview controls and export formats are unchanged.` An old line cannot satisfy a new review. Validate after staging and inspect the actual diff. This check detects missing reviews but cannot determine whether a change is accurately described.
 
@@ -37,7 +37,7 @@ Keep generated reports, profiles, model weights and credentials out of commits.
 
 ## Session checklist
 
-1. Check the current branch, upstream and working tree. Review the shared handoff, active task and evidence before editing.
+1. Run `python dev/agent_scope.py` and read the project authorities in [AGENTS.md](../AGENTS.md). Check the current branch, upstream and working tree. Review the shared handoff, active task and evidence before editing.
 2. Run `python -m pytest -q dev/evaluations/test_answer_eval.py` for scoring changes. Run app tests from `kaiyou-app` as described in the [test guide](../docs/development/HOW_TO_WORK.md).
 3. Stage the intended paths so package selection and validation see new files. Run `python dev/validate_repo.py` and the checks in [AGENTS.md](../AGENTS.md). Record test limits and confirm the matching GitHub Actions run.
 

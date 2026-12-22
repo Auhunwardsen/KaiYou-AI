@@ -1,5 +1,7 @@
 # Skin Studio (CS2 weapon skins)
 
+The current preview uses Python and image libraries. The [Rust raster benchmark](../../dev/evaluations/raster/README.md) measures one processing stage. No Rust compiler or pilot DLL is required to use Skin Studio. Live scaling and device-loss behavior still need verification.
+
 A lightweight native window for making Counter-Strike 2 weapon-finish textures. Open it with
 `/skinstudio` (or `/skins`) or the rail button. Engine: `kaiyou/skins.py`. Window: `kaiyou/skinstudio.py`.
 Requires Pillow (`pip install Pillow`). numpy is optional: it makes some patterns faster, improves normal maps

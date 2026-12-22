@@ -234,6 +234,13 @@ def check(sync=False, base=None):
         errors.append("keep the project summary in Knowledge")
     if not errors:
         errors.extend(tracking_errors(ledger, read, sync, base))
+    agent_scope.project_brief(read)
+    policy_text = read("AGENTS.md")
+    for name in sorted(AUTHORITIES - {"AGENTS.md"}):
+        if f"]({name})" not in policy_text:
+            errors.append(f"AGENTS.md must point to {name}")
+    if "python dev/agent_scope.py" not in policy_text:
+        errors.append("AGENTS.md must require the project scope report")
     for area, (_, guides) in agent_scope.AREAS.items():
         for name in guides.split():
             if name not in docs or name not in names:

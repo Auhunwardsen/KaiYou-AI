@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refreshed the project overview, vision, capability register, roadmap and user guides around current workflows, installation requirements and verification limits. Distinguished runtime reviews, local workers, development agents and the operational board.
+- Corrected the documented plan limit, web-learning default, model tool permissions and self-repair boundaries. Added project context and more guide mappings to contributor scope reports. CI reviews the full pushed range.
+
 - Expanded the language guide with application-level experiments and clarified where upstream Craft patches use Rust.
 
 - Added a read-only contributor scope report and automated documentation review checks for changes across subsystems.

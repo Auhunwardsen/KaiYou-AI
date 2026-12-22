@@ -1,7 +1,7 @@
 # KaiYou Create - local pictures (and the setup for video and 3D)
 
-Everything runs on your PC. No accounts, no credits. Files: `kaiyou/create.py` (pictures, setup, settings),
-`kaiyou/hwprofile.py` (hardware detection and profiles), `kaiyou/videogen.py` (/video), `kaiyou/model3d.py` (/model3d).
+Generation runs locally after setup. Installing packages and downloading weights can require network access, storage and acceptance of model terms. Files: `kaiyou/create.py` (pictures, setup, settings),
+`kaiyou/hwprofile.py` (hardware detection and profiles), `kaiyou/videogen.py` (`/makevideo`), `kaiyou/model3d.py` (/model3d).
 
 ## Commands
 

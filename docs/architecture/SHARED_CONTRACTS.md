@@ -1,5 +1,7 @@
 # Shared suite contracts
 
+**Current scope.** Schema validation and fixture exchange are available. [T-47](../../TODO.md) still requires two live applications, duplicate delivery checks and recovery after interruption. A valid message alone does not prove the consumer opened the intended file.
+
 The standard-library module [kaiyou.shared_contracts](../../kaiyou-app/kaiyou/shared_contracts.py) validates JSON objects exchanged by local desktop applications. The v1 wire objects have these fields.
 
 | Object | Fields |

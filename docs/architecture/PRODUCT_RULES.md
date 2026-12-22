@@ -65,4 +65,4 @@ These requirements describe intended behavior. Check [Features](../../FEATURES.m
 
 ## Interaction controls
 
-For the approved NOCA integration, keep authorization, model lifecycle, resource limits and verification in KaiYou. Separate observed application content from instructions. A saved procedure never conveys permission. See [the AI design](AI.md).
+For the approved full NOCA integration, keep authorization, model lifecycle, resource limits and verification in KaiYou. Separate observed application content from instructions. A saved procedure never conveys permission. NOCA Lite requires a demonstrated benefit before adoption. See [the AI design](AI.md) and [decision D-03](../../DECISIONS.md).

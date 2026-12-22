@@ -2,6 +2,12 @@
 
 [Start KaiYou](../README.md) · [First session](../START%20HERE.md) · [Desktop commands](../kaiyou-app/README.md) · [Catalog](catalog.json)
 
+## Choose a starting point
+
+- **Using KaiYou.** Start with [a first session](../START%20HERE.md), then check [features and limits](../FEATURES.md). For missing data, check the [selected profile](user/PROFILES.md) before importing anything again.
+- **Understanding the project.** Read the [vision](../PROJECT.md), [current request path](architecture/ARCHITECTURE.md), [AI design](architecture/AI.md) and [language guide](architecture/LANGUAGE.md). The [roadmap](../ROADMAP.md) defines what remains to prove.
+- **Changing the repository.** Read [AGENTS.md](../AGENTS.md), run `python dev/agent_scope.py` and inspect the [handoff](../.audit/agent-handoff.md). The board reports other work separately. Treat research and earlier release records as context.
+
 ## Authoritative documents
 
 | Document | Responsibility |
@@ -42,7 +48,7 @@ When adding or moving a document, update its catalog entry, category links and r
 - [KaiYou runtime agents](../kaiyou-app/docs/AGENT_RUNTIME.md) · current
 - [KaiYou Create - local pictures (and the setup for video and 3D)](../kaiyou-app/docs/CREATE.md) · current
 - [Extend KaiYou without changing the core](../kaiyou-app/docs/EXTENDING.md) · current
-- [KaiYou self guide: who I am, my rules, what I can do](../kaiyou-app/docs/KAIYOU_SELF.md) · current
+- [KaiYou self guide](../kaiyou-app/docs/KAIYOU_SELF.md) · current
 - [Markdown learning and local research](../kaiyou-app/docs/MARKDOWN.md) · current
 - [/model3d](../kaiyou-app/docs/MODEL3D.md) · current
 - [Skin Studio (CS2 weapon skins)](../kaiyou-app/docs/SKIN_STUDIO.md) · current

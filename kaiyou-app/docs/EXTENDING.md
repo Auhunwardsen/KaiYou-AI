@@ -1,5 +1,7 @@
 # Extend KaiYou without changing the core
 
+If a change belongs in the shared project, start with [AGENTS.md](../../AGENTS.md) and `python dev/agent_scope.py` from the repository root. Check how the change affects command help, profiles, permissions and the [self-guide](KAIYOU_SELF.md). A local customization can stay within one profile.
+
 ## Pick the smallest change
 
 | Goal | Start here | How to undo |

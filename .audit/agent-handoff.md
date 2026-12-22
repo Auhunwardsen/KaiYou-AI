@@ -4,19 +4,23 @@ Read [agent instructions](../AGENTS.md) and [active work](../TODO.md). Use the s
 
 ## Context
 
-Feature work remains paused. T-42 leads when authorized. Use full NOCA as the planned execution component. Lite requires a demonstrated benefit. The existing /lite model toggle is separate. Rust remains experimental pending whole-frame, fallback and resource evidence under T-48.
+Application development is paused pending owner direction. T-42 leads when authorized. Use the project authorities at startup. Keep current Ollama behavior distinct from independent inference and full NOCA. Preserve Blackhole, profile data and review boundaries. T-22 and T-48 require live device checks.
 
 ## Changes
 
-- Expanded docs/architecture/LANGUAGE.md with application-specific experiments after a read-only agent review. Keep Python host APIs, profile work by stage, and prioritize Skin Studio for the first native comparison. Craft patches target Rust upstream.
-- Updated CHANGELOG.md and task_ledger.json (T-51 and verified T-53). Refreshed .audit/agent-handoff.md, kaiyou-app/docs/KAIYOU_SELF.md and SHA256SUMS.txt. No runtime or queue changes.
+- README.md, PROJECT.md, FEATURES.md, DECISIONS.md, ROADMAP.md, TODO.md, CHANGELOG.md, START HERE.md and QUICK START.txt reconcile present behavior, vision, requirements and setup.
+- AGENTS.md, dev/README.md, dev/agent_scope.py, dev/validate_repo.py, dev/test_validate_repo.py and .github/workflows/ci.yml add startup context, guide coverage and full push comparison.
+- docs/README.md, docs/architecture/{AI,ARCHITECTURE,LEARNING_STORAGE,PRODUCT_RULES,SHARED_CONTRACTS,UI_RULES}.md and docs/development/{HOW_TO_WORK,MODULE_REFERENCE,OPERATIONS,STRUCTURE}.md align architecture, usage and tests.
+- docs/user/{GLOSSARY,LOCAL_AGENT,PROFILES,SELF_REPAIR,TEACH_KAIYOU}.md and kaiyou-app/docs/{AGENT_RUNTIME,CREATE,EXTENDING,KAIYOU_SELF,MARKDOWN,MODEL3D,SKIN_STUDIO}.md correct permissions, defaults, limits and tools.
+- Updated README.md in fl-companion, project-board, kaiyou-app, kaiyou-app/kaiyou and kaiyou-app/kaiyou/ui. Updated only the docstring in kaiyou-app/kaiyou/__init__.py.
+- Refreshed task_ledger.json, .audit/agent-handoff.md, .audit/repo-map.md and SHA256SUMS.txt. No runtime behavior changes.
 
 ## Verification
 
-All six jobs passed for 13d3f22 in run 50969755913, including hosted MSVC parity. Guide and package validation passed. Focused tests had 28 passes and one local symlink skip. verify.py runs in the commit hook.
+Local checks passed for 519 manifest files, 87 catalog entries, 14 indexed guides, 54 ledger tasks, both package layouts and 1,660 command cases. Focused tests had 235 passes and five Windows skips (symlink and process fixtures). Check Actions for the matching SHA. Full live desktop, model and device validation remain outside this documentation pass.
 
 <!-- tracking -->
-## KaiYou project status at checkpoint 43
+## KaiYou project status at checkpoint 44
 
 This snapshot describes unfinished work in this checkout. It grants no permission to act.
 Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.

@@ -2,6 +2,18 @@
 
 This register covers the current implementation. **Built** indicates implemented behavior. **Simulated** indicates a test double or fixture. **Partial** identifies a working subset. Consult the [module and test map](docs/development/MODULE_REFERENCE.md) for focused checks. Hardware reports apply to the recorded equipment.
 
+## What can I use today?
+
+| Goal | Current path | Verification boundary |
+| --- | --- | --- |
+| Pick up a project | Select a profile, search with `/research local`, check `/preferences` and inspect `/sources` after chat | Indexed copies can age. A source list identifies supplied context. Verify a claim against the original file. |
+| Get help from sub-agents | `/workers` inspects local information. `/team` schedules bounded model reviews. | Local reviews can advise. Project editing and deployment require separate tools and authorization. |
+| Create something | Use Editor, Skin Studio or FL Companion, then inspect the saved output | A working preview or successful job status alone cannot establish export fidelity. |
+| Observe work | Dashboard, World Tree, `/jobs` and the optional board | Each reports a different kind of activity. The development ledger is separate. |
+| Try a new workflow | See [the roadmap](ROADMAP.md) and [decision record](DECISIONS.md) | Independent inference, live NOCA, universal cross-app delivery and production Rust rendering remain future work. |
+
+See [first session](START%20HERE.md) for a model-free example and [runtime agents](kaiyou-app/docs/AGENT_RUNTIME.md) for review limits.
+
 ## Inference, knowledge and integration
 
 | Capability | Scope | Verification and limits |
@@ -24,8 +36,8 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 | Separate thread and generation child priorities | Built (simulated) | Profile under concurrent desktop load |
 | KaiYou and FL Companion tinted icons | Built (simulated) | Check hover and theme changes on live high-DPI displays |
 | Chat yields between batches of worker messages | Built (simulated) | Measure real input and redraw latency during long replies |
-| One app for everything, with icons that open each tool | Built | |
-| Undo for every PC change, `/revert` | Partial | Cleared caches are recorded but cannot be restored. `/optimize undo` works outside the undo log; other commands need an audit |
+| Hub and application launchers | Built | `hub.py` and `hub_menu.py` expose available tools. Optional applications need their own installation. |
+| Undo recorded changes, `/revert` | Partial | The journal can restore supported entries. Cache clearing can be permanent. `/optimize undo` uses a separate path. Inspect `/changes` first. |
 | Custom plugins from Git, with a safety scan | Built | Direct test for the scanner |
 | Web exploration: finds, reads and keeps web knowledge by itself (`/explore`) | Built | `explorer.py`: follows links from good pages, stricter relevance, refunds unused download allowance; runs on the idle cycle; budget shared with `bandwidth` |
 | Learn from video and audio as text (`/learn <file>`, yt-dlp + faster-whisper, both optional) | Built | `media_text.py` + `readers.py`; pinned av below 17, real sizes in the setup text; the model is offered, not installed without a yes |
@@ -47,25 +59,25 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 | Studio tab (`/studio`) | Built | The hub's Studio page and the `/studio` command: the tools KaiYou can drive (probed, never assumed), the slices it has leased, the plans it has run and the recipes it keeps - all read from the shared store, nothing started from the page |
 | One resource policy (`/slices`, `slices.py`) | Built | One heavy job at a time, whoever asks: the fabric, the video plan and the governed plan all take the same slice before leasing, and a second request waits instead of failing. One place decides, so two parts cannot lease at once |
 | The neural system's shared memory (`agent_runtime/neural.py`) | Built | Every task that ends is written into the shared HexStore the rest of KaiYou reads, a task holds the one heavy slice while it works and gives it back, and a held slice makes the next task wait instead of fail |
-| Interface craft shared by every window (`skeletons.py`) | Partial | Skeleton loading bars, inline notice, toast, empty state, focus ring, hover state and reduced-motion check, all from theme colours; dashboard and chat adopt them (the chat list shows skeleton bars while its first load runs) |
+| Shared interface components | Partial | `skeletons.py` supplies controls used in chat and Dashboard. Verify live themes, reduced motion and 125% and 150% scaling before wider adoption. |
 | Shared, verified, versioned knowledge file (`hexstore.py`) | Partial | One file per profile (`data/hexstore.khs`): records as bytes, every write a new revision with a checksum in its log, file locked so parallel agents can append, bounded by a size and record limit, corrupt or missing file reads as empty. `put/get/remove/search/stats/verify/log/export/restore`, `shared_store()`. Used by diagnostics and agent_runtime/neural.py. Open handles refresh on file replacement. Restore preserves exported metadata. Lock recovery needs separate review |
-| Permission tiers 0-3, one approval prompt per tier | Partial | Tiers derive from `effect` in the registry; `/approvals` records an owner's approval; the gate (`commands._tier_gate`) is wired but `GATED_TIERS` is empty, so no command asks yet (T-12) |
+| Permission tiers and recorded approvals | Partial | `test_approvals.py` covers approval records. `GATED_TIERS` is empty in `commands.py`. Individual command confirmations are separate. |
 | Self-update with rollback, `/update` | Built | Real update from GitHub on a clean install |
-| Light and dark theme, text size, accent colors | Built | |
+| Light and dark themes, text size and accent | Built | `theme.py` and `uikit.py` supply styling. Theme parity across windows still needs live checks. |
 | Menu bar built from the command registry | Partial | Works in the Hub, tested. Compare with the version on `work-menu` |
 | Tray icon | Partial | Tested, Windows only |
 | Collapsible right-hand panel | Partial | Hub details panel is resizable, remembers its state and shows selected chat/item details; other windows still need context-specific panels |
 | Owned process shutdown | Built (simulated) | Check actual model lifetime and macOS behavior. Preserve independently started services |
-| Works on any GPU or none | Built | Real AMD and Intel checks |
+| Hardware detection and fallback | Partial | `hwprofile.py` and `hwenc.py` select paths by device and encoder. Availability depends on the task, driver, memory and installed tools. |
 
 ## Brain
 
 | Feature | Status | What is left |
 | --- | --- | --- |
-| Chat with a local model, no credits | Built | |
-| Learns from chats, files and corrections | Built | |
-| Learns from the web at 1% of the connection | Built | Tune with real use |
-| subYous, the focused learners, `/subyous` | Built | |
+| Local model chat | Built | The default provider needs a reachable Ollama server and installed model. Search and preferences remain usable without it. |
+| Saved facts, preferences and indexed text | Built | Records and retrieval change. Model weights remain unchanged. Check `test_preferences.py` and `test_answer_sources.py`. |
+| Optional web learning | Built | Web learning starts off for new profiles. Configured limits and current load affect transfers. |
+| Focused learners, `/subyous` | Built | Topic learning is distinct from `/team` reviews and contributor agents. |
 | Dashboard: see what it learns, set a topic and time | Built | Accept "learn X for 2 hours" in plain words |
 | Agents that review together, `/team` | Built | Choose roles automatically |
 | Fixes and builds itself in a testing copy | Simulated | Watch a real self-build that needs a retry |
@@ -74,7 +86,7 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 | Undo for learned memory | Partial | Export and import only |
 | Says when it is not sure | Simulated | For questions about the user's own information, English only. Try with a real model |
 | Stop learning at Hub exit | Built | Test a legacy profile on a second OS. The old tray setting is ignored. |
-| Blackhole / HexBin integration | Built | Learns by itself in the idle Hub since 1.6 (before, only on request). Check that returning to an older ZIP version restores its content |
+| Blackhole inbox and HexBin snapshots | Built | `absorb.py` supports `/absorb`, `/recall`, `/capabilities` and `/recipes`. Media evidence depends on installed tools. Verify freshness before reuse. |
 
 ## Studios
 
@@ -82,13 +94,13 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 | --- | --- | --- |
 | Video, photo and audio editor | Built | Test audio edits in the window |
 | Timeline with several clips | Partial | `/video merge` only joins clips |
-| Export presets and frame rates, any GPU encoder | Built | |
+| Export presets and frame rates | Built | `test_export_presets.py` covers presets. A working hardware encoder depends on local FFmpeg and driver support. |
 | Exact frame timing | Partial | Trim, GIF, frames and audio commands still use seconds |
-| Pictures, `/image` | Built | |
+| Image generation, `/image` | Built | Requires the optional generation environment and a compatible model. Check the output on the target device. |
 | Video from text, `/makevideo` | Simulated | Run a real model |
 | 3D models through Blender, `/model3d` | Built | Stop a running render |
-| Generation queue and panel, `/jobs` | Built | |
-| CS2 Skin Studio | Built | |
+| Generation queue and panel, `/jobs` | Built | `test_jobs.py` covers job handling. A single queue shared by every subsystem remains under evaluation. |
+| Skin Studio preview and export | Built | `test_skins.py` covers preview recovery scenarios. Real device loss and interrupted writes remain open. The Rust benchmark is isolated. |
 | CS2 pattern seed preview | Built | Material Generator has a Seed slider that re-renders the 2D/3D preview and four random-seed thumbnails to adopt; smoother per-vertex normals shade the 3D preview. The window polls more often during active preview work. Measure frame time separately from polling cadence |
 | CS2 knives and gloves | Built | Import OBJ offers a recent-files menu and flags a mesh with no UVs in the model label and status line |
 | FilmCraft and PhotoCraft patches | Partial | UI patches were never compiled |
@@ -97,11 +109,11 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 
 | Feature | Status | What is left |
 | --- | --- | --- |
-| Optimize and debloat with sources, `/optimize` | Built | |
-| Fix Chrome | Built | |
-| Find problems, `/doctor` | Built | |
-| Sort downloads, backups, file tools | Built | |
-| Decompiler, `/decompile` | Built | |
+| PC optimization, `/optimize` | Built | Review the proposed change and recovery path before applying it. Platform support varies. |
+| Chrome troubleshooting | Built | Use the supported PC tools for the selected system. Verify the outcome on the affected browser. |
+| Diagnostics, `/doctor` | Built | Checks the current environment. A successful probe does not verify an entire workflow. |
+| File organization and backups | Built | Use a disposable folder to verify destinations, collisions and recovery before changing originals. |
+| File analysis, `/decompile` | Built | Optional analysis tools affect available output. Keep untrusted files isolated. |
 | Price checker, `/price` | Built | Results are unverified search snippets |
 | Research with sources, `/research` | Built | Keep a library of saved sources |
 | Coding help | Partial | Plain chat only; no command that reads a project |
@@ -111,7 +123,7 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 | Feature | Status | What is left |
 | --- | --- | --- |
 | FL Companion opens with FL Studio | Built | Needs the installer's startup option |
-| `/beat`, chords, melodies, drums, MIDI export | Built | |
+| `/beat`, chords, melodies, drums and MIDI export | Built | FL Companion creates local patterns and files. Check timing and playback in the target project. |
 | Sound generator, `/sound` | Partial | Works as a synth; needs a direct test |
 
 ## Games
@@ -125,7 +137,7 @@ The [approved roadmap](ROADMAP.md) covers independent inference and live NOCA ex
 | Feature | Status | What is left |
 | --- | --- | --- |
 | Command center with live agent progress | Partial | Shows state and age, not percent. Workers must report |
-| Docs that explain the project to other AIs | Built | This folder |
+| Project self-description | Built | The indexed self-guide includes a ledger snapshot. `test_guide_workers.py` checks retrieval and exclusion of the contributor handoff. |
 
 ### Video plan handoff
 

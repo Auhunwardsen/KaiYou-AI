@@ -2,6 +2,10 @@
 
 These decisions govern future integration. [Features](FEATURES.md) records the running system. [Project vision](PROJECT.md) explains the goal.
 
+## Reading these decisions
+
+These are constraints on future changes. Check [current capabilities](FEATURES.md) before describing any decision as shipped. The [roadmap](ROADMAP.md) identifies the evidence required to close each gap. When a decision changes, update affected guides and tests in the same revision and retain historical evidence under its original scope.
+
 ## D-01 — KaiYou owns the control flow
 
 KaiYou owns intelligence, reasoning, model management, planning, memory and orchestration. Models propose actions. KaiYou enforces permission, resource limits and cancellation, and verifies outcomes. Shared model capacity prioritizes foreground work. Specialist media engines remain tools.

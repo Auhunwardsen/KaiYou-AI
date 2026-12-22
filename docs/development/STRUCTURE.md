@@ -24,7 +24,9 @@ flowchart TD
   M -.optional helper.-> F[FL Companion]
   S -.drives.-> X[Blender, Craft apps,<br/>later Unreal]
   B -.uses.-> O[Current provider: Ollama]
-  B --> H[Blackhole / HexBin]
+  B --> H[Blackhole inbox and HexBin snapshots]
+  B --> V[HexStore worker records]
+  B --> D[Profile SQLite and indexes]
 ```
 
 ## Areas
@@ -34,7 +36,7 @@ Files are in `kaiyou-app/kaiyou/` unless a path is given. New work goes in the a
 | Area | What it owns | Main files |
 | --- | --- | --- |
 | Core: window | Hub, chat window, menus, theme, icons | `hub.py`, `hub_menu.py`, `hub_desktop.py`, `live_center.py`, `gui.py`, `ui/event_pump.py`, `ui/transcript.py`, `activity_panel.py`, `theme.py`, `uikit.py`, `icons.py`, `winplace.py`, `winstyle.py`, `profiles.py` |
-| Core: commands | Every feature is a command; one registry feeds help, menus and routing | `commands.py`, `capabilities.py`, `intent.py`, `service.py`, `server.py`, `cli.py`, `plugins.py` |
+| Core: commands | The command registry feeds help, menus and routing | `commands.py`, `capabilities.py`, `intent.py`, `service.py`, `server.py`, `cli.py`, `plugins.py` |
 | Core: safety | Undo, crash recovery, game and audio checks, safe downloads | `journal.py`, `safemode.py`, `polite.py`, `owned.py`, `safe_archive.py`, `updater.py` |
 | Core: storage | Settings, database, caches, shared formats | `config.py`, `store.py`, `memory_io.py`, `diskcache.py`, `shared_contracts.py` |
 | Brain | Chat, memory, learning, agents, self-repair. See [AI.md](../architecture/AI.md) | `brain.py`, `inference.py`, `llm.py`, `hexstore.py`, `learn.py`, `absorb.py`, `webmind.py`, `web_index.py`, `study*.py`, `agent_tools.py`, `agent_runtime/`, `evolve.py`, `selfrepair.py`, `engines/` |

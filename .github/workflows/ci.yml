@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0  # Preflight compares all commits in a push.
       - name: Select coverage without suppressing required checks
         id: scope
         env:
@@ -47,6 +47,12 @@ jobs:
               fi
             fi
           fi
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            BEFORE=""
+          elif [[ "$BEFORE" == "0000000000000000000000000000000000000000" ]]; then
+            BEFORE=$(git rev-parse --verify -q HEAD^1 || true)
+          fi
+          echo "review_base=$BEFORE" >> "$GITHUB_OUTPUT"
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1  # v6
         with:
@@ -60,11 +66,13 @@ jobs:
       - name: Verify every file in the integrity manifest
         run: python verify.py
       - name: Check document ownership, guide selection, ledger and package contents
+        env:
+          REVIEW_BASE: ${{ steps.scope.outputs.review_base }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
-            python dev/validate_repo.py
+          if [[ -n "$REVIEW_BASE" ]]; then
+            python dev/validate_repo.py --base "$REVIEW_BASE"
           else
-            python dev/validate_repo.py --base HEAD^1
+            python dev/validate_repo.py
           fi
           python -m pytest -q -p no:cacheprovider dev/test_validate_repo.py
       - name: Check installation and command registry

@@ -6,6 +6,13 @@ This folder contains the desktop app and its classic launcher. On Windows, open 
 
 File search and preferences work locally without a model. Generated answers currently use Ollama. Web lookups, optional web learning and downloads use the network. See the [AI design](../docs/architecture/AI.md) for planned changes.
 
+## Pick a workflow
+
+- **Find evidence.** Use `/research local <topic>` for indexed text, `/recall <topic>` for Blackhole inbox evidence and `/sources` for context supplied to the latest normal answer.
+- **Ask for a review.** Compare [local workers and model-backed roles](docs/AGENT_RUNTIME.md). A suggestion is separate from an authorized change.
+- **Create and inspect.** Use `/videoplan` to estimate a clip, `/makevideo` to request generation and `/video` to operate on an existing file. Check `/jobs` and inspect the output.
+- **Check project direction.** [Current capabilities](../FEATURES.md) describe this checkout. Full NOCA computer interaction and independent inference are [planned](../ROADMAP.md).
+
 ## Live Command Center
 
 Type /center or press Ctrl+D. The dashboard shows current work, worker reports and recent events. Open What I learned for local export preferences. See [the suite guide](../START%20HERE.md) for worker reporting and screenshots.
@@ -132,11 +139,10 @@ KaiYou does **not** retrain the AI model's weights. It learns by **saving, organ
   rebuilds the search indexes. A damaged database is kept aside and rebuilt automatically.
 - **Feedback:** saves an answer as a style example; + a note saves a correction it follows next time.
 - **Your files:** `/learn <folder>` indexes docs/code/PDF/Word; watched folders are re-indexed when idle.
-- **Retrieval:** every answer pulls in the most relevant memories, file snippets, examples and corrections.
-- **Web (subYous):** while you're idle it reads a small approved list of HTTPS pages (general music production
-  and PC basics, plus topics about you), at **1 % of your internet speed** with a **daily MB cap**. Pages are saved as
-  *untrusted reference*, never followed as instructions. `/learnweb off yes` turns it off.
-- **Blackhole:** files you drop in the inbox become verified, compressed long-term memory (below).
+- **Retrieval.** Relevant memories, passages and corrections can inform normal chat. Check `/sources` to see which references were supplied. Confirm important facts against the source.
+- **Background web learning.** New profiles start with this off. Check `/learnweb status`. If enabled, idle learning uses a configurable bandwidth share and daily cap. Pages are untrusted references. Use `/learnweb off yes` to disable the background learner. Explicit online requests and update checks are separate.
+
+- **Blackhole.** Inbox processing checks storage integrity. That check cannot establish whether a document is true.
 - **Self-maintenance:** `/build` writes new commands as plugins (sandbox-tested, you approve), `/tune`
   switches off what you never use, `/selfcheck` runs daily, `/versions` + `/rollback` undo any self-change.
 

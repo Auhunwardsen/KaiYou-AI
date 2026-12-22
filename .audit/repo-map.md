@@ -14,8 +14,8 @@ Paths are relative to the project root. * marks files over 300 lines.
 2: import os
 
 ## .github/workflows
-### .github/workflows/ci.yml (202)
-74: from kaiyou import evolve
+### .github/workflows/ci.yml (210)
+82: from kaiyou import evolve
 
 ## .
 ### Compare melody.bat (17)
@@ -36,17 +36,20 @@ Paths are relative to the project root. * marks files over 300 lines.
 ### dev/Claude Monitor.bat (18)
 ### dev/Local Monitor.bat (18)
 ### dev/OpenCode.bat (4)
-### dev/agent_scope.py (99)
+### dev/agent_scope.py (145)
 2: import argparse
 3: from fnmatch import fnmatchcase
 4: import json
 5: from pathlib import Path
 6: import subprocess
-31: git
-35: changes
-41: areas
-53: review_errors
-65: report
+39: git
+43: changes
+49: areas
+61: review_errors
+73: project_brief
+94: related_guides
+102: report
+142: import sys
 ### dev/ask_local.py (66)
 8: import argparse
 9: import json
@@ -528,7 +531,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 159: test_only_one_runner
 168: test_high_load_lowers_the_limit
 172: after
-### dev/test_validate_repo.py (129)
+### dev/test_validate_repo.py (183)
 2: import json
 3: import pytest
 4: import validate_repo as check
@@ -544,6 +547,15 @@ Paths are relative to the project root. * marks files over 300 lines.
 97: read
 111: test_scope_routes_changes_and_requires_review_per_area
 124: test_scope_growth_and_derived_files
+142: test_scope_points_to_maintained_guide
+149: test_startup_reads_current_authorities
+150: read
+161: test_review_guides_match_runtime_plan_limit
+162: import re
+163: from kaiyou.agent_runtime.validation import MAX_TASKS_PER_PLAN
+171: test_guide_edits_suggest_companion_docs_without_triggering_another_review
+178: test_documented_web_learning_default
+179: from kaiyou.config import DEFAULTS
 ### dev/update_manifest.py (33)
 5: import hashlib
 6: import os
@@ -551,7 +563,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 13: tracked
 19: content
 24: write
-### dev/validate_repo.py (294)
+### dev/validate_repo.py (301*)
 2: import argparse
 3: import agent_scope
 4: import ast

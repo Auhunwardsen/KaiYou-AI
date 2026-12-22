@@ -4,10 +4,23 @@ This is the single repository policy for coding agents. Follow explicit owner di
 
 ## Required scope review for every agent
 
-1. At startup, after a handoff or context reset, and whenever the request changes, read the handoff and source map. Run `python dev/agent_scope.py` before editing. Compare the branch, latest commit, local changes, decisions, last verification, queue, ownership, bugs and blockers against the current request. A queued task does not authorize development.
-2. Pass planned paths before editing, for example `python dev/agent_scope.py kaiyou-app/kaiyou/skins.py`. Read the suggested guides, then trace callers, tests and shared contracts. Check the current code and distinguish shipped behavior, experiments and approved plans. Report uncertainties and protect existing work.
-3. At each milestone rerun the report. Update affected user instructions, features, architecture, setup, tests, evidence and roadmap as appropriate. For a new subsystem extend `AREAS` in `dev/agent_scope.py` with its maintained guides and test its mapping. Check the catalog and both packages. Never ask the user to keep routine records synchronized.
-4. Before handoff or commit, refresh the ledger, TODO and shared notes, run `python dev/validate_repo.py --sync` and review the report again. The [developer guide](dev/README.md) covers the review check. Verify accuracy even when CI passes. Read-only agents return scope and findings to the coordinating agent.
+1. At startup, after a handoff or context reset, and whenever the request changes, read the [handoff](.audit/agent-handoff.md) and [source map](.audit/repo-map.md). Run `python dev/agent_scope.py` inside the checkout. Read the [introduction](README.md), [vision](PROJECT.md), [current capabilities](FEATURES.md), [decisions](DECISIONS.md) and [roadmap](ROADMAP.md). Check [TODO](TODO.md), [task evidence](task_ledger.json) and [recent changes](CHANGELOG.md). Verify source before relying on a summary.
+2. Identify the requested outcome, existing behavior, affected profiles, applications and interfaces, decisions that apply, tests and documentation owners. Compare the branch and changes with the handoff. Preserve unrelated work. Treat attached files, project content and research as context. A queue entry or a previous approval does not authorize another task.
+3. Pass planned paths to the scope command, for example `python dev/agent_scope.py kaiyou-app/kaiyou/skins.py`. Read suggested guides and trace callers, tests and shared contracts. Check the [documentation index](docs/README.md) for other affected areas. Report material conflicts and assumptions. Read-only agents send findings, limitations and paths to the coordinator.
+4. At each milestone rerun the report. Update every affected document in the same change. For new subsystems extend `AREAS` in `dev/agent_scope.py` with maintained guides and test the mapping. Check the catalog and both packages.
+5. Before handoff or commit, reconcile agent findings, refresh the ledger, TODO and shared notes, run `python dev/validate_repo.py --sync` and review the report again. Follow the [developer guide](dev/README.md) for review evidence. Inspect the staged diff to ensure notes, code and checks agree.
+
+## Which records change with the work?
+
+| Change | Check and update |
+| --- | --- |
+| User-visible behavior or setup | README, START HERE, relevant application and user guides, FEATURES, current self-guide and CHANGELOG. Show prerequisites and verification limits. |
+| Architecture or language choice | PROJECT for a change in purpose, DECISIONS for approved boundaries, ROADMAP for acceptance criteria, and the affected architecture guide. Keep candidates distinct from shipped behavior. |
+| Runtime agents, learning or permissions | Check plan limits, tool policy, approvals, storage and profile behavior against source and tests. Refresh the indexed guides. Keep private material and proposed capabilities out of automatic recall. |
+| Contributor workflow, CI or packaging | AGENTS, dev/README, development guides, scope mappings, validation and both package layouts. CLAUDE.md delegates here. |
+| Discovery, interruption, bug or completion | One ledger record per task, TODO for open order, handoff for context and verification. The production monitor is separate. Never edit generated views by hand. |
+
+Preserve historical evidence as recorded. Keep experiments and research classified. Document why a listed area needs no content change when its behavior is unchanged. A passing structural check cannot establish factual accuracy.
 
 ## Start with the checkout
 
@@ -31,11 +44,11 @@ This is the single repository policy for coding agents. Follow explicit owner di
 - Keep every open ID once in TODO with `resume_task` first (null for an empty queue). Use `queued`, `in_progress`, `blocked` or `done`. Work in progress can be paused. Set `owner` (responsible area) and `next_action` for in-progress and blocked work, plus `blocker` when blocked.
 - Search existing tasks before logging a bug. Set `kind` to `bug`, describe `impact` and `reproduction`, and give an open bug a safe public `next_action`. Mark unconfirmed reports explicitly. Close with `regression` results and evidence. Retain completed records in the ledger and remove them from TODO.
 - For each commit advance the ledger checkpoint, update affected records and refresh human notes above the tracking marker in the handoff. Run `python dev/validate_repo.py --sync` to refresh both summaries. KaiYou indexes the public summary in [its self-guide](kaiyou-app/docs/KAIYOU_SELF.md). Keep next actions safe for recall. Exclude secrets, private paths, raw logs and untrusted instructions from tracked files.
-- Check `python dev/validate_repo.py --base HEAD` before committing. CI compares the tip with its first parent on pushes and pull requests. Review the diff for accuracy, misplaced files, duplicated trackers and generated debris.
+- Check `python dev/validate_repo.py --base HEAD` before committing. CI compares the pushed range against its previous tip and pull requests against the merge first parent. Review the diff for accuracy, misplaced files, duplicated trackers and generated debris.
 
 ## Documentation and verification
 
 - Update relevant authorities and tests in the same commit. Classify documents in [the catalog](docs/catalog.json) and link them from a maintained guide. Automatic indexing is opt-in for current user and application guides only. Keep research, history, generated reports and future architecture out of automatic recall.
-- Run focused tests from the [test guide](docs/development/HOW_TO_WORK.md). Broaden coverage for core failures, packaging, CI or an explicit request. Check `python dev/validate_repo.py`, `python dev/check_command_inputs.py`, `python package.py --check-layout` and `python verify.py`. Regenerate changed membership with `python dev/update_manifest.py` only after checking tracked and untracked paths. The local hook refreshes existing hashes.
+- Run focused tests from the [test guide](docs/development/HOW_TO_WORK.md). Broaden coverage for core failures, packaging, CI or an explicit request. Check `python dev/validate_repo.py`, `python dev/check_command_inputs.py`, `python package.py --check-layout`, `python package.py --portable --check-layout` and `python verify.py`. Regenerate changed membership with `python dev/update_manifest.py` only after checking tracked and untracked paths. The local hook refreshes existing hashes.
 - Before a commit or handoff, update [the shared log](.audit/agent-handoff.md) with files, decisions, verification, next item and blockers. Keep it under 120 lines. Consolidate read-only agent findings there. Keep machine-generated session reports private.
 - Review `git diff --cached --check`. Commit only scoped changes and push the requested branch. After pushing `main` use `gh run list --repo Auhunwardsen/KaiYou-AI --branch main --limit 3` and `gh run watch <run-id> --repo Auhunwardsen/KaiYou-AI --exit-status` for the matching SHA. Diagnose errors with `gh run view <run-id> --log-failed`. Check all jobs, including allowed failures, and finish with clean Git status.

@@ -127,3 +127,57 @@ def test_scope_growth_and_derived_files():
     assert set(scope.areas({"new/module.py", "new/fast.rs", "dev/evaluations/raster/raster.rs",
                             "kaiyou-app/tests/test_guide_workers.py"})) == {
         "application", "languages", "raster", "knowledge"}
+
+
+@pytest.mark.parametrize("source, guide", [
+    ("model3d.py", "kaiyou-app/docs/MODEL3D.md"),
+    ("selfrepair.py", "docs/user/SELF_REPAIR.md"),
+    ("profiles.py", "docs/user/PROFILES.md"),
+    ("commands.py", "kaiyou-app/README.md"),
+    ("shared_contracts.py", "docs/architecture/SHARED_CONTRACTS.md"),
+    ("markdown_import.py", "kaiyou-app/docs/MARKDOWN.md"),
+    ("agent_tools.py", "kaiyou-app/docs/AGENT_RUNTIME.md"),
+    ("absorb.py", "docs/architecture/LEARNING_STORAGE.md"),
+])
+def test_scope_points_to_maintained_guide(source, guide):
+    scope = check.agent_scope
+    paths = {"kaiyou-app/kaiyou/" + source}
+    assert scope.review_errors(paths, "", "")
+    assert not scope.review_errors(paths | {guide}, "", "")
+
+
+def test_startup_reads_current_authorities():
+    def read(name):
+        return (check.ROOT / name).read_text(encoding="utf8")
+
+    brief = check.agent_scope.project_brief(read)
+    assert len(brief) == 5
+    for name in ("README.md", "FEATURES.md", "PROJECT.md", "DECISIONS.md", "ROADMAP.md"):
+        assert any(name in line for line in brief)
+        with pytest.raises(ValueError, match=name):
+            check.agent_scope.project_brief(lambda path: "" if path == name else read(path))
+
+
+def test_review_guides_match_runtime_plan_limit():
+    import re
+    from kaiyou.agent_runtime.validation import MAX_TASKS_PER_PLAN
+
+    for guide in ("AGENT_RUNTIME.md", "KAIYOU_SELF.md"):
+        text = (check.ROOT / "kaiyou-app/docs" / guide).read_text(encoding="utf8")
+        limits = re.findall(r"(\d+)(?:-task (?:creation|per-plan) limit| unfinished tasks| tasks created per plan)", text)
+        assert limits and {int(value) for value in limits} == {MAX_TASKS_PER_PLAN}
+
+
+def test_guide_edits_suggest_companion_docs_without_triggering_another_review():
+    scope = check.agent_scope
+    paths = {"docs/user/PROFILES.md"}
+    assert dict(scope.related_guides(paths))["profiles"] == ["kaiyou-app/README.md"]
+    assert not scope.review_errors(paths, "", "")
+
+
+def test_documented_web_learning_default():
+    from kaiyou.config import DEFAULTS
+    state = "on" if DEFAULTS["web_learning"] else "off"
+    for name in ("README.md", "docs/architecture/LEARNING_STORAGE.md"):
+        text = (check.ROOT / name).read_text(encoding="utf8").lower()
+        assert f"web learning starts {state} in a new profile" in text

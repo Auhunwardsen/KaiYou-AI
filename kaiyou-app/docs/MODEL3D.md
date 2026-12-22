@@ -33,5 +33,5 @@ Results are dicts: `ok, text, png, glb, obj, script, sidecar, error`.
 ## Job queue
 `/model3d` runs as a job in the shared queue (`kaiyou/jobs.py`, `/jobs`): one heavy job at a time with picture and
 video jobs, polite pauses for games and DAWs, and it is listed as "not run" if KaiYou is closed before it starts.
-Blender already runs as its own process, so a Blender crash never closes KaiYou. `/jobs cancel` on a 3D job takes
+Blender runs as a separate process. If it fails, check the job report and inspect the output before retrying. `/jobs cancel` on a 3D job takes
 effect after the current Blender run.

@@ -45,7 +45,7 @@ Both layouts include the catalog and its public documents, including the source 
 
 Check both file lists with `python dev/validate_repo.py` before packaging. Layout checks do not verify that a Windows runtime has been staged.
 
-Use a clean Windows development staging folder with Python 3.12, Pillow, NumPy, psutil and mido. The test environment also needs pytest. Run project-board/test_board.py and the kaiyou-app tests in disposable profiles. dev/check_hub.py creates sample captures, so run it from a test copy. Build the developer ZIP with python package.py. For the portable edition stage a clean runtime under ../test-runtime/python and run python package.py --portable. Extract to a new path and run Verify files.bat before modifying anything. Check the exact runtime, board, profile picker, saved preferences and embedded workspaces.
+Use a clean Windows development staging folder with Python 3.12, Pillow, NumPy, psutil and mido. The test environment also needs pytest. Run project-board/test_board.py and the kaiyou-app tests in disposable profiles. `kaiyou-app/dev/check_hub.py` creates sample captures, so run it from a test copy. Build the developer ZIP with python package.py. For the portable edition stage a clean runtime under ../test-runtime/python and run python package.py --portable. Extract to a new path and run Verify files.bat before modifying anything. Check the exact runtime, board, profile picker, saved preferences and embedded workspaces.
 
 Each archive contains its own file hashes. Confirm the separate ZIP checksum before sending a copy. Keep full GPU runtimes, open SQLite files, Valve downloads and private prompts outside both ZIPs.
 

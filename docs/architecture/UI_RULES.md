@@ -4,6 +4,10 @@ These requirements apply to KaiYou and FL Companion. Follow the native desktop r
 
 The [shell resize test](../../kaiyou-app/tests/test_hub_menu.py) checks title restoration and control visibility at narrow and wide sizes. The header measures button widths and can use icons when the labels crowd the title. Real scaling, live theme changes and sustained streaming latency still need device checks.
 
+## Current adoption and open checks
+
+Dashboard and chat use shared loading indicators. Dashboard also uses notifications and visualizes activity in World Tree. This view reports recorded events. It cannot establish that a job succeeded. T-22 remains open for live theme, keyboard and display scaling checks. T-48 measures responsiveness during streaming and media work. See the [language experiments](LANGUAGE.md) before changing UI technology.
+
 ## 1. Workspace and windows
 
 | Rule | Status |

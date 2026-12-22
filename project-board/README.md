@@ -1,5 +1,7 @@
 # KaiYou production monitor
 
+The board shows operational reports published by local tools. Its `progress.json` and generated preview describe those reports. For repository priorities and verified development status, use [TODO](../TODO.md) and the [ledger](../task_ledger.json). Updating the board does not close a ledger task.
+
 [Open the status preview](STATUS.md) or [the local interactive board](http://127.0.0.1:8766). In a portable extraction use runtime/python.exe in place of python below. Open Project Board.bat once for the live viewer. For a simpler native, read-only viewer, run Project Monitor.bat or `python project-board/monitor.py` (requires Tk, no AI dependencies). It refreshes every three seconds, retains the last good snapshot after a read error, and reports only updates published by local tools. Use Copy handoff on any task to pass its current details to another model. The Markdown preview is generated on each CLI write. Leave it out of manual edits.
 
 

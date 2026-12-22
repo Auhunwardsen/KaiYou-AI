@@ -2,6 +2,12 @@
 
 [Project overview](README.md) · [Plain-text setup](QUICK%20START.txt) · [Command guide](kaiyou-app/README.md)
 
+## What to try first
+
+Choose a profile and start with local notes. Add a model when you need generated chat or a team review. Open a creative tool to produce a file. The [capability register](FEATURES.md) explains which paths need separate software and which have only been simulated.
+
+KaiYou currently uses Ollama for generated answers. No NOCA installation is required. Full NOCA belongs to the [future execution design](PROJECT.md).
+
 ## Windows
 
 **Source or Live Handoff.** Run `kaiyou-app\setup_kaiyou.bat` from the extracted folder. It checks Python and Tk, installs Python dependencies and offers optional tools. Python 3.12 with Tcl/Tk is the recommended starting point. A GitHub source ZIP needs this setup too.

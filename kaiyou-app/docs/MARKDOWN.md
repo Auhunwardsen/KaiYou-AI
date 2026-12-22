@@ -1,5 +1,9 @@
 # Markdown learning and local research
 
+## Choose what belongs in search
+
+Import only the files you want available in this profile. KaiYou’s own current guides use a [catalog](../../docs/catalog.json) for automatic selection. A manual import is a separate decision. Importing a whole development checkout can put old specifications, unverified proposals and private reports into results. Prefer maintained sources and check their revision.
+
 ## Add an entire set of notes
 
 1. Open Knowledge and select Import Markdown files to choose multiple files, or Import Markdown folder to scan subfolders. The folder picker skips hidden dot folders, common build directories and links. Use original files in UTF-8 with .md or .markdown extensions.

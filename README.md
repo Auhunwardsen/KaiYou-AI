@@ -3,9 +3,18 @@
 [![Main CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml?query=branch%3Amain)
 [First session](START%20HERE.md) · [User guide](kaiyou-app/README.md) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md) · [Language choices](docs/architecture/LANGUAGE.md)
 
-KaiYou is a local desktop assistant for working with your files, remembering preferences and using creative tools.
-The Hub brings chat, searchable notes, media editing, Skin Studio and optional FL Studio tools into one workspace.
-You can look up a project note, ask for a review and open the relevant tool without moving your notes between services.
+KaiYou is a local-first desktop workspace for projects that span research, creative tools and computer tasks. The Hub brings together a personal assistant, a searchable library, specialist reviewers and tools for images, video, 3D and music. Choose a profile to keep your conversations, preferences and learning records together.
+
+For example, you can import session notes, recall a tempo without a model, ask two reviewers to check a mix plan and open FL Companion to build a MIDI pattern. You choose when to run each step. A review alone changes no project files.
+
+| What you want to do | Available in this checkout | What you need |
+| --- | --- | --- |
+| Find a source or save a preference | Local search, imports, named preferences and profile history | A profile and files you choose |
+| Ask for an explanation or review | Chat, source references and bounded `/team` reviews | A running Ollama server and suitable model today |
+| Create or inspect an asset | Editor, Skin Studio, FL Companion and generation jobs | Tools vary by task. Blender, FFmpeg, models and drivers may be needed |
+| Check what happened | Dashboard, World Tree, job status and journal entries | Inspect the actual output before relying on a result |
+
+**Current boundary.** KaiYou has direct tools and limited agent workflows. Live NVIDIA NOCA control and the independent inference replacement are planned. See [Features and limits](FEATURES.md) for tested paths and simulations.
 
 ![KaiYou Hub with navigation and workspace](Screenshots/KaiYou%20-%20Hub.png)
 
@@ -51,7 +60,7 @@ Knowledge should survive model changes. [The AI design](docs/architecture/AI.md)
 
 ## Work on the project
 
-Start with the [source map](docs/development/STRUCTURE.md), [development workflow](dev/README.md), [current tasks](TODO.md) and [task evidence](task_ledger.json).
+Contributors start with [AGENTS.md](AGENTS.md) and `python dev/agent_scope.py`. Review the [source map](docs/development/STRUCTURE.md), [development workflow](dev/README.md), [current tasks](TODO.md) and [task evidence](task_ledger.json).
 The package version is defined in [kaiyou/__init__.py](kaiyou-app/kaiyou/__init__.py). A passing branch build does not publish a release.
 
 From the repository root, check the checkout with `python verify.py` and `python dev/check_command_inputs.py`.

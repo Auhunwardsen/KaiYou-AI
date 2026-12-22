@@ -12,6 +12,10 @@ Existing data remains in place. Choosing a name creates a separate profile and d
 
 Profile selection separates app data for siblings sharing a computer. People who share a Windows account can open each other's profile folders. Use separate Windows accounts for OS-level privacy. The picker has no password, online account, or synchronization service.
 
+## Before switching projects
+
+Check the active data home before importing notes, accepting a repair or reviewing worker findings. Web learning starts off for new profiles. Check an existing profile’s setting with `/learnweb status`. A separate profile organizes local data under the same operating system permissions. It cannot isolate untrusted executable content.
+
 ## Moving or backing up a profile
 
 Close the profile and its workers. Copy the entire data home to a dated backup, then test a separate copy before using it for new work. Keep source documents and project assets with their own backups. A [memory export](../architecture/LEARNING_STORAGE.md) omits some data, including taught files and embedding vectors. The [project board](../../project-board/README.md) also lives outside the profile.

@@ -1,4 +1,4 @@
-"""KaiYou — a free, offline, self-learning personal AI that runs on your PC via Ollama."""
+"""KaiYou desktop assistant, profile knowledge, review agents and creative tools."""
 
 __version__ = "1.5.1"
 

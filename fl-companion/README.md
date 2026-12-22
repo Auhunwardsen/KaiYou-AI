@@ -2,6 +2,10 @@
 
 A small helper window that opens next to FL Studio. It makes chords, melodies, drums, 808s and full beat kits, and answers FL Studio questions. It only uses the Python that's already on your PC, with no installs and no internet. It uses about 25 MB of RAM and ~0% CPU when idle. `/beat` and `/render` make audio previews you can hear right away.
 
+## Where the work lives
+
+FL Companion creates music locally. The Hub can open a profile-scoped workspace with its own settings and exports. Check the [profile guide](../docs/user/PROFILES.md) when moving between the standalone helper and the Hub. The shared asset contract has been tested with example MIDI records. Confirm the actual file and playback in FL Studio before relying on a handoff.
+
 ## Optional KaiYou learning
 
 Keep the sibling kaiyou-app directory to share successful MIDI export categories with the local /learned dashboard. The event contains the part type, time and outcome. It excludes project names, notes, paths and MIDI contents. Companion works independently if that directory is absent.

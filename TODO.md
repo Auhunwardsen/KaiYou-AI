@@ -4,6 +4,8 @@ Application development is paused until the owner resumes it. This list orders t
 
 Open bugs share this queue. The [handoff](.audit/agent-handoff.md) summarizes unfinished work, blockers and the next action. Follow [agent instructions](AGENTS.md) when changing status.
 
+The [scope report](dev/README.md) shows the current checkpoint, unfinished work and blockers. Check the [capability register](FEATURES.md) before treating a planned outcome as available. Board reports and personal reminders do not change this queue.
+
 ## Knowledge and inference
 
 - [ ] T-42 Verify recipe freshness and access-controlled agent memory before adding context automatically.

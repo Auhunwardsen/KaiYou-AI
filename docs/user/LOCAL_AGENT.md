@@ -59,20 +59,19 @@ system prompt.
   dropped (`clean_notes`). The prompt states that Core and safety rules win over notes.
 - Every save keeps the previous file in `data/inner_prompt_history/` (last 30).
   `/prompt history` lists them and `/prompt revert [n]` restores one.
-- KaiYou learns what to say. It still does not rewrite its own program code. Program
-  updates remain manual (`/update`, `evolve.py`).
+- Prompt learning changes response notes. [Self-repair](SELF_REPAIR.md) is a separate workflow that can stage code in a testing copy. Applying a repair requires approval. `/update` handles application updates.
 
 ## 3. Tool calling (`kaiyou/agent_tools.py`)
 
 With `agent_tools` on (default), `brain.respond()` offers Ollama tool schemas and runs at most
 4 tool rounds before a final plain answer. The tools are read-only: `search_memory`,
 `search_knowledge`, `list_todos`, `hardware_summary`, `current_time`, and `run_readonly_command`.
-The last is limited to /help, /stats, /memories, /ideas, /notes, /todos, /preferences and
-/working. Results are clipped to 4000 characters and wrapped as untrusted reference data.
+The command tool checks `READONLY_COMMANDS` in [agent_tools.py](../../kaiyou-app/kaiyou/agent_tools.py). For example, `/help` accepts a topic, while `/hw`, `/recipe` and `/studio` are restricted to calls without arguments. This tool cannot start an arbitrary studio action. Results are clipped to 4,000 characters and treated as untrusted reference data.
+
 A model that rejects tools falls back to plain streaming for the rest of the session.
 Each call is logged to the activity feed.
 
-## 4. Performance pass (same date)
+## 4. Resource checks and performance
 
 - polite.py: audio-app check via psutil (cached 10 s, `tasklist` fallback). It also waits
   when the GPU is above 70% (nvidia-smi, optional, cached). The result cache is now keyed

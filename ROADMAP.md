@@ -1,6 +1,19 @@
 # Approved development roadmap
 
-Application development remains paused for repository reconciliation. [TODO](TODO.md) sets the active order. Use the [ledger](task_ledger.json) for status and [decisions](DECISIONS.md) for scope.
+Application work resumes when the owner authorizes it. The sequence below describes acceptance criteria, independent of release dates. [TODO](TODO.md) sets the active order. Use the [ledger](task_ledger.json) for status and [decisions](DECISIONS.md) for scope.
+
+## From current implementation to acceptance
+
+| Workstream | Starting evidence | What would demonstrate completion |
+| --- | --- | --- |
+| Knowledge and sub-agents (T-42, T-44) | Preferences, indexed text, worker findings and same-plan filtering | Correct recall after edit, removal and restart. Reject stale recipes and unrelated or unauthorized agent results. Measure errors and latency. |
+| Independent inference (T-45) | Provider interface with an Ollama default | Fresh setup and upgraded profiles run chat, embeddings and tools with Ollama absent. Preserve user records and test recovery. |
+| Computer interaction (T-46) | Synthetic transcript rendering | Full NOCA completes and cancels a bounded task on an isolated target. Check resulting state independently. Lite adds no prerequisite. |
+| Desktop and application integration (T-09, T-22, T-47) | Shared controls in parts of chat and Dashboard, preview workers and asset schemas | Check live themes and scaling, recover interrupted exports, and prove duplicate-safe exchange between two applications. |
+| Workload management (T-19, T-43, T-48) | Resource policies, separate queues and a Rust pilot | Measure end-to-end responsiveness, foreground audio, memory and fallback before adopting a kernel, platform adapter or unified queue. |
+| Permissions and preservation (T-12, T-11) | Tier definitions and preserved branch tips | Verify actual approval coverage and recovery. Review unique patches individually before any branch cleanup. |
+
+Use the [task ledger](task_ledger.json) for status. Dependencies and acceptance criteria belong here. The first open task remains the one at the top of [TODO](TODO.md).
 
 ## 1. Establish a reliable knowledge baseline
 

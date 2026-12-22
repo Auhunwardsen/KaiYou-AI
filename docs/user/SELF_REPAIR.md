@@ -1,7 +1,8 @@
 # Self-repair and self-build (kaiyou/selfrepair.py, added 2026-12-18)
 
-KaiYou fixes and improves its own code continuously, always in a **testing version** first.
-Changes reach the main application only after the user types "yes".
+KaiYou can propose repairs in a **testing copy**. The default configuration enables idle repair attempts. Availability depends on the local model, available resources and test environment. A candidate can fail or produce no useful improvement. Applying a change to the installed application requires the user’s confirmation.
+
+Prompt learning, application repair and repository development have separate responsibilities. A preference can influence an answer without changing code. A local repair does not update GitHub or close a development task. See [model setup](LOCAL_AGENT.md) and [repository instructions](../../AGENTS.md).
 
 ## Loop
 

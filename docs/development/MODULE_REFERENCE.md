@@ -1,6 +1,6 @@
 # Module reference
 
-Use this guide to trace a behavior to its implementation and a focused test. Paths in the table are relative to [the app package](../../kaiyou-app/kaiyou) and [its tests](../../kaiyou-app/tests). For individual symbols see the [source map](../../.audit/repo-map.md).
+Start with `python dev/agent_scope.py` from the root and provide planned paths. Use this guide to trace a behavior to its implementation and a focused test. Paths in the table are relative to [the app package](../../kaiyou-app/kaiyou) and [its tests](../../kaiyou-app/tests). For individual symbols see the [source map](../../.audit/repo-map.md).
 
 | Behavior | Read in this order | Start verification with |
 | --- | --- | --- |

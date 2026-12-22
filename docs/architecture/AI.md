@@ -1,6 +1,6 @@
 # How KaiYou uses models, knowledge and tools
 
-KaiYou should be able to pick up a project later, explain what it remembers, carry out authorized work and check the result. Changing the model should preserve the user's notes, preferences and verified procedures. This page separates what runs today from the proposed design.
+KaiYou should be able to pick up a project later, explain what it remembers, carry out authorized work and check the result. Changing the model should preserve the user's notes, preferences and verified procedures. This page separates what runs today from the approved direction. Specific runtime candidates remain under evaluation.
 
 ## What runs today
 
@@ -78,7 +78,7 @@ This is a network of knowledge around the language model. It is not training the
 far larger computer than most users have. Small, optional fine-tuning is a later research item in the
 [master plan](../research/MASTER_PLAN.md).
 
-The missing piece is the links. Plan: one small `links` table in the existing database (from, to, weight, last used).
+One research proposal would add a small `links` table in the existing database (from, to, weight, last used).
 A link grows when two items help the same accepted answer or task, fades when unused, is removed when weak, and has a
 size limit. Search follows strong links one step. It ships only if `dev/evaluations/answer_eval.py` scores better with links than
 without, at no noticeable cost in speed. Web items may not strengthen links by themselves, so a bad page cannot spread.
@@ -92,7 +92,7 @@ The owner's engine is the network's long-term memory, not an extra. New parts bu
 | Blackhole (`absorb.py`) | Takes in inbox files, stores each once, compressed and checked, and keeps tested recipes for this PC | Runs by itself when idle, while the Hub is open |
 | HexBin (`webmind.py`) | Fetches approved pages within the daily limit and keeps verified monthly files | Runs when web learning is on |
 | HexStore (`hexstore.py`) | Stores versioned records, including agent outcomes. `agent_runtime/neural.py` can return references to related records. | Implemented. Verify access and freshness before expanding automatic context. |
-| Links table | Connects items by their Blackhole or HexBin source, so a link always leads back to stored, checked content | Planned |
+| Links table | A possible reference between records, with origin and revision | Proposed. No production dependency. |
 
 Rule for the links: they point to what the engine stores and never copy it. The engine files stay unedited; KaiYou adds
 to them from `absorb.py` and `webmind.py`.
@@ -108,7 +108,7 @@ to them from `absorb.py` and `webmind.py`.
 
 ## Who decides what
 
-1. **The user** approves anything that changes the PC, downloads something or changes KaiYou's code.
+1. **The user** controls consent for consequential actions. Check each command’s confirmation path. The tier registry alone does not enforce a prompt for every operation.
 2. **KaiYou** answers, picks tools and supervises. Chat goes before background work.
 3. **Roles** are bounded workers started by `/team`. They can read and advise. They cannot change files or start more
    work without limits: at most 15 tasks, 3 levels, and a budget of calls, context and time.

@@ -1,5 +1,9 @@
 KAIYOU   |   QUICK START
 
+KaiYou combines local search, chat, project reviews and creative tools.
+Try a profile and local notes first. Generated chat currently uses Ollama.
+NOCA integration is planned. There is no NOCA setup step in this build.
+
 1. Choose your installation.
 
    Windows source checkout, GitHub source ZIP or Live Handoff

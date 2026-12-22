@@ -4,6 +4,19 @@ Use `/team run research,testing | How should I check a mix for clipping?` to que
 
 Plans start on request. Up to 15 unfinished tasks share four worker slots and one model lease per running service. Chat takes priority between calls. Workers may consult local Knowledge. Reviews are suggestions and cannot change files. Objectives and results stay under the profile in data/agent_tasks.json. A restart preserves results and marks unfinished tasks interrupted.
 
+## Which agent is involved?
+
+| Entry point | Responsibility | Where to check |
+| --- | --- | --- |
+| `/workers` | Model-free inspection, indexing and summaries | Worker findings in the profile’s HexStore |
+| `/team` | Read-only specialist reviews and a supervisor summary | `/team status` and the profile task file |
+| `/jobs` | Generation and rendering work | Job panel and actual output files |
+| Contributor agent | Repository changes under [AGENTS.md](../../AGENTS.md) | Git diff, task ledger, verification and handoff |
+
+The runtime enforces at most 15 tasks created per plan including children, plus a limit of 15 queued or running tasks across the service. See [validation](../kaiyou/agent_runtime/validation.py) and [engine](../kaiyou/agent_runtime/engine.py). Four worker slots can share one model lease. A running call may delay other requests.
+
+The proposed full NOCA execution path is outside this review runtime. Team membership grants no desktop control.
+
 ## Choose the right workflow
 
 Use `/team` for review, `/jobs` for generation and the [project board](../../project-board/README.md) for externally reported work. A review can recommend an action. Its result does not grant permission to perform that action. This runtime has no live NOCA control.
@@ -37,7 +50,7 @@ Chat and all `/team` roles use the same configured local model client through on
 | --- | --- |
 | `validation.py` | `validate_plan`: unique ids, known roles, existing dependencies, no dependency or parent cycles, at most 15 tasks and 3 levels of parents, every budget filled in and bounded (hard ceilings per field). A task's unset budget field is inherited from its parent (or the plan); an unset plan field gets `DEFAULT_BUDGET` (8 model calls, 8 tool calls, 8192 context tokens, 300 s). A child may not exceed its parent's budget or hold a capability its parent lacks. A task repeating the objective and role of one of its ancestors is rejected. |
 | `engine.py` | `AgentSupervisor` (submit, cancel, snapshot, plus `add_task`, `wait`, `describe`, `shutdown`). Dependency order, bounded parallelism (default 1, capped by the plan's `max_parallel_agents`). A failed, blocked or cancelled dependency blocks its dependents with the reason. Cancel works on queued and running tasks, a whole plan, and reaches children. Timeouts are enforced by the supervisor; a worker that ignores them is abandoned and its late result discarded. Waits while `polite.user_busy()` reports gaming, fullscreen or audio work. `submit` never blocks. |
-| `services.py` | `TaskServices`, what a running task uses (`current_services()`): counted and bounded model calls, tool calls and context size; cancellation checks; owner-busy pause (waiting does not use the time budget, and a task paused over an hour is reported blocked); loop detection (the third identical tool call with identical arguments fails the task); `spawn_child`, which counts against the 32-task creation limit and is validated like any task. |
+| `services.py` | `TaskServices`, what a running task uses (`current_services()`): counted and bounded model calls, tool calls and context size; cancellation checks; owner-busy pause (waiting does not use the time budget, and a task paused over an hour is reported blocked); loop detection (the third identical tool call with identical arguments fails the task); `spawn_child`, which counts against the 15-task per-plan limit, including children and is validated like any task. |
 | `pool.py` | `LocalModelPool`: a lease on the one configured model (1 slot by default). `foreground()` is for the chat and goes before any waiting background lease. A model call already running cannot be interrupted, so the chat waits for it. |
 | `state.py` | `TaskStore`: JSON file `data/agent_tasks.json` under the KaiYou home folder (atomic replace, like the journal). After a restart a running task is `failed` ("interrupted ... not rerun") and a queued one is `cancelled`; nothing is rerun. A corrupt file is set aside as `.corrupt`. |
 | `gateway.py` | `ReadOnlyGateway`: calls only capabilities the task permits and only the read-only set from `agent_tools`. Everything else raises `CapabilityBlocked` ("blocked, needs the owner's yes") and the task is reported blocked. Command tools also require a read-only entry in the T-06 registry. |

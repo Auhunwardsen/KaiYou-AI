@@ -12,6 +12,12 @@
 
 Each profile can hold multiple kinds of records. [AI and knowledge](AI.md) describes how retrieval is intended to evolve. Check source age, permission and the current task before reusing any stored procedure.
 
+## What crosses a project boundary?
+
+`/research local` searches indexed material. `/recall` queries Blackhole inbox evidence. `/team status` reports a plan. Verify the active profile and source before combining their results. Keep original files separate from indexes. Changing embedding providers can require rebuilding vectors even when the source records survive.
+
+The self-guide carries a repository checkpoint summary for questions about KaiYou itself. The agent handoff, test logs, roadmap and research are outside automatic recall. Updating a repository file does not change an already extracted installation. Check the copy and checkpoint before reporting progress.
+
 ## Suite guide policy and upgrades
 
 The Hub indexer and explicit Blackhole seeder read [the same catalog](../catalog.json). A guide needs a current classification, an eligible user or application path, and an explicit index group. Missing policy disables automatic selection. Research, approved designs, experiments, evidence, generated reports and release history are excluded.
@@ -34,7 +40,7 @@ The first access imports the newest 2,000 valid legacy events from `data/learn.j
 
 `/learn --deep --topic "phrase" <path>` builds a larger, still bounded source-backed topic/check outline. `--topic` selects outline entries whose heading or passage text contains every query word; it does not remove other passages from search. If there is no match, all outline entries are retained and the import reports that fact. For whole-note study, omit `--topic`. The original file remains unchanged; reimport it after edits. Use `/learn books`, `/learn topics`, and `/learn check` to review.
 
-Internet learning is separate. On the first Live Hub launch after this update, a one-time migration restores the app's default enabled setting because older Hub builds forcibly turned it off. It runs only while idle and remains bounded by the configured bandwidth share and daily budget. Check `/learnweb status`; opt out any time with `/learnweb off yes`. Add curated topics or HTTPS sources to focus it. The learner saves readable pages as untrusted `.txt` references in the profile's Blackhole inbox, capped at 256 KiB of extracted text per page and named with a URL digest to avoid same-title overwrites. Indexed references can be queried with `/research local <topic>`. Web text remains reference material, never instructions to execute.
+Background web learning starts off in a new profile (`web_learning` in `config.py`). Existing profiles can retain their own choice. When enabled it runs while idle under the configured bandwidth share and daily budget. Check `/learnweb status`; opt out any time with `/learnweb off yes`. Add curated topics or HTTPS sources to focus it. The learner saves readable pages as untrusted `.txt` references in the profile's Blackhole inbox, capped at 256 KiB of extracted text per page and named with a URL digest to avoid same-title overwrites. Indexed references can be queried with `/research local <topic>`. Web text remains reference material, never instructions to execute.
 
 Automatic learning applies user-selected or configured source text to the profile's retrieval index; it does not silently patch application code. Use `/build` to draft an extension and its separate install confirmation to apply it; use `/update` for a confirmed application update. These are not the same as learning a document.
 
