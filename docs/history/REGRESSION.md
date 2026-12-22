@@ -21,7 +21,7 @@ The ZIP revert test now uses a fixed entry timestamp and passed again. A new dev
 ## Remaining coverage limits
 
 - ZIP image OCR requires Tesseract. The availability checks found FFmpeg but no Tesseract executable in the checked Windows install locations, portable runtime, or `PATH`.
-- The automated suite exercised the model export flow and mocked Blender trials. A separate on-device run used portable Blender 4.5.3 LTS to render the controller with Cycles and OptiX on the RTX 3080. KaiYou also generated a Workbench preview and exported GLB and OBJ through its model3d path. [On-device verification](../reference/ON_DEVICE.md)
+- The automated suite exercised the model export flow and mocked Blender trials. A separate on-device run used portable Blender 4.5.3 LTS to render the controller with Cycles and OptiX on the RTX 3080. KaiYou also generated a Workbench preview and exported GLB and OBJ through its model3d path. [On-device verification](../evidence/ON_DEVICE.md)
 - The Linux activity test is skipped on Windows.
 
 ## Latest Windows checks

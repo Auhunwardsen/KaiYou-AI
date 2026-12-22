@@ -1,7 +1,7 @@
 # KaiYou
 
 [![Main CI](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Auhunwardsen/KaiYou-AI/actions/workflows/ci.yml?query=branch%3Amain)
-[First session](START%20HERE.md) · [User guide](kaiyou-app/README.md) · [Documentation](docs/README.md) · [Roadmap](docs/ROADMAP.md)
+[First session](START%20HERE.md) · [User guide](kaiyou-app/README.md) · [Documentation](docs/README.md) · [Roadmap](ROADMAP.md)
 
 KaiYou is a local desktop assistant for working with your files, remembering preferences and using creative tools.
 The Hub brings chat, searchable notes, media editing, Skin Studio and optional FL Studio tools into one workspace.
@@ -28,7 +28,7 @@ Choose a profile in the Hub. Skip model setup to try the offline example below. 
 
 Search and named preferences work without a model. Generated replies currently use a separately installed [Ollama](https://ollama.com) server and a local model.
 Use `/model setup` to preview the recommendation. Optional web research, model downloads and web learning use the network.
-Web learning starts off in a new profile. [Profiles](docs/reference/PROFILES.md) separate data within an account and share its filesystem permissions.
+Web learning starts off in a new profile. [Profiles](docs/user/PROFILES.md) separate data within an account and share its filesystem permissions.
 
 ## Explore the workspace
 
@@ -41,22 +41,21 @@ Web learning starts off in a new profile. [Profiles](docs/reference/PROFILES.md)
 | Work with music | [FL Companion](fl-companion/README.md) covers the optional integration and its startup watcher |
 | Follow project work | [Project Monitor and board](project-board/README.md) display reported progress independently of generation jobs |
 
-## Where the project is going
+## Approved direction
 
-The goal is for KaiYou to carry useful knowledge across sessions, check results and reuse verified procedures even when its model changes.
-Today's learning stores references, preferences and outcomes. The [knowledge design](docs/AI.md) explains which connections still need work.
+KaiYou will own reasoning, memory, model management and orchestration. The plan is to retire Ollama completely, supply independent inference to KaiYou and NVIDIA NOCA, and make NOCA a core computer-interaction and execution component. Existing installations still use Ollama. NOCA currently has a synthetic display fixture only.
 
-- **Local inference.** Removing the Ollama dependency is planned. The replacement runtime and embedding model remain open. NVIDIA Nemotron is a model candidate.
-- **Computer interaction.** NVIDIA NOCA is a candidate for tasks where direct integrations are missing. The repository includes a [synthetic display fixture](dev/evaluations/noca/README.md). Live desktop control through NOCA is unimplemented.
-- **Performance.** Keep the interface responsive during generation and indexing. [Language choices](docs/reference/LANGUAGE.md) depend on measured performance, output quality and portability.
+[Project vision](PROJECT.md) · [Verified capabilities](FEATURES.md) · [Decisions](DECISIONS.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md)
+
+Knowledge should survive model changes. [The AI design](docs/architecture/AI.md) explains the current boundaries. [Language choices](docs/architecture/LANGUAGE.md) depend on measured workload, output quality and portability.
 
 ## Work on the project
 
-Start with the [source map](docs/STRUCTURE.md), [development workflow](dev/NEXT_SESSION.md) and [current tasks](TODO.md).
+Start with the [source map](docs/development/STRUCTURE.md), [development workflow](dev/README.md), [current tasks](TODO.md) and [task evidence](task_ledger.json).
 The package version is defined in [kaiyou/__init__.py](kaiyou-app/kaiyou/__init__.py). A passing branch build does not publish a release.
 
 From the repository root, check the checkout with `python verify.py` and `python dev/check_command_inputs.py`.
-See [testing and packaging](docs/reference/HOW_TO_WORK.md) for the test environment and CI coverage.
+See [testing and packaging](docs/development/HOW_TO_WORK.md) for the test environment and CI coverage.
 Keep private profiles, model weights and generated outputs outside Git. Treat files under `kaiyou-app/tests/fixtures` as analysis inputs and never execute them.
 
 The [repository license](LICENSE) covers original project code. Third-party tools, models and assets retain their own terms.

@@ -59,7 +59,7 @@ Tested on Windows with local Ollama. Shared project and asset formats are define
 ## Limits I should explain
 
 - My stored knowledge includes indexed passages, preferences and prior outcomes. Saving these does not retrain my model. `/sources` shows context for the last normal answer in this conversation during this session.
-- I can queue read-only reviews with `/team`. The current installation has no NOCA desktop controller. Nemotron is a candidate for future evaluation. The replacement for Ollama has not been selected.
+- I can queue read-only reviews with `/team`. The current installation has no NOCA desktop controller.
 - A successful previous task does not authorize me to run it again. I need to check the current request, inputs, available resources and applicable permissions.
 
 ## My rules (never break these)
@@ -144,7 +144,7 @@ The Generation jobs panel and `/jobs` show queued work. Pause and cancellation d
 
 Local `/workers` tasks can index, search and summarize the knowledge store without a model call. They use CPU and memory and can save notes into HexStore. They differ from model-backed `/team` reviews.
 
-GPU crash recovery and out-of-memory handling have simulated coverage. Live device failure, video proxies and end-to-end per-frame generation recovery still need work. See the [media roadmap](../../docs/reference/ROADMAP_BLUEPRINT.md).
+GPU crash recovery and out-of-memory handling have simulated coverage. Live device failure, video proxies and end-to-end per-frame generation recovery still need work. See the [media roadmap](../../docs/research/ROADMAP_BLUEPRINT.md).
 
 ## How I do a big job now
 

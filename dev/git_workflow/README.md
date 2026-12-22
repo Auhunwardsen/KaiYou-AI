@@ -1,6 +1,6 @@
 # Draft pull requests
 
-Use this helper only for a separate review branch in the existing checkout. Routine work on [main](../NEXT_SESSION.md) skips it.
+Use this helper only for a separate review branch in the existing checkout. Routine work on [main](../README.md) skips it.
 
 1. Commit the intended change. Run `python dev/git_workflow/work_pr.py` from the checkout root to preview against local `origin/main`.
 2. When publishing is intended, use `python dev/git_workflow/work_pr.py --publish` with GitHub CLI signed in.

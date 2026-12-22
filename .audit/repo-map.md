@@ -14,8 +14,8 @@ Paths are relative to the project root. * marks files over 300 lines.
 2: import os
 
 ## .github/workflows
-### .github/workflows/ci.yml (186)
-66: from kaiyou import evolve
+### .github/workflows/ci.yml (190)
+70: from kaiyou import evolve
 
 ## .
 ### Compare melody.bat (17)
@@ -36,23 +36,6 @@ Paths are relative to the project root. * marks files over 300 lines.
 ### dev/Claude Monitor.bat (18)
 ### dev/Local Monitor.bat (18)
 ### dev/OpenCode.bat (4)
-### dev/answer_eval.py (185)
-7: import json
-8: import logging
-9: import os
-10: from pathlib import Path
-11: import re
-12: import sys
-13: import tempfile
-14: import time
-39: score
-63: run_case
-74: observe_stream
-114: index_reference
-127: emit
-131: evaluate
-152: main
-154: from kaiyou.service import KaiYouService
 ### dev/ask_local.py (66)
 8: import argparse
 9: import json
@@ -290,7 +273,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 208: main
 
 ## dev
-### dev/handoff.py (153)
+### dev/handoff.py (149)
 10: import argparse
 11: import json
 12: import os
@@ -308,8 +291,8 @@ Paths are relative to the project root. * marks files over 300 lines.
 80: small_todo
 91: next_lines
 110: render
-132: save
-141: note
+128: save
+137: note
 ### dev/load_guard.py (56)
 5: import shutil
 6: import subprocess
@@ -376,22 +359,6 @@ Paths are relative to the project root. * marks files over 300 lines.
 99: from kaiyou.config import Config
 100: from kaiyou.llm import LLM
 109: stop_check
-### dev/measure_compute.py (112)
-8: import json
-9: import os
-10: import sys
-11: import tempfile
-12: import time
-19: from kaiyou import hexstore, slices, video_plan, virtual_compute   # noqa: E402
-20: from kaiyou.compute_fabric import Atom, Fabric                     # noqa: E402
-23: _store
-27: measure_memo
-32: work
-47: measure_derived
-61: measure_peak_load
-70: measure_resume
-75: render_frame
-96: main
 ### dev/module_map.py (163)
 6: import ast
 7: import collections
@@ -447,15 +414,6 @@ Paths are relative to the project root. * marks files over 300 lines.
 266: take_over
 279: run_all
 320: main
-### dev/test_answer_eval.py (64)
-1: from types import SimpleNamespace
-3: import pytest
-5: from answer_eval import run_case, score
-24: test_answer_check
-29: test_tool_refusal_requires_the_requested_tool_call
-38: test_service_events_require_a_successful_model_stream
-39: chat_stream
-46: chat
 ### dev/test_board_refresh.js (38)
 2: const assert = require("node:assert/strict");
 3: const fs = require("node:fs");
@@ -559,6 +517,15 @@ Paths are relative to the project root. * marks files over 300 lines.
 159: test_only_one_runner
 168: test_high_load_lowers_the_limit
 172: after
+### dev/test_validate_repo.py (54)
+2: import json
+3: import pytest
+4: import validate_repo as check
+7: test_task_identity_and_queue
+18: test_catalog_rejects_duplicate_keys_and_unsafe_indexing
+29: test_orphans_missing_targets_and_anchors
+40: test_near_and_exact_duplicates
+47: test_package_must_include_guides_and_exclude_private_reports
 ### dev/update_manifest.py (33)
 5: import hashlib
 6: import os
@@ -566,6 +533,27 @@ Paths are relative to the project root. * marks files over 300 lines.
 13: tracked
 19: content
 24: write
+### dev/validate_repo.py (192)
+2: import ast
+3: from collections import defaultdict
+4: from difflib import SequenceMatcher
+5: import hashlib
+6: import json
+7: import posixpath
+8: from pathlib import Path
+9: import re
+10: import subprocess
+11: import sys
+12: from urllib.parse import unquote
+16: from kaiyou import guide_catalog  # noqa: E402
+29: unique
+38: ledger_errors
+59: catalog_errors
+78: link_errors
+102: duplicate_errors
+123: package_errors
+137: check
+140: read
 ### dev/work_log.py (118)
 8: import argparse
 9: import json
@@ -3108,14 +3096,21 @@ Paths are relative to the project root. * marks files over 300 lines.
 2749: import ctypes
 2758: mount_workspace
 2771: from kaiyou.service import KaiYouService  # type: ignore
-### kaiyou-app/kaiyou/guide_index.py (233)
+### kaiyou-app/kaiyou/guide_catalog.py (75)
+3: import json
+4: from pathlib import PurePosixPath
+7: _unique
+16: _allowed
+28: load_catalog
+56: reconcile
+### kaiyou-app/kaiyou/guide_index.py (206)
 3: from collections import deque
 4: from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 5: import os
 6: from pathlib import Path
 7: import threading
 8: import time
-10: from kaiyou import brain, learn, owned, polite
+10: from kaiyou import brain, guide_catalog, learn, owned, polite
 20: _index_lease
 25: _fingerprint
 29: GuideWorkers
@@ -3124,14 +3119,14 @@ Paths are relative to the project root. * marks files over 300 lines.
 46: limit
 55: parallelism
 58: plans
-98: set_state
-110: reports
-115: _pending
-142: _index
-179: _cycle
-213: cycle
-220: run
-229: close
+62: set_state
+74: reports
+79: _pending
+115: _index
+152: _cycle
+186: cycle
+193: run
+202: close
 ### kaiyou-app/kaiyou/hardware_layer.py (322*)
 39: from __future__ import annotations
 41: import json
@@ -4656,9 +4651,9 @@ Paths are relative to the project root. * marks files over 300 lines.
 92: thread_hook
 102: recent_errors
 111: run
-### kaiyou-app/kaiyou/seed_guides.py (27)
+### kaiyou-app/kaiyou/seed_guides.py (25)
 2: from pathlib import Path
-3: from kaiyou import absorb
+3: from kaiyou import absorb, guide_catalog
 6: main
 ### kaiyou-app/kaiyou/selfrepair.py (1100*)
 22: import ast
@@ -7012,31 +7007,35 @@ Paths are relative to the project root. * marks files over 300 lines.
 298: import pytest
 301: import PIL  # noqa: F401
 303: import pytest
-### kaiyou-app/tests/test_guide_workers.py (197)
-1: import os
-2: import subprocess
-3: import sys
-4: from pathlib import Path
-5: import threading
-6: from types import SimpleNamespace
-8: import pytest
-10: from kaiyou import brain, polite
-11: from kaiyou.guide_index import FILE_WORKERS, MAX_JOBS, GuideWorkers, _index_lease
-12: from kaiyou.store import Store
-16: guides
-32: test_indexes_only_changed_guides_and_keeps_index_after_restart
-61: test_pause_waits_for_changed_work_and_respects_polite_policy
-79: test_jobs_are_real_and_thread_count_is_bounded
-86: chunk
-101: test_empty_guide_clears_stale_chunks_once
-115: test_another_suite_process_cannot_repeat_active_guide_cycle
-129: test_pause_during_read_does_not_commit_and_resume_picks_up
-135: chunk
-158: test_admitted_jobs_follow_the_slot_setting
-166: chunk
-187: test_old_plans_are_not_indexed_as_facts
-188: from pathlib import Path
-189: from kaiyou.guide_index import GuideWorkers
+### kaiyou-app/tests/test_guide_workers.py (269)
+1: import json
+2: import os
+3: import subprocess
+4: import sys
+5: from pathlib import Path
+6: import threading
+7: from types import SimpleNamespace
+9: import pytest
+11: from kaiyou import brain, polite
+12: from kaiyou.guide_index import FILE_WORKERS, MAX_JOBS, GuideWorkers, _index_lease
+13: from kaiyou.store import Store
+16: catalog
+22: guides
+41: test_indexes_only_changed_guides_and_keeps_index_after_restart
+70: test_pause_waits_for_changed_work_and_respects_polite_policy
+88: test_jobs_are_real_and_thread_count_is_bounded
+95: chunk
+110: test_empty_guide_clears_stale_chunks_once
+124: test_another_suite_process_cannot_repeat_active_guide_cycle
+138: test_pause_during_read_does_not_commit_and_resume_picks_up
+144: chunk
+167: test_admitted_jobs_follow_the_slot_setting
+175: chunk
+196: test_workers_and_blackhole_share_current_only_selection
+197: from kaiyou import seed_guides
+227: test_retire_exact_sources_once_preserving_manual_imports
+249: test_bad_catalog_does_not_discard_previous_chunks
+261: test_symlinked_guide_is_not_read
 ### kaiyou-app/tests/test_hardware_layer.py (121)
 2: import pytest
 4: from kaiyou import hardware_layer as H
@@ -8819,7 +8818,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 ### kaiyou-app/uninstall_kaiyou.bat (34)
 
 ## .
-### package.py (145)
+### package.py (164)
 2: from pathlib import Path
 3: from zipfile import ZipFile, ZIP_DEFLATED
 4: import hashlib
@@ -8829,8 +8828,10 @@ Paths are relative to the project root. * marks files over 300 lines.
 8: import re
 9: import sys
 18: included
-53: source_files
-89: from urllib.parse import unquote
+60: source_files
+95: import posixpath
+96: from urllib.parse import unquote
+110: import json
 
 ## project-board
 ### project-board/board.js (201)
@@ -8959,7 +8960,7 @@ Paths are relative to the project root. * marks files over 300 lines.
 6: MonitorTest
 7: test_summary_active_first_and_completed_filter
 21: test_refresh_retries_and_preserves_last_successful_snapshot
-### project-board/test_verify.py (129)
+### project-board/test_verify.py (134)
 1: import hashlib
 2: import importlib.util
 3: from pathlib import Path
@@ -8972,16 +8973,16 @@ Paths are relative to the project root. * marks files over 300 lines.
 37: import subprocess
 38: import sys
 39: from zipfile import ZipFile
-73: test_reject_mixed_or_legacy_candidates
-74: import pytest
-75: from zipfile import ZipFile
-89: test_reject_nested_workspaces_and_invalid_members
-90: import pytest
-91: from zipfile import ZipFile
-110: test_packaging_refuses_embedded_git_checkout
-111: import shutil
-112: import subprocess
-113: import sys
+78: test_reject_mixed_or_legacy_candidates
+79: import pytest
+80: from zipfile import ZipFile
+94: test_reject_nested_workspaces_and_invalid_members
+95: import pytest
+96: from zipfile import ZipFile
+115: test_packaging_refuses_embedded_git_checkout
+116: import shutil
+117: import subprocess
+118: import sys
 
 ## .
 ### verify.py (128)

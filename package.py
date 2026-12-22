@@ -35,18 +35,25 @@ if not portable:
     for tool in (".audit/build_map.py", ".audit/update_manifest.py"):
         if included(root / tool):
             files[tool] = root / tool
-for path in [*root.glob("*.bat"), *root.glob("*.docx"), root/"README.md", *([] if portable else [root/"AGENTS.md", root/"CLAUDE.md"]), root/"TODO.md", root/".gitignore", root/"LICENSE", root/"START HERE.md", root/"QUICK START.txt", root/"verify.py", Path(__file__).resolve()]:
-    if not path.name.startswith("~") and included(path):
-        files[path.name] = path
+root_files = ["README.md", "PROJECT.md", "FEATURES.md", "ROADMAP.md", "DECISIONS.md",
+              "CHANGELOG.md", "task_ledger.json", "TODO.md", ".gitignore", "LICENSE",
+              "START HERE.md", "QUICK START.txt", "verify.py", "package.py"]
+# Bundle the public reference set. Private machine reports remain excluded.
+root_files.extend(["AGENTS.md", "CLAUDE.md", ".audit/repo-map.md", ".audit/agent-handoff.md"])
+for path in [*root.glob("*.bat"), *(root / name for name in root_files)]:
+    if path.resolve() != path:
+        raise ValueError(f"Linked root file: {path}")
+    if not path.name.startswith("~") and included(path) and path.is_file():
+        files[path.relative_to(root).as_posix()] = path
 # Written by the tests on every run (screenshots, decompiler fixtures): never shipped.
 GENERATED = ("dev/LIVE_HANDOFF.md", "dev/LOCAL_WORK.md", "kaiyou-app/tests/screens/", "kaiyou-app/tests/fixtures/")
 # Example outputs a user makes in seconds themselves (/beat preview audio, /model3d result): source handoff only.
-PORTABLE_SKIP = {"dev/local_worker.py", "dev/LOCAL_MODELS.md", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py", "dev/feature_map.py",
+PORTABLE_SKIP = {"dev/local_worker.py", "dev/worker_status.py", "dev/claude_log.py", "dev/ask_local.py", "dev/module_map.py", "dev/test_module_map.py", "dev/feature_map.py",
                  "dev/claude_monitor.py", "dev/test_claude_monitor.py", "dev/Claude Monitor.bat", "dev/run_assignments.py",
                  "dev/test_run_assignments.py", "dev/assignments.json", "dev/opencode/opencode.jsonc", "dev/OpenCode.bat", "dev/LOCAL_WORK.md", "dev/LIVE_HANDOFF.md", "dev/handoff.py", "dev/load_guard.py",
                  "dev/work_log.py", "dev/local_monitor.py", "dev/test_local_monitor.py", "dev/Local Monitor.bat",  # development helper, not part of the app
                  "Samples/Companion 142 BPM/0 Beat preview.wav", "Samples/Controller.glb"}
-# Screenshots are documentation only: in the source handoff, not in the portable app download.
+# Portable packages include only screenshots linked by their documentation.
 folders = ("docs", "kaiyou-app", "fl-companion", "Craft Patches", "Samples", "project-board", "dev")
 
 
@@ -59,7 +66,7 @@ def source_files(folder):
         if ".git" in dirs or ".git" in names:
             raise ValueError(f"Nested Git checkout: {base}")
         dirs[:] = [d for d in dirs if not d.startswith((".", "pytest-of-", "kaiyou_edit_", "tmp"))
-                   and d not in {"__pycache__", "venv", "node_modules"}]
+                   and d not in {"__pycache__", "venv", "node_modules", "archive", "releases", "release-candidates", "test-runtime"}]
         for name in dirs + names:
             path = Path(base) / name
             rel = path.relative_to(root)
@@ -78,20 +85,34 @@ def source_files(folder):
 for folder in folders if portable else folders + ("Screenshots",):
     for path in source_files(folder):
         rel = path.relative_to(root).as_posix()
-        if rel.startswith(GENERATED) or (portable and (rel in PORTABLE_SKIP or rel.startswith("dev/evaluations/"))):
+        evaluation_code = rel.startswith("dev/evaluations/") and not (
+            rel.endswith("/README.md") or rel == "dev/evaluations/compute_quality.json")
+        if rel.startswith(GENERATED) or (portable and (rel in PORTABLE_SKIP or evaluation_code)):
             continue
         if included(path) and path.is_file() and path.suffix.lower() not in {".pyc", ".log", ".sqlite", ".db", ".jsonl", ".lock"}:
             files[rel] = path
-if "--check-layout" in sys.argv:
-    print("Source layout checked.", len(files), "files selected.")
-    sys.exit(0)
-if portable:  # only the screenshots the bundled README / START HERE actually show
+if portable:
+    import posixpath
     from urllib.parse import unquote
-    shown = {unquote(m) for doc in ("README.md", "START HERE.md")
-             for m in re.findall(r"\]\((Screenshots/[^)]+)\)", (root / doc).read_text(encoding="utf-8"))}
-    for rel in sorted(shown):
-        if included(root / rel) and (root / rel).is_file():
-            files[rel] = root / rel
+    for name, doc in list(files.items()):
+        if doc.suffix != ".md":
+            continue
+        for target in re.findall(r"\]\(([^)\n]+)\)", doc.read_text(encoding="utf-8")):
+            rel = posixpath.normpath(posixpath.join(posixpath.dirname(name), unquote(target)))
+            if rel.startswith("Screenshots/"):
+                path = root / rel
+                if included(path) and path.resolve() == path and path.is_file():
+                    files[rel] = path
+
+# Expose the actual document selection for CI without requiring a Windows runtime.
+if "--check-layout" in sys.argv:
+    if "--list-files" in sys.argv:
+        import json
+        print(json.dumps(sorted(files)))
+    else:
+        print("Portable layout checked." if portable else "Source layout checked.", len(files), "files selected.")
+    sys.exit(0)
+
 # Standard-library parts KaiYou never uses (IDE, installers, demos, C test modules, Tix): smaller download.
 STDLIB_SKIP = {"ensurepip", "idlelib", "venv", "pydoc_data", "lib2to3", "turtledemo", "msilib", "test",
                "turtle.py", "tix8.4.3", "nmake"}
@@ -141,5 +162,3 @@ with ZipFile(temp) as archive:
             raise RuntimeError("ZIP verification failed: "+line[66:])
 temp.replace(out)
 print(out, len(files), "files verified")
-
-

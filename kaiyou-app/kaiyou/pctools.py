@@ -1,6 +1,6 @@
 """KaiYou PC tools: fast, lightweight Windows helpers behind /pc, /top, /gpu, ...
 
-Contract (see SPEC.md):
+Contract (see docs/architecture/ARCHITECTURE.md):
     COMMANDS: dict[name] -> {"usage": str, "desc": str, "group": "PC"}
     run(name, args="") -> {"text": markdown, "needs_confirm": bool, "confirm_cmd": str | None}
 

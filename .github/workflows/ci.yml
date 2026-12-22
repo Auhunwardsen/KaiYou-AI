@@ -59,6 +59,10 @@ jobs:
         run: node dev/test_board_refresh.js
       - name: Verify every file in the integrity manifest
         run: python verify.py
+      - name: Check document ownership, guide selection, ledger and package contents
+        run: |
+          python dev/validate_repo.py
+          python -m pytest -q -p no:cacheprovider dev/test_validate_repo.py
       - name: Check installation and command registry
         working-directory: kaiyou-app
         run: |
@@ -87,7 +91,7 @@ jobs:
         working-directory: kaiyou-app
         run: >-
           python -m pytest -q -p no:cacheprovider
-          tests/test_approvals.py tests/test_hexstore.py tests/test_worldtree.py
+          tests/test_guide_workers.py tests/test_approvals.py tests/test_hexstore.py tests/test_worldtree.py
           tests/test_diagnostics.py tests/test_workers.py tests/test_studio_bridge.py
           tests/test_workplan.py tests/test_references.py tests/test_recipes.py
           tests/test_quantum.py tests/test_hardware_layer.py tests/test_compute_fabric.py

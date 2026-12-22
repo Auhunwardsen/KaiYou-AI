@@ -360,7 +360,7 @@ def run_command(name, args=""):
 
 
 def run(name, args=""):
-    """Command-module contract (see SPEC.md)."""
+    """Command-module contract (see docs/architecture/ARCHITECTURE.md)."""
     try:
         return run_command(name, args)
     except Exception as e:

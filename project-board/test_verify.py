@@ -40,7 +40,8 @@ def test_packaged_tools_and_streamed_content(tmp_path):
 
     source = Path(__file__).resolve().parents[1]
     root = tmp_path / "stage"
-    for name in ("package.py", "README.md", "AGENTS.md", "CLAUDE.md", "TODO.md", ".gitignore",
+    for name in ("package.py", "README.md", "PROJECT.md", "FEATURES.md", "ROADMAP.md", "DECISIONS.md",
+                 "CHANGELOG.md", "task_ledger.json", "docs/catalog.json", "AGENTS.md", "CLAUDE.md", "TODO.md", ".gitignore",
                  "LICENSE", "START HERE.md", "QUICK START.txt", "verify.py", "kaiyou-app/kaiyou/__init__.py",
                  ".audit/build_map.py", ".audit/update_manifest.py", "KaiYou Hub.bat",
                  "kaiyou-app/kaiyou/brain.py", "kaiyou-app/kaiyou/profiles.py", "kaiyou-app/kaiyou/live_center.py"):
@@ -58,6 +59,10 @@ def test_packaged_tools_and_streamed_content(tmp_path):
         name = "*Portable.zip" if flags else "*Handoff.zip"
         with ZipFile(next(tmp_path.glob(name))) as archive:
             assert archive.read(prefix + "kaiyou-app/sample.bin") == data
+            for doc in ("PROJECT.md", "FEATURES.md", "ROADMAP.md", "DECISIONS.md", "TODO.md",
+                        "CHANGELOG.md", "task_ledger.json", "docs/catalog.json"):
+                assert archive.read(prefix + doc) == (source / doc).read_bytes()
+            assert prefix + "AGENTS.md" in archive.namelist()
             assert (prefix + "dev/evaluations/bench.rs" in archive.namelist()) == (not flags)
             assert (prefix + ".audit/build_map.py" in archive.namelist()) == (not flags)
             assert (prefix + "runtime/pythonw.exe" in archive.namelist()) == bool(flags)

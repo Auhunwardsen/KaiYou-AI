@@ -91,16 +91,16 @@ def small_todo(path=None):
 def next_lines(todo, done):
     out = []
     try:
-        with open(os.path.join(HERE, "task_ledger.json"), encoding="utf-8") as f:
+        with open(os.path.join(ROOT, "task_ledger.json"), encoding="utf-8") as f:
             ledger = json.load(f)
         job = next((t for t in ledger["tasks"] if t["task_id"] == ledger.get("resume_task")), None)
         if job:
-            out.append(f"- Main plan: {job['task_id']}, {job['objective']} (Claude or another strong AI, not the local team)")
+            out.append(f"- Main plan: {job['task_id']}, {job['objective']}")
     except (OSError, ValueError, KeyError):
         pass
     waiting = [t["id"] for t in todo if done.get(t["id"], {}).get("state") == "ready" and not done[t["id"]].get("review")]
     if waiting:
-        out.append(f"- Review on branch `local-model`: {', '.join(waiting)}")
+        out.append(f"- Review local results: {', '.join(waiting)}")
     open_ = [t["id"] for t in todo if done.get(t["id"], {}).get("state") != "ready"]
     if open_:
         out.append(f"- Local team still has: {', '.join(open_)}")
@@ -114,10 +114,6 @@ def render(base=None):
            "Read `AGENTS.md` for the rules first.", "", "## Who is doing what", ""] + claude_lines(base)
     out += [f"- Local team: {team}", "", "## State of the code", ""]
     out += tree_lines("Current checkout", ROOT)
-    for folder in ("KaiYou-AI", "KaiYou-stability-work", "KaiYou-AI-local"):
-        sibling = os.path.join(os.path.dirname(ROOT), folder)
-        if os.path.exists(os.path.join(sibling, ".git")) and not os.path.samefile(ROOT, sibling):
-            out += tree_lines(folder, sibling)
     out += ["", "## Next", ""] + next_lines(todo, done)
     notes = ws.read(NOTES, [])
     if notes:

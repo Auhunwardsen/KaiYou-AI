@@ -168,7 +168,7 @@ class LocalMonitor(cm.Monitor):
         if self.busy():
             return self.say("The team is still working. Wait for it, or stop it first.")
         if not os.path.isdir(FOLDER):
-            return self.say(f"The folder {TREE} is missing. See dev/LOCAL_MODELS.md.")
+            return self.say(f"The folder {TREE} is missing. See docs/evidence/LOCAL_MODELS.md.")
         os.makedirs(ws.FOLDER, exist_ok=True)
         python = sys.executable.replace("pythonw.exe", "python.exe")
         with open(os.path.join(ws.FOLDER, "runner.txt"), "w", encoding="utf-8") as out:

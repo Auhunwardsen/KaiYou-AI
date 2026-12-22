@@ -5,7 +5,7 @@ as deep as it can.  Pure standard library for the built-in analyzers; free
 open-source tools (Ghidra, ILSpy, jadx, CFR, pycdc, 7-Zip, radare2, UPX) are used
 automatically when they are installed.
 
-Public API (see SPEC.md):
+Public API (see docs/architecture/ARCHITECTURE.md):
     analyze(path, out_dir, deep=True) -> dict      # never raises
     tool_status() -> list[dict]
 

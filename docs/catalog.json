@@ -1,0 +1,399 @@
+{
+  "documents": {
+    ".audit/agent-handoff.md": {
+      "category": "development",
+      "status": "current"
+    },
+    ".audit/repo-map.md": {
+      "category": "development",
+      "status": "generated"
+    },
+    "AGENTS.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "CHANGELOG.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "CLAUDE.md": {
+      "category": "development",
+      "status": "deprecated"
+    },
+    "Craft Patches/filmcraft/CHANGES.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "Craft Patches/photocraft/CHANGES.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "DECISIONS.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "FEATURES.md": {
+      "category": "application",
+      "status": "current"
+    },
+    "PROJECT.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "QUICK START.txt": {
+      "category": "user",
+      "status": "current"
+    },
+    "README.md": {
+      "category": "user",
+      "status": "current"
+    },
+    "ROADMAP.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "START HERE.md": {
+      "category": "user",
+      "status": "current",
+      "index": "Suite guides"
+    },
+    "Samples/Research notes.md": {
+      "category": "application",
+      "status": "experimental"
+    },
+    "TODO.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "dev/README.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "dev/evaluations/README.md": {
+      "category": "evidence",
+      "status": "experimental"
+    },
+    "dev/evaluations/compute_quality.json": {
+      "category": "evidence",
+      "status": "generated"
+    },
+    "dev/evaluations/noca/README.md": {
+      "category": "evidence",
+      "status": "experimental"
+    },
+    "dev/evaluations/raster/README.md": {
+      "category": "evidence",
+      "status": "experimental"
+    },
+    "dev/git_workflow/README.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "docs/README.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "docs/architecture/AI.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "docs/architecture/ARCHITECTURE.md": {
+      "category": "architecture",
+      "status": "current"
+    },
+    "docs/architecture/LANGUAGE.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "docs/architecture/LEARNING_STORAGE.md": {
+      "category": "architecture",
+      "status": "current"
+    },
+    "docs/architecture/PRODUCT_RULES.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "docs/architecture/SHARED_CONTRACTS.md": {
+      "category": "architecture",
+      "status": "current"
+    },
+    "docs/architecture/UI_RULES.md": {
+      "category": "architecture",
+      "status": "approved"
+    },
+    "docs/development/HOW_TO_WORK.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "docs/development/MODULE_REFERENCE.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "docs/development/OPERATIONS.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "docs/development/STRUCTURE.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "docs/evidence/COMPUTE_QUALITY.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/FL_VALIDATION.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/GPU_VIDEO.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/INTEGRATION_REVIEW.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/LOCAL_MODELS.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/MODULE_MAP.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/ON_DEVICE.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/evidence/WINDOWS.md": {
+      "category": "evidence",
+      "status": "historical"
+    },
+    "docs/history/BASELINE_1_5.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/DEV_HANDOFF_1_5.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/HANDOFF_1_2.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/IMPROVEMENTS.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/NEXT_STEPS_1_5.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/REGRESSION.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/RELEASE_1_3.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/RELEASE_1_5_1.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/RELEASE_CANDIDATE.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/REMAINING.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/RULES_AND_DECISIONS_1_2.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/SPEC_ORIGINAL.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/STATUS_1_2.md": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/diagrams/architecture.svg": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/diagrams/command_flow.svg": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/diagrams/hardware.svg": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/diagrams/learning_layers.svg": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/history/guides/KaiYou Project Guide.docx": {
+      "category": "history",
+      "status": "historical"
+    },
+    "docs/research/BLUEPRINT_VIDEO_3D_AI.md": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/research/IDEAS.md": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/research/MASTER_PLAN.md": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/research/MASTER_PLAN_V5_NOTES.md": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/research/ROADMAP_BLUEPRINT.md": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/research/WHITE_PAPER_IMAGINARY_HARDWARE.md": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/research/guides/MASTER_PLAN_V5.docx": {
+      "category": "research",
+      "status": "proposed"
+    },
+    "docs/user/GLOSSARY.md": {
+      "category": "user",
+      "status": "current"
+    },
+    "docs/user/LOCAL_AGENT.md": {
+      "category": "user",
+      "status": "current",
+      "index": "Knowledge"
+    },
+    "docs/user/PROFILES.md": {
+      "category": "user",
+      "status": "current",
+      "index": "Suite guides"
+    },
+    "docs/user/SELF_REPAIR.md": {
+      "category": "user",
+      "status": "current",
+      "index": "Suite guides"
+    },
+    "docs/user/TEACH_KAIYOU.md": {
+      "category": "user",
+      "status": "current",
+      "index": "Knowledge"
+    },
+    "fl-companion/README.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Music"
+    },
+    "kaiyou-app/README.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Suite guides"
+    },
+    "kaiyou-app/docs/AGENT_RUNTIME.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Knowledge"
+    },
+    "kaiyou-app/docs/CREATE.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Creative"
+    },
+    "kaiyou-app/docs/EXTENDING.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Suite guides"
+    },
+    "kaiyou-app/docs/KAIYOU_SELF.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Knowledge"
+    },
+    "kaiyou-app/docs/MARKDOWN.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Knowledge"
+    },
+    "kaiyou-app/docs/MODEL3D.md": {
+      "category": "application",
+      "status": "current",
+      "index": "3D"
+    },
+    "kaiyou-app/docs/SKIN_STUDIO.md": {
+      "category": "application",
+      "status": "current",
+      "index": "Skin Studio"
+    },
+    "kaiyou-app/kaiyou/README.md": {
+      "category": "application",
+      "status": "current"
+    },
+    "kaiyou-app/kaiyou/engines/blackhole/README.md": {
+      "category": "application",
+      "status": "current"
+    },
+    "kaiyou-app/kaiyou/ui/README.md": {
+      "category": "application",
+      "status": "current"
+    },
+    "project-board/README.md": {
+      "category": "development",
+      "status": "current"
+    },
+    "project-board/STATUS.md": {
+      "category": "development",
+      "status": "generated"
+    },
+    "task_ledger.json": {
+      "category": "development",
+      "status": "current"
+    }
+  },
+  "legacy_guides": [
+    "docs/AI.md",
+    "docs/FEATURES.md",
+    "docs/IDEAS.md",
+    "docs/INTEGRATION_REVIEW.md",
+    "docs/README.md",
+    "docs/ROADMAP.md",
+    "docs/RULES.md",
+    "docs/STRUCTURE.md",
+    "docs/reference/ARCHITECTURE.md",
+    "docs/reference/BLUEPRINT_VIDEO_3D_AI.md",
+    "docs/reference/COMPUTE_QUALITY.md",
+    "docs/reference/FL_VALIDATION.md",
+    "docs/reference/GLOSSARY.md",
+    "docs/reference/GPU_VIDEO.md",
+    "docs/reference/HOW_TO_WORK.md",
+    "docs/reference/LANGUAGE.md",
+    "docs/reference/LEARNING_STORAGE.md",
+    "docs/reference/LOCAL_AGENT.md",
+    "docs/reference/MASTER_PLAN.md",
+    "docs/reference/MASTER_PLAN_V5_NOTES.md",
+    "docs/reference/MODULE_REFERENCE.md",
+    "docs/reference/ON_DEVICE.md",
+    "docs/reference/OPERATIONS.md",
+    "docs/reference/PROFILES.md",
+    "docs/reference/ROADMAP_BLUEPRINT.md",
+    "docs/reference/SELF_REPAIR.md",
+    "docs/reference/SHARED_CONTRACTS.md",
+    "docs/reference/TEACH_KAIYOU.md",
+    "docs/reference/UI_RULES.md",
+    "docs/reference/WHITE_PAPER_IMAGINARY_HARDWARE.md",
+    "docs/reference/WINDOWS.md"
+  ]
+}

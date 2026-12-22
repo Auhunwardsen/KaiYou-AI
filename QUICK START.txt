@@ -79,7 +79,7 @@ KAIYOU   |   QUICK START
     Each Windows account controls access to its own data. Profiles within
     one account are separate workspaces, not password-protected accounts.
 
-See START HERE.md for screenshots and docs/reference/guides/KaiYou Project Guide.docx for the tour.
+See START HERE.md for screenshots and docs/history/guides/KaiYou Project Guide.docx for the tour.
 
 To add your own commands see kaiyou-app\docs\EXTENDING.md. Try the optional
 Samples\Extensions\bartime.py plugin in a test profile.

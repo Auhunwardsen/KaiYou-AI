@@ -1,6 +1,6 @@
 # Developing KaiYou
 
-Work on `main` inside the single `KaiYou-AI` checkout. Start with the [session checklist](NEXT_SESSION.md).
+Work on `main` inside the single `KaiYou-AI` checkout. Follow [AGENTS.md](../AGENTS.md) and read the [shared handoff](../.audit/agent-handoff.md).
 The [project docs](../docs/README.md) describe the product. This directory contains developer tools and evidence.
 
 ## Where to look
@@ -8,19 +8,27 @@ The [project docs](../docs/README.md) describe the product. This directory conta
 | Question | Starting point |
 | --- | --- |
 | What changed most recently? | [Shared handoff](../.audit/agent-handoff.md) and the Git log |
-| What work is planned? | [Roadmap](../docs/ROADMAP.md) and [TODO](../TODO.md) |
-| What evidence supports a numbered task? | [Task ledger](task_ledger.json). Check the referenced code and tests before relying on older entries. |
+| What work is planned? | [Roadmap](../ROADMAP.md) and [TODO](../TODO.md) |
+| What evidence supports a numbered task? | [Task ledger](../task_ledger.json). Check the referenced code and tests before relying on older entries. |
 | Which modules and commands connect? | [Source map](../.audit/repo-map.md) and `python dev/feature_map.py` |
 | How can I compare implementations? | [Evaluation instructions](evaluations/README.md) for answer scoring, transcript layout, rasterization and compute costs |
 | How do I publish an optional review branch? | [Draft PR helper](git_workflow/README.md) |
 
 ## Developer tools and privacy
 
-The [local coding experiments](LOCAL_MODELS.md) used a separate development environment.
+The [local coding experiments](../docs/evidence/LOCAL_MODELS.md) used a separate development environment.
 The old assignment runner assumes a second checkout. Leave that workflow retired.
 The app's own [runtime agents](../kaiyou-app/docs/AGENT_RUNTIME.md) have a different purpose and lifecycle.
 
 `python dev/claude_monitor.py` opens a native viewer for local Claude Code logs.
 It depends on a private log format and may show prompts, file names and results.
-The [live report](LIVE_HANDOFF.md) can also contain private session text.
+The ignored `dev/LIVE_HANDOFF.md` report can contain private session text.
 Keep generated reports, profiles, model weights and credentials out of commits.
+
+## Session checklist
+
+1. Check the current branch, upstream and working tree. Review the shared handoff, active task and evidence before editing.
+2. Run `python -m pytest -q dev/evaluations/test_answer_eval.py` for scoring changes. Run app tests from `kaiyou-app` as described in the [test guide](../docs/development/HOW_TO_WORK.md).
+3. Stage the intended paths so package selection and validation see new files. Run `python dev/validate_repo.py` and the checks in [AGENTS.md](../AGENTS.md). Record test limits and confirm the matching GitHub Actions run.
+
+The [retirement inventory](https://github.com/Auhunwardsen/KaiYou-AI/blob/retired/RETIREMENT.md) maps original paths and unmerged tips to their preserved revisions.

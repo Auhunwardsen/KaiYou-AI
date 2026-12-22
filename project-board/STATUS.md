@@ -1,6 +1,6 @@
 # KaiYou production
 
-[Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../docs/STRUCTURE.md)
+[Live dashboard](http://127.0.0.1:8766) · [Agent instructions](README.md) · [Project structure](../docs/development/STRUCTURE.md)
 
 **72 of 72 completed** · 0 running · 0 blocked · 0 queued
 
@@ -15,7 +15,7 @@ Updated on each board command. Reopen this preview if your editor caches it.
 | Skin Studio preview isolation | Astra 2 | Tested 2D/3D process restarts. Synthetic 512px frames identical, isolated first frame 276ms vs local 12ms. | 2026-12-19T23:11:51Z |
 | Show reference sources for chat replies | Astra 4 | Conversation-local /sources command, 35 targeted tests passed. | 2026-12-19T23:11:51Z |
 | Model tool argument validation | Astra 5 | Malformed requests rejected before supervisor dispatch. 74 targeted checks passed. | 2026-12-19T23:11:51Z |
-| Verify remaining features | Astra 3 | Open items reconciled with code and recorded in docs/ROADMAP.md. | 2026-12-19T23:09:49Z |
+| Verify remaining features | Astra 3 | Open items reconciled with code and recorded in ROADMAP.md. | 2026-12-19T23:09:49Z |
 | Stop test exports opening Explorer | Codex | Silent Windows tests passed including Cold Nights folder suppression and timer alert mock. 180 passed, one skipped in GUI-first order. | 2026-12-19T23:08:32Z |
 | Verify published CI pipeline | Codex | Verified three Linux versions on 77e0c24. Extended workflow adds Windows coverage, preflight and reports. Check Actions for run status. | 2026-12-19T23:08:32Z |
 | Windows regression checks and handoff | Codex | Windows 939 passed, 6 skipped. New jobs panel and queue 28 passed. Installer validated, GitHub CI tracked on the development branch. | 2026-12-19T23:00:41Z |
@@ -77,8 +77,8 @@ Updated on each board command. Reopen this preview if your editor caches it.
 | Learn preferences from prompts | Sol | Tested profile isolation, updating, recall and removal of named preferences. | 2026-12-18T18:28:36Z |
 | Separate sibling profiles and learning databases | Local storage | Verified profile isolation, migration, concurrent writers and restart persistence. | 2026-12-18T18:09:25Z |
 | Unify the native suite and project monitor | Desktop | Hub integration test opened chat, project progress, editor, Skin Studio and embedded FL Companion. | 2026-12-18T18:09:24Z |
-| Verify CUDA video and automatic NVENC selection | KaiYou · Media tools | The RTX 3080 rendered a 90-frame CUDA resize and NVENC encode. KaiYou /video compress also selected NVENC and both results decoded in full. Evidence in docs/reference/GPU_VIDEO.md. | 2026-12-18T18:05:00Z |
-| Smoke-test local image generation | KaiYou · Image generation | The real /image command generated a verified 128×128 PNG with an offline tiny safetensors model on CUDA. Evidence in docs/reference/GPU_VIDEO.md. | 2026-12-18T18:05:00Z |
-| Verify Blender render and model export | KaiYou · 3D tools | Blender Cycles rendered the controller on OptiX. KaiYou generated a Workbench preview and exported GLB and OBJ from the model script. Evidence in docs/reference/ON_DEVICE.md. | 2026-12-18T18:05:00Z |
-| Verify FL Companion MIDI and audio exports | FL Companion | Eight MIDI exports parsed successfully. Both WAV previews and all 11 one-shots were readable and non-silent. Evidence in docs/reference/FL_VALIDATION.md. | 2026-12-18T18:05:00Z |
-| Verify native FL Studio rendering | FL Studio | FL Studio 2025 rendered the disposable 3OSC demo to a 2.01-second stereo WAV, successfully decoded by FFmpeg. Evidence in docs/reference/FL_VALIDATION.md. | 2026-12-18T18:05:00Z |
+| Verify CUDA video and automatic NVENC selection | KaiYou · Media tools | The RTX 3080 rendered a 90-frame CUDA resize and NVENC encode. KaiYou /video compress also selected NVENC and both results decoded in full. Evidence in docs/evidence/GPU_VIDEO.md. | 2026-12-18T18:05:00Z |
+| Smoke-test local image generation | KaiYou · Image generation | The real /image command generated a verified 128×128 PNG with an offline tiny safetensors model on CUDA. Evidence in docs/evidence/GPU_VIDEO.md. | 2026-12-18T18:05:00Z |
+| Verify Blender render and model export | KaiYou · 3D tools | Blender Cycles rendered the controller on OptiX. KaiYou generated a Workbench preview and exported GLB and OBJ from the model script. Evidence in docs/evidence/ON_DEVICE.md. | 2026-12-18T18:05:00Z |
+| Verify FL Companion MIDI and audio exports | FL Companion | Eight MIDI exports parsed successfully. Both WAV previews and all 11 one-shots were readable and non-silent. Evidence in docs/evidence/FL_VALIDATION.md. | 2026-12-18T18:05:00Z |
+| Verify native FL Studio rendering | FL Studio | FL Studio 2025 rendered the disposable 3OSC demo to a 2.01-second stereo WAV, successfully decoded by FFmpeg. Evidence in docs/evidence/FL_VALIDATION.md. | 2026-12-18T18:05:00Z |

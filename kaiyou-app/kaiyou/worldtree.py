@@ -9,7 +9,7 @@ without a window:
   WorldTreeView               -> a tkinter Canvas that draws that tree, grows new twigs when new activity
                                 arrives, sways while the tab is visible and stops all animation when it is not.
 
-Rules it follows (docs/RULES.md): native tkinter only, colours from `theme.active()` (never a hex of its own),
+Rules it follows (docs/architecture/PRODUCT_RULES.md): native tkinter only, colours from `theme.active()` (never a hex of its own),
 no busy loop (a slow `after` tick that stops when the tab is hidden or the window is closed), and it only reads
 data - it never changes anything.
 """

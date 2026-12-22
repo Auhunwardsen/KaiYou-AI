@@ -18,6 +18,6 @@ This is a source/test baseline, not a Windows portable release or real-device va
 
 The structure-only runtime-agent scaffold is in `kaiyou-app/kaiyou/agent_runtime/`, with its scope and intended implementation order in `kaiyou-app/docs/AGENT_RUNTIME.md`. A task plan can record user-added roles and requested resource ceilings, but this adds no task execution, model pooling, dynamic workers, or autonomy. Its three focused contract tests pass. `T-04` is in progress for architecture and contract work; the functional supervisor and delegation (`T-05`) remain queued. Preserve response time by treating requested parallelism as an upper bound and prioritizing foreground responsiveness.
 
-`T-02` is done: see [MODULE_MAP.md](../../dev/MODULE_MAP.md). Continue with `T-06`, the capability registry. Checkpoint 1 is the development-branch source-baseline commit. The capability registry and shared application infrastructure (`T-06` and `T-07`) remain queued.
+`T-02` is done: see [MODULE_MAP.md](../evidence/MODULE_MAP.md). Continue with `T-06`, the capability registry. Checkpoint 1 is the development-branch source-baseline commit. The capability registry and shared application infrastructure (`T-06` and `T-07`) remain queued.
 
-Use the [task ledger](../../dev/task_ledger.json) as the current status record and the [master plan](../reference/MASTER_PLAN.md) as the roadmap. The 1.5.2 statements and agent assignments in the original handoff are historical, user-reported context only.
+The [master plan](../research/MASTER_PLAN.md) informed this handoff. For current guidance use the [task ledger](../../task_ledger.json) and [approved roadmap](../../ROADMAP.md). The 1.5.2 statements and agent assignments in the original handoff are historical, user-reported context only.

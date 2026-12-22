@@ -3122,13 +3122,6 @@
     ]
   ],
   "modules": {
-    "dev.answer_eval": {
-      "file": "dev/answer_eval.py",
-      "imports": {
-        "kaiyou.service": false
-      },
-      "lines": 186
-    },
     "dev.ask_local": {
       "file": "dev/ask_local.py",
       "imports": {
@@ -3148,7 +3141,7 @@
     "dev.claude_log": {
       "file": "dev/claude_log.py",
       "imports": {},
-      "lines": 248
+      "lines": 249
     },
     "dev.claude_monitor": {
       "file": "dev/claude_monitor.py",
@@ -3157,6 +3150,29 @@
         "dev.worker_status": true
       },
       "lines": 315
+    },
+    "dev.evaluations": {
+      "file": "dev/evaluations/__init__.py",
+      "imports": {},
+      "lines": 2
+    },
+    "dev.evaluations.answer_eval": {
+      "file": "dev/evaluations/answer_eval.py",
+      "imports": {
+        "kaiyou.service": false
+      },
+      "lines": 186
+    },
+    "dev.evaluations.measure_compute": {
+      "file": "dev/evaluations/measure_compute.py",
+      "imports": {
+        "kaiyou.compute_fabric": true,
+        "kaiyou.hexstore": true,
+        "kaiyou.slices": true,
+        "kaiyou.video_plan": true,
+        "kaiyou.virtual_compute": true
+      },
+      "lines": 108
     },
     "dev.evaluations.noca.fixture": {
       "file": "dev/evaluations/noca/fixture.py",
@@ -3195,7 +3211,7 @@
         "dev.work_log": true,
         "dev.worker_status": true
       },
-      "lines": 154
+      "lines": 150
     },
     "dev.load_guard": {
       "file": "dev/load_guard.py",
@@ -3222,17 +3238,6 @@
       },
       "lines": 163
     },
-    "dev.measure_compute": {
-      "file": "dev/measure_compute.py",
-      "imports": {
-        "kaiyou.compute_fabric": true,
-        "kaiyou.hexstore": true,
-        "kaiyou.slices": true,
-        "kaiyou.video_plan": true,
-        "kaiyou.virtual_compute": true
-      },
-      "lines": 113
-    },
     "dev.module_map": {
       "file": "dev/module_map.py",
       "imports": {},
@@ -3255,6 +3260,13 @@
       "file": "dev/update_manifest.py",
       "imports": {},
       "lines": 34
+    },
+    "dev.validate_repo": {
+      "file": "dev/validate_repo.py",
+      "imports": {
+        "kaiyou.guide_catalog": true
+      },
+      "lines": 193
     },
     "dev.work_log": {
       "file": "dev/work_log.py",
@@ -3557,7 +3569,7 @@
         "kaiyou.store": true,
         "kaiyou.web_index": false
       },
-      "lines": 1324
+      "lines": 1326
     },
     "kaiyou.brief": {
       "file": "kaiyou-app/kaiyou/brief.py",
@@ -3866,17 +3878,23 @@
         "kaiyou.winplace": true,
         "kaiyou.winstyle": false
       },
-      "lines": 2739
+      "lines": 2777
+    },
+    "kaiyou.guide_catalog": {
+      "file": "kaiyou-app/kaiyou/guide_catalog.py",
+      "imports": {},
+      "lines": 76
     },
     "kaiyou.guide_index": {
       "file": "kaiyou-app/kaiyou/guide_index.py",
       "imports": {
         "kaiyou.brain": true,
+        "kaiyou.guide_catalog": true,
         "kaiyou.learn": true,
         "kaiyou.owned": true,
         "kaiyou.polite": true
       },
-      "lines": 234
+      "lines": 207
     },
     "kaiyou.hardware_layer": {
       "file": "kaiyou-app/kaiyou/hardware_layer.py",
@@ -4231,9 +4249,10 @@
     "kaiyou.seed_guides": {
       "file": "kaiyou-app/kaiyou/seed_guides.py",
       "imports": {
-        "kaiyou.absorb": true
+        "kaiyou.absorb": true,
+        "kaiyou.guide_catalog": true
       },
-      "lines": 28
+      "lines": 26
     },
     "kaiyou.selfrepair": {
       "file": "kaiyou-app/kaiyou/selfrepair.py",
@@ -4531,17 +4550,19 @@
     }
   },
   "no_static_importers": [
-    "dev.answer_eval",
     "dev.ask_local",
     "dev.check_command_inputs",
+    "dev.evaluations",
+    "dev.evaluations.answer_eval",
+    "dev.evaluations.measure_compute",
     "dev.evaluations.noca.fixture",
     "dev.evaluations.raster.benchmark",
     "dev.feature_map",
     "dev.git_workflow.work_pr",
     "dev.local_monitor",
-    "dev.measure_compute",
     "dev.run_assignments",
     "dev.update_manifest",
+    "dev.validate_repo",
     "fl-companion.companion",
     "fl-companion.watcher",
     "kaiyou.agent_runtime.ports",

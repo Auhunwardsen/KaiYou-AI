@@ -6,7 +6,7 @@ Plans start on request. Up to 15 unfinished tasks share four worker slots and on
 
 ## Choose the right workflow
 
-Use `/team` for review, `/jobs` for generation and the [project board](../../project-board/README.md) for externally reported work. A review can recommend an action. Its result does not grant permission to perform that action. The [NOCA proposal](../../docs/AI.md) is separate from this runtime.
+Use `/team` for review, `/jobs` for generation and the [project board](../../project-board/README.md) for externally reported work. A review can recommend an action. Its result does not grant permission to perform that action. This runtime has no live NOCA control.
 
 ## What exists today
 

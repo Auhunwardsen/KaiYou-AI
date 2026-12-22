@@ -2,9 +2,9 @@
 
 [First session](../START%20HERE.md) · [Knowledge](docs/MARKDOWN.md) · [Team reviews](docs/AGENT_RUNTIME.md) · [Creative tools](docs/CREATE.md) · [Command reference](#command-reference) · [Troubleshooting](#troubleshooting)
 
-This folder contains the desktop app and its classic launcher. On Windows, open **KaiYou Hub.bat** in the parent folder for named profiles. The classic window can use a different data home. Check the [profile guide](../docs/reference/PROFILES.md) before switching.
+This folder contains the desktop app and its classic launcher. On Windows, open **KaiYou Hub.bat** in the parent folder for named profiles. The classic window can use a different data home. Check the [profile guide](../docs/user/PROFILES.md) before switching.
 
-File search and preferences work locally without a model. Generated answers currently use Ollama. Web lookups, optional web learning and downloads use the network. See the [AI design](../docs/AI.md) for planned changes.
+File search and preferences work locally without a model. Generated answers currently use Ollama. Web lookups, optional web learning and downloads use the network. See the [AI design](../docs/architecture/AI.md) for planned changes.
 
 ## Live Command Center
 
@@ -28,7 +28,7 @@ Headless (no window): `python -m kaiyou.server`.
 
 ---
 
-See the [changelog](CHANGELOG.md) for release history.
+See the [changelog](../CHANGELOG.md) for release history.
 
 ---
 
@@ -164,7 +164,7 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
 
 ## Safety and undo
 - Check the preview and confirmation text before running a command such as `/clean yes`. Keep a backup of important files.
-- `/changes` lists the change journal. `/revert` and `/revert <id>` can undo supported entries. A recorded cache clear cannot restore deleted cache contents. See [known limits](../docs/FEATURES.md).
+- `/changes` lists the change journal. `/revert` and `/revert <id>` can undo supported entries. A recorded cache clear cannot restore deleted cache contents. See [known limits](../FEATURES.md).
 - Review quarantined files before using `/quarantine empty yes`. Emptying quarantine is permanent.
 
 - Plugins: `/plugin install owner/repo` shows the files and a **safety scan** first; removal goes to `.trash`.
@@ -173,7 +173,7 @@ Items from the Blackhole verification report, handled by KaiYou's extensions (en
   or deleting KaiYou data. Your Ollama installation, settings and shared models stay available.
 
 ## Privacy
-- Use the [profile guide](../docs/reference/PROFILES.md) to locate Hub data. The classic app defaults to `~/KaiYou`. Setting `KAIYOU_HOME` selects a folder without moving existing files.
+- Use the [profile guide](../docs/user/PROFILES.md) to locate Hub data. The classic app defaults to `~/KaiYou`. Setting `KAIYOU_HOME` selects a folder without moving existing files.
 - The AI runs locally. Network activity can include model downloads, commands you run (`/research`, `/web`,
   `/price`, `/craft`, `/update`, `/speedtest`…) and capped web learning (switch off: `/learnweb off yes`).
 - The local API for FL Companion listens on **127.0.0.1:8765** only and refuses requests from web pages.

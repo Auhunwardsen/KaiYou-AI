@@ -1,3 +1,4 @@
+import json
 import os
 import subprocess
 import sys
@@ -12,12 +13,20 @@ from kaiyou.guide_index import FILE_WORKERS, MAX_JOBS, GuideWorkers, _index_leas
 from kaiyou.store import Store
 
 
+def catalog(suite, *paths, legacy=()):
+    docs = {p: {"status": "current", "category": "user", "index": "Suite guides"} for p in paths}
+    (suite / "docs/catalog.json").write_text(json.dumps({"documents": docs, "legacy_guides": legacy}), encoding="utf8")
+
+
 @pytest.fixture
 def guides(tmp_path, monkeypatch):
     suite = tmp_path / "suite"
     (suite / "kaiyou-app" / "docs").mkdir(parents=True)
     (suite / "fl-companion").mkdir()
     (suite / "docs" / "reference").mkdir(parents=True)
+    (suite / "docs/user").mkdir()
+    catalog(suite, "START HERE.md", "kaiyou-app/docs/MODEL3D.md", "docs/user/FL_GUIDE.md",
+            *(f"docs/user/GUIDE_{i}.md" for i in range(MAX_JOBS + 3)))
     db_path = tmp_path / "guide-test.db"
     svc = SimpleNamespace(store=Store(str(db_path)), brain=SimpleNamespace(log_activity=lambda *_: None))
     updates = []
@@ -31,7 +40,7 @@ def guides(tmp_path, monkeypatch):
 
 def test_indexes_only_changed_guides_and_keeps_index_after_restart(guides, monkeypatch):
     suite, svc, updates = guides
-    paths = [suite / "START HERE.md", suite / "kaiyou-app" / "docs" / "MODEL3D.md", suite / "docs" / "reference" / "FL_GUIDE.md"]
+    paths = [suite / "START HERE.md", suite / "kaiyou-app" / "docs" / "MODEL3D.md", suite / "docs" / "user" / "FL_GUIDE.md"]
     for path in paths:
         path.write_text("KaiYou guide needles", encoding="utf-8")
     (suite / "personal.md").write_text("private scope marker", encoding="utf-8")
@@ -79,7 +88,7 @@ def test_pause_waits_for_changed_work_and_respects_polite_policy(guides, monkeyp
 def test_jobs_are_real_and_thread_count_is_bounded(guides, monkeypatch):
     suite, svc, updates = guides
     for i in range(MAX_JOBS + 3):
-        (suite / "docs" / "reference" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
+        (suite / "docs" / "user" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
     lock = threading.Lock()
     workers = set()
 
@@ -158,7 +167,7 @@ def test_pause_during_read_does_not_commit_and_resume_picks_up(guides, monkeypat
 def test_admitted_jobs_follow_the_slot_setting(guides, monkeypatch, slots):
     suite, svc, updates = guides
     for i in range(MAX_JOBS + 1):
-        (suite / "docs" / "reference" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
+        (suite / "docs" / "user" / f"GUIDE_{i}.md").write_text(f"guide worker content {i}", encoding="utf-8")
     worker = GuideWorkers(suite, svc)
     worker.limit = slots
     started, finish = threading.Event(), threading.Event()
@@ -184,14 +193,77 @@ def test_admitted_jobs_follow_the_slot_setting(guides, monkeypatch, slots):
     assert len(updates) == MAX_JOBS + 1
 
 
-def test_old_plans_are_not_indexed_as_facts(tmp_path):
-    from pathlib import Path
-    from kaiyou.guide_index import GuideWorkers
-    suite = Path(tmp_path).resolve()
-    for folder in ("docs", "docs/reference", "docs/history"):
-        (suite / folder).mkdir()
-        (suite / folder / "X.md").write_text("x", encoding="utf-8")
-    worker = GuideWorkers.__new__(GuideWorkers)
-    worker.suite = suite
-    text = str(worker.plans()).replace("\\\\", "/")
-    assert "docs/X.md" in text and "docs/reference/X.md" in text and "docs/history" not in text
+def test_workers_and_blackhole_share_current_only_selection(guides, monkeypatch):
+    from kaiyou import seed_guides
+    suite, svc, _ = guides
+    guide = suite / "START HERE.md"
+    guide.write_text("current text", encoding="utf8")
+    entries = {"START HERE.md": {"status": "current", "category": "user", "index": "Suite guides"}}
+    for tag in ("approved", "proposed", "experimental", "historical", "deprecated", "generated", "unknown"):
+        path = f"docs/user/{tag}.md"
+        (suite / path).write_text("excluded", encoding="utf8")
+        entries[path] = dict(entries["START HERE.md"], status=tag)
+    entries["docs/user/research.md"] = dict(entries["START HERE.md"], category="research")
+    entries["docs/user/unsigned.md"] = {"status": "current", "category": "user"}
+    for name in ("research", "unsigned", "unlisted"):
+        (suite / f"docs/user/{name}.md").write_text("excluded", encoding="utf8")
+    outside = suite.parent / "secret.md"
+    outside.write_text("excluded", encoding="utf8")
+    for unsafe in ("../secret.md", str(outside), "docs/user/../../../secret.md"):
+        entries[unsafe] = entries["START HERE.md"]
+    (suite / "docs/catalog.json").write_text(json.dumps({"documents": entries}), encoding="utf8")
+    GuideWorkers(suite, svc).cycle()
+    assert svc.store.keyword_search_chunks("current")
+    assert not svc.store.keyword_search_chunks("excluded")
+    seeded = []
+    monkeypatch.setattr(seed_guides, "__file__", str(suite / "kaiyou-app/kaiyou/seed_guides.py"))
+    monkeypatch.setattr(seed_guides.absorb, "root", lambda: suite / "memory")
+    monkeypatch.setattr(seed_guides.absorb, "_memory",
+                        lambda: SimpleNamespace(absorb=seeded.append, close=lambda: None))
+    seed_guides.main()
+    assert seeded == [guide]
+
+
+def test_retire_exact_sources_once_preserving_manual_imports(guides):
+    suite, svc, _ = guides
+    old = "docs/reference/OLD.md"
+    note = "docs/reference/STUDY.md"
+    guide = suite / "START HERE.md"
+    guide.write_text("activeguide", encoding="utf8")
+    svc.store.replace_file_chunks(str(suite / old), 1, ["legacyguide"])
+    svc.store.replace_file_chunks(str(suite / note), 1, ["studytext"], study=("digest", {}))
+    svc.store.replace_file_chunks(str(suite / "personal.md"), 1, ["privatefile"])
+    catalog(suite, "START HERE.md", legacy=[old, note])
+    worker = GuideWorkers(suite, svc)
+    worker.cycle()
+    assert svc.store.keyword_search_chunks("activeguide")
+    assert not svc.store.keyword_search_chunks("legacyguide")
+    svc.store.replace_file_chunks(str(suite / old), 2, ["manualimport"])
+    catalog(suite, legacy=[old, note])
+    worker.cycle()
+    assert not svc.store.keyword_search_chunks("activeguide")
+    for term in ("manualimport", "privatefile", "studytext"):
+        assert svc.store.keyword_search_chunks(term)
+
+
+def test_bad_catalog_does_not_discard_previous_chunks(guides):
+    suite, svc, _ = guides
+    (suite / "START HERE.md").write_text("existing", encoding="utf8")
+    worker = GuideWorkers(suite, svc)
+    worker.cycle()
+    for invalid in ("{", "{}", '{"documents": {}, "documents": {}}'):
+        (suite / "docs/catalog.json").write_text(invalid, encoding="utf8")
+        worker.cycle()
+        assert not worker.plans()
+        assert svc.store.keyword_search_chunks("existing")
+
+
+def test_symlinked_guide_is_not_read(guides):
+    suite, svc, _ = guides
+    target = suite.parent / "personal.md"
+    target.write_text("private", encoding="utf8")
+    try:
+        (suite / "START HERE.md").symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks unavailable")
+    assert not GuideWorkers(suite, svc).plans()

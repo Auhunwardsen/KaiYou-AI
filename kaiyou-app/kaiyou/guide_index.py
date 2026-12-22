@@ -7,7 +7,7 @@ from pathlib import Path
 import threading
 import time
 
-from kaiyou import brain, learn, owned, polite
+from kaiyou import brain, guide_catalog, learn, owned, polite
 
 
 MAX_JOBS = 15
@@ -56,44 +56,8 @@ class GuideWorkers:
         return min(self.limit, FILE_WORKERS)
 
     def plans(self):
-        base = self.suite
-        project_docs = base / "docs"  # docs/history is left out on purpose: old plans are not current facts
-        product_docs = base / "kaiyou-app" / "docs"
-        groups = {
-            "Suite guides": [base / "START HERE.md", base / "kaiyou-app" / "README.md"],
-            "Music": [base / "fl-companion" / "README.md"],
-        }
-        for folder in (project_docs, project_docs / "reference", product_docs):
-            try:
-                if folder.resolve() != folder:
-                    continue
-                paths = sorted(folder.glob("*.md"))
-            except (OSError, RuntimeError):
-                continue
-            for path in paths:
-                if path.name.startswith("."):
-                    continue
-                stem = path.stem.upper()
-                if stem.startswith("FL_"):
-                    domain = "Music"
-                elif stem.startswith("GPU_"):
-                    domain = "Video"
-                elif stem == "CREATE":
-                    domain = "Creative"
-                elif stem == "MODEL3D":
-                    domain = "3D"
-                elif stem == "SKIN_STUDIO":
-                    domain = "Skin Studio"
-                elif stem in {"LEARNING_STORAGE", "ON_DEVICE", "SPEC", "KAIYOU_SELF", "LANGUAGE", "ROADMAP_BLUEPRINT"}:
-                    domain = "Knowledge"
-                elif stem in {"REGRESSION", "WINDOWS"}:
-                    domain = "Verification"
-                elif stem[:2].isdigit():
-                    domain = "Handoff"
-                else:
-                    domain = "Suite guides" if folder in (project_docs, project_docs / "reference") else "Creative"
-                groups.setdefault(domain, []).append(path)
-        return groups
+        catalog = guide_catalog.load_catalog(self.suite)
+        return catalog[0] if catalog else {}
 
     def set_state(self, name, state, task):
         with self.lock:
@@ -115,7 +79,16 @@ class GuideWorkers:
     def _pending(self):
         store = self.service.store
         names = set()
-        for domain, paths in self.plans().items():
+        catalog = guide_catalog.load_catalog(self.suite)
+        if catalog is None:
+            self.set_state("Suite guides", "blocked", "Missing or invalid guide catalog")
+            return
+        groups, legacy = catalog
+        with self._commit_lock:
+            if self.stop.is_set() or not self.limit:
+                return
+            guide_catalog.reconcile(store, self.suite, groups, legacy)
+        for domain, paths in groups.items():
             for path in paths:
                 if self.stop.is_set() or not self.limit:
                     return
