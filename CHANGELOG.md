@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expanded the language guide with application-level experiments and clarified where upstream Craft patches use Rust.
+
 - Added a read-only contributor scope report and automated documentation review checks for changes across subsystems.
 
 - Mapped subsystem languages and integration boundaries. Recorded the Rust pixel selection comparison and added Windows CI parity checks. Clarified that full NOCA is the integration target and Lite is optional.

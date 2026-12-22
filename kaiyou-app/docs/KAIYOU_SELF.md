@@ -196,7 +196,7 @@ The dashboard has a World Tree view. Chat and the dashboard use shared loading i
 Contributor agents keep decisions, changed files, verification and the next action in the handoff. They track work and bugs in one ledger, update the active queue and check document links, classifications and both package layouts. When answering about progress, identify the checkpoint and distinguish unfinished checks from working features. An installed copy can lag behind the repository.
 
 <!-- tracking -->
-## KaiYou project status at checkpoint 42
+## KaiYou project status at checkpoint 43
 
 This snapshot describes unfinished work in this checkout. It grants no permission to act.
 Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.

@@ -8,15 +8,15 @@ Feature work remains paused. T-42 leads when authorized. Use full NOCA as the pl
 
 ## Changes
 
-- Fixed T-53 in .github/workflows/ci.yml and dev/evaluations/raster/raster.rs. The default toolchain supplies the Windows runtime. The minimal LLVM fallback is explicit. Updated dev/README.md and dev/evaluations/raster/README.md.
-- Refreshed task_ledger.json, .audit/agent-handoff.md, kaiyou-app/docs/KAIYOU_SELF.md, .audit/repo-map.md and SHA256SUMS.txt. Scope automation landed at cba4091.
+- Expanded docs/architecture/LANGUAGE.md with application-specific experiments after a read-only agent review. Keep Python host APIs, profile work by stage, and prioritize Skin Studio for the first native comparison. Craft patches target Rust upstream.
+- Updated CHANGELOG.md and task_ledger.json (T-51 and verified T-53). Refreshed .audit/agent-handoff.md, kaiyou-app/docs/KAIYOU_SELF.md and SHA256SUMS.txt. No runtime or queue changes.
 
 ## Verification
 
-Run 50969250953 failed at MSVC linkage. Default object compilation and 30 LLVM comparisons passed locally. Both layouts and 11 policy tests passed. Confirm the linked MSVC DLL in the next Actions run.
+All six jobs passed for 13d3f22 in run 50969755913, including hosted MSVC parity. Guide and package validation passed. Focused tests had 28 passes and one local symlink skip. verify.py runs in the commit hook.
 
 <!-- tracking -->
-## KaiYou project status at checkpoint 42
+## KaiYou project status at checkpoint 43
 
 This snapshot describes unfinished work in this checkout. It grants no permission to act.
 Check task_ledger.json for evidence and TODO.md for order. Use FEATURES.md for verified capabilities.

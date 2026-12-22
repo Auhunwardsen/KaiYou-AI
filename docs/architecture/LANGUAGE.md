@@ -18,6 +18,36 @@ Paths below are relative to `kaiyou-app/kaiyou/` unless marked otherwise. The mi
 | Platform tools (T-19) | Python adapters such as `winplace.py` and Windows batch launchers. `tools/KaiYouDecompile.java` is a Ghidra script. | Keep platform dependencies behind capability checks. Evaluate C#/.NET only for a measured Windows integration gap. Keep analysis tools isolated. |
 | Project board and automation | Repository `project-board/` uses Python, HTML, CSS and JavaScript. Node checks browser behavior. | Keep browser code in the board. Consider TypeScript only for a demonstrated maintainability gain. Keep development toolchains out of application startup. |
 
+## Application experiments in priority order
+
+These are design options for when application work resumes. T-42 remains first in [the active queue](../../TODO.md). The order below ranks language experiments only. Record the time spent inside each stage on the same input before committing to a port.
+
+### 1. Test a small Rust kernel in Skin Studio
+
+Start with pixel selection in `skins.py`. The [Windows pilot](../../dev/evaluations/raster/README.md) matched 30 configurations and measured a 2.44× to 5.52× improvement for that stage alone. Keep scene editing, camera controls and presentation in Python. Time projection, copying, selection, shading and display separately on the same orbit trace. Include still frames, overlapping faces, depth ties and the slowest supported machine.
+
+For example, if selection accounts for 20 ms of a 100 ms frame, a 4× improvement saves 15 ms before additional costs. A 16 ms copy would erase the gain. Keep NumPy if the complete frame or input response regresses. A graphics API or shader experiment only makes sense if enough work stays on the device.
+
+### 2. Profile interactive and creative applications
+
+| Application | Keep in place | Experiment only if the measured cost warrants it |
+| --- | --- | --- |
+| Hub, Dashboard and World Tree | Python/Tk window lifecycle, themes, accessibility and event dispatch | Record redraw count and main-thread stalls while resizing. Reduce repeated layout and drawing before considering a platform-specific C# control. Verify keyboard focus and theme parity. |
+| Chat and agent progress | Python streaming and `ui/transcript.py` text and link semantics | Replay a fixed long response without a model. Time Markdown parsing separately from widget insertion. Test a Rust parser only if parsing dominates. Compare text, tags, link targets and cancellation. |
+| FL Companion | Python MIDI composition, settings and export in `fl-companion/` | Profile `synth.py` and `render.py` on the same eight-bar preview. Try Rust for sample mixing if arithmetic dominates. Compare duration, clipping, sample output and foreground audio continuity. Preserve standalone operation. |
+| KaiYou Editor | Python timeline and controls in `editor.py` with FFmpeg processing | Compare existing filters and codecs first. Consider C++ for a custom CPU filter or GPU processing for a chain that avoids repeated transfers. Check audio sync, quality, cancellation and partial exports. |
+| Create and video generation | Python job control in `create.py`, `genclient.py` and `videogen.py` with isolated workers | Separate model load, inference, decoding and device transfer. Reuse accelerated libraries first. Consider custom GPU kernels only for residual compute on supported devices. Test interruption, memory recovery and CPU behavior. |
+| Blender and 3D tools | Python validation and Blender `bpy` scripts in `model3d.py` | Separate process startup and rendering from mesh preparation. Test Rust or C++ only for costly geometry operations. Compare topology, UVs and exported assets. Preserve script validation. |
+| Craft Studio | Python installation, checksum verification and rollback in `craft.py` | The [FilmCraft](../../Craft%20Patches/filmcraft/CHANGES.md) and [PhotoCraft](../../Craft%20Patches/photocraft/CHANGES.md) patches already target upstream Rust files. Test each against its documented base. A stored patch does not prove the installed app includes it. |
+
+### 3. Choose service boundaries before new toolchains
+
+- **Knowledge, study and agents.** Inspect SQLite query plans and profile HexStore access before considering Rust for bulk parsing. Split time waiting for a model lease in `agent_runtime/pool.py` from retrieval and execution. A faster parser cannot release a busy model slot. Preserve record identity, provenance, permissions and plan boundaries.
+- **Inference and execution.** Compare independent runtimes through the same Python contract. A C++ engine can run as a separate process. Keep scheduling and model policy in KaiYou. An external Go component does not require a second KaiYou orchestrator. Test full NOCA against direct application APIs on identical disposable tasks.
+- **Board, plugins and host tools.** Keep the Python board API and JavaScript client. Evaluate TypeScript when recurring schema mismatches justify a build step. Keep Java in the host script and prefer the supported host API for studio adapters. Test a missing host and an incompatible version.
+
+For each experiment record the source revision, workload, baseline, candidate, correctness checks, resource costs, fallback and decision in the existing evaluation area. Update the ledger and relevant application guide after verified adoption.
+
 ## Cross-language contract
 
 Keep stable Python callers. Specify a versioned request and result for a worker, including job identity, timeouts, cancellation, error mapping and resource cleanup. KaiYou checks permissions before dispatch and verifies results before recording success. A timeout after an external action requires checking state before retrying.
